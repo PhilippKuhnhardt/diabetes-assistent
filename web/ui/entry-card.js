@@ -8,6 +8,7 @@ import { html, useState, useEffect } from "./html.js";
 import { api, toast, num, factorNum, sportOptions, UNIT } from "./lib.js";
 import { t } from "./i18n.js";
 import { mealChat } from "./main.js";
+import { chatForEvent } from "./drafts.js";
 import { CERTAINTY_LEVELS, CertaintySlider, FactorChips, FatLevel, SurchargeChoice } from "./meal-fields.js";
 import { SportEffectFields, SportShares, sportFields, sportValues } from "./sport.js";
 
@@ -78,6 +79,7 @@ export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaul
     }
     mealChat.open({
       info: agentInfo, eventId: item.event_id || null, sessionId: v.session || null,
+      draftKey: item.event_id ? chatForEvent(item.event_id) : null,
       initialText: v.description, previousCarbs: carbs || "",
       context: () => ({ at: instant(v.at), placeId: v.place || null }),
       onApply: result => {

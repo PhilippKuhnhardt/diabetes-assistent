@@ -7,7 +7,8 @@ import { QuickAdd } from "./quick-add.js";
 
 // A component shown in a <dialog>: open() mounts it fresh and shows the dialog, close() unmounts it
 // (which also stops what it runs, e.g. a recording) and closes the dialog. Esc closes the same way.
-function dialogHost(id, onClosed = () => {}, closeOnBackdrop = false) {
+// `mayClose()` is asked first when Esc or the back gesture closes it; false keeps it open.
+function dialogHost(id, onClosed = () => {}, closeOnBackdrop = false, mayClose = () => true) {
   const node = () => document.getElementById(id);
   function close() {
     render(null, node());
@@ -20,17 +21,19 @@ function dialogHost(id, onClosed = () => {}, closeOnBackdrop = false) {
     if (!node().open) node().showModal();
   }
   document.addEventListener("DOMContentLoaded", () => {
-    node().addEventListener("cancel", event => { event.preventDefault(); close(); });
+    node().addEventListener("cancel", event => { event.preventDefault(); if (mayClose()) close(); });
     // A tap beside the sheet (on the backdrop, which belongs to the dialog itself) closes it.
     if (closeOnBackdrop) node().addEventListener("click", event => { if (event.target === node()) close(); });
   });
   return { show, close, isOpen: () => node().open };
 }
 
-const chat = dialogHost("agent-dialog");
-// options: { info, eventId, sessionId, initialText, previousCarbs, context() -> {at, placeId}, onApply }
+// The open chat's own check before it closes (unsent words, photos or an answer not taken over).
+const chatGuard = { check: () => true };
+const chat = dialogHost("agent-dialog", () => { chatGuard.check = () => true; }, false, () => chatGuard.check());
+// options: { info, eventId, sessionId, initialText, previousCarbs, context() -> {at, placeId}, draftKey, onApply }
 export const mealChat = {
-  open: options => chat.show(html`<${MealChat} ...${options} onClose=${chat.close}
+  open: options => chat.show(html`<${MealChat} ...${options} guard=${chatGuard} onClose=${chat.close}
     onApply=${result => { options.onApply(result); chat.close(); }} />`),
   close: chat.close,
 };

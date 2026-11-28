@@ -37,6 +37,8 @@ async function run(browser, name, options) {
     }
   }
 
+  if (compact) await entryDraft(page, name);
+
   // Heute (web/ui/today.js): the chart span switches; a hint in "Zu erledigen" opens its meal and folds away.
   await page.click("[data-nav=today]");
   await page.click("[data-overview-hours='6']");
@@ -180,6 +182,28 @@ async function saving(page, name) {
   check(await page.isVisible("#entry-sport-effect-field [name=sport_effect_mgdl]"), `${name}: sport takes an own effect like its card`);
   await page.click("#entry-sport-effect-field [data-sport-effect=standard]");
   await page.click("[data-entry-mode=meal]");
+}
+
+// An unfinished entry comes back after a reload, and closing it asks first (user report 2026-11-28).
+async function entryDraft(page, name) {
+  await page.click("#nav-add");
+  await page.waitForSelector("#add-dialog[open] .choice");
+  await page.click(".choice[data-choice=manual]");
+  await page.fill("#entry-form [name=carbs]", "42");
+  await page.reload();
+  await page.waitForFunction(() => document.body.classList.contains("entry-open"));
+  check(await page.inputValue("#entry-form [name=carbs]") === "42", `${name}: an unfinished entry survives a reload`);
+  let asked = "";
+  page.once("dialog", dialog => { asked = dialog.message(); dialog.dismiss(); });
+  await page.click("#entry-close");
+  check(asked.includes("Daten gehen verloren") && await page.isVisible("#entry-drawer"), `${name}: closing an unfinished entry asks first`);
+  page.once("dialog", dialog => dialog.accept());
+  await page.click("#entry-close");
+  check(!(await page.isVisible("#entry-drawer")) && await page.inputValue("#entry-form [name=carbs]") === "", `${name}: confirming throws the entry away`);
+  await page.reload();
+  await page.waitForSelector(".appnav-item.active");
+  await page.waitForSelector("#record-count:not(:empty)", { state: "attached" });
+  check(!(await page.evaluate(() => document.body.classList.contains("entry-open"))), `${name}: a thrown-away entry stays gone`);
 }
 
 // Without network (web/ui/unsent.js): the page says so, an entry whose save got no answer stays on the

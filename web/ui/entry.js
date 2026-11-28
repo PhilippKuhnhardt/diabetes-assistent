@@ -13,6 +13,7 @@ import { SportEffectFields, sportFields, sportValues } from "./sport.js";
 import { DoseHelp, sliderUnits, firstPart } from "./dose.js";
 import { DayTypeSwitch } from "./day.js";
 import { mealChat } from "./main.js";
+import { CHAT_ENTRY, MAX_AGE_MS, dropDraft } from "./drafts.js";
 import { CERTAINTY_LEVELS, CertaintySlider, FactorChips, FatLevel, SurchargeChoice } from "./meal-fields.js";
 
 const ENTRY_TIME_HOLD_MS = 10 * 60000;
@@ -56,6 +57,30 @@ function storeSurchargeMode(mode) {
   try { localStorage.setItem(SURCHARGE_MODE_KEY, mode); } catch (_) { /* Private mode: the choice holds for this form only. */ }
 }
 
+// The carb part of an unsaved meal entry survives a reload (user report 2026-11-28: the page was sometimes
+// gone in the middle of an entry). Typed insulin and the dose choice do not: the dose help works them out
+// afresh. Only today's entry comes back, within the drafts' age limit (web/ui/drafts.js).
+const FORM_DRAFT_KEY = "entryDraft";
+const FORM_DRAFT_FIELDS = ["carbs", "certainty", "certaintyUnset", "fat", "fast", "fpeLevel", "agent", "notes", "place"];
+
+function loadFormDraft(day) {
+  try {
+    const draft = JSON.parse(localStorage.getItem(FORM_DRAFT_KEY) || "null");
+    if (draft && draft.day === day && Date.now() - draft.saved_at < MAX_AGE_MS && (draft.values?.carbs || draft.values?.agent))
+      return Object.fromEntries(FORM_DRAFT_FIELDS.filter(name => name in draft.values).map(name => [name, draft.values[name]]));
+  } catch (_) { /* Private mode or an unreadable draft: start empty. */ }
+  return null;
+}
+
+function keepFormDraft(day, s) {
+  try {
+    if (s.kind === "meal" && (s.carbs || s.agent))
+      localStorage.setItem(FORM_DRAFT_KEY, JSON.stringify({ day, saved_at: Date.now(),
+        values: Object.fromEntries(FORM_DRAFT_FIELDS.map(name => [name, s[name] ?? null])) }));
+    else localStorage.removeItem(FORM_DRAFT_KEY);
+  } catch (_) { /* Private mode: the entry holds for this page only. */ }
+}
+
 function blank(kind = "meal") {
   return {
     kind, at: nowTime(), timeTouched: false, timeOpen: false, noteOpen: false, fingerOpen: false,
@@ -70,7 +95,12 @@ function blank(kind = "meal") {
 
 export function EntryForm({ day, today, settings, agentInfo, connected, control, onPreview, onSaved, onReloadDay, onDayView, onGlucose }) {
   const store = useRef(null);
-  if (!store.current) store.current = blank();
+  const restored = useRef(false);
+  if (!store.current) {
+    const draft = day === today ? loadFormDraft(day) : null;
+    store.current = { ...blank(), ...(draft || {}) };
+    restored.current = Boolean(draft);
+  }
   const [, redraw] = useState(0);
   const props = useRef(null);
   props.current = { day, today, settings, agentInfo, connected, onPreview, onSaved, onReloadDay, onDayView, onGlucose };
@@ -80,6 +110,7 @@ export function EntryForm({ day, today, settings, agentInfo, connected, control,
   const f = store.current;
   const set = patch => {
     store.current = { ...store.current, ...(typeof patch === "function" ? patch(store.current) : patch) };
+    keepFormDraft(props.current.day, store.current);
     redraw(n => n + 1);
   };
 
@@ -244,6 +275,7 @@ export function EntryForm({ day, today, settings, agentInfo, connected, control,
     const next = { ...blank(store.current.kind), preview: store.current.preview };
     if (next.kind === "basal" && basalDefault() > 0) next.basalUnits = String(basalDefault());
     store.current = next;
+    dropDraft(CHAT_ENTRY);
     set({});
     schedule(0);
   }
@@ -405,7 +437,7 @@ export function EntryForm({ day, today, settings, agentInfo, connected, control,
     }
     props.current.onGlucose();
     mealChat.open({
-      info: agentInfo, previousCarbs: store.current.carbs, sessionId: store.current.agent?.session_id || null,
+      info: agentInfo, previousCarbs: store.current.carbs, sessionId: store.current.agent?.session_id || null, draftKey: CHAT_ENTRY,
       context: () => {
         let at = null;
         try { at = toInstant(props.current.day, store.current.at); } catch (_) { /* Without a valid time the server takes now. */ }
@@ -491,7 +523,9 @@ export function EntryForm({ day, today, settings, agentInfo, connected, control,
     },
     openAgent,
     submit: save,
-    idle: () => !["carbs", "insulin", "finger", "notes", "duration"].some(name => store.current[name]),
+    idle: () => !["carbs", "insulin", "finger", "notes", "duration", "agent"].some(name => store.current[name]),
+    // Whether the form came back from a draft when the page loaded (app.js then opens it again).
+    restored: () => restored.current,
   });
 
   useEffect(() => { schedule(0); }, [day]);

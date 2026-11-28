@@ -36,7 +36,8 @@ PUBLIC_FILES = {
 }
 MAX_BODY = 64 * 1024
 # Photos and voice notes for the meal agent.
-MAX_UPLOAD_BODY = 16 * 1024 * 1024
+# Ten photos of up to 3 MB each, base64-encoded.
+MAX_UPLOAD_BODY = 48 * 1024 * 1024
 UPLOAD_ROUTES = {"/api/agent/estimate", "/api/agent/transcribe"}
 CSP = ("default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "base-uri 'none'; frame-ancestors 'none'")
@@ -84,6 +85,7 @@ GET_ROUTES = {
     "/api/agent": agent.view,
     "/api/agent/models": agent.models,
     "/api/agent/session": agent.for_entry,
+    "/api/agent/job": agent.job,
     "/api/days/week": day_view.week_view,
     "/api/review/pending": day_view.pending_review,
 }
@@ -115,7 +117,7 @@ POST_ROUTES = {
     "/api/places": places.save,
     "/api/dishes": dishes.save,
     "/api/agent/settings": agent.save_settings,
-    "/api/agent/estimate": agent.estimate,
+    "/api/agent/estimate": agent.estimate_request,
     "/api/agent/transcribe": agent.transcribe,
 }
 

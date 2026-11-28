@@ -5,7 +5,8 @@
 import { html, useState, useEffect, useRef } from "./html.js";
 import { photoDataURL, canRecord, startRecording, recordingToWav } from "./media.js";
 import { GlucoseBadge } from "./glucose.js";
-import { api, toast, num } from "./lib.js";
+import { api, toast, num, NO_ANSWER } from "./lib.js";
+import { loadDraft, saveDraft, dropDraft } from "./drafts.js";
 import { t } from "./i18n.js";
 import { CERTAINTY_LEVELS, CertaintySlider, FactorChips } from "./meal-fields.js";
 
@@ -103,8 +104,10 @@ function Bubbles({ conversation, estimate, busy, session }) {
 
 // One chat per opening, the same wherever it opens (correcting a saved meal and the
 // first estimate must not differ). With `sessionId` (an estimate already taken over) or `eventId` (a
-// saved meal's card) the earlier estimate continues.
-export function MealChat({ info, eventId, sessionId, initialText, previousCarbs, context, onApply, onClose }) {
+// saved meal's card) the earlier estimate continues. `draftKey` keeps what is typed, picked and sent
+// (web/ui/drafts.js) until it is taken over or thrown away, so a reload or a closed chat loses nothing;
+// `guard.check()` is what closing asks first (user request 2026-11-28: "Daten gehen verloren").
+export function MealChat({ info, eventId, sessionId, initialText, previousCarbs, context, draftKey, guard, onApply, onClose }) {
   // Photos picked for the next message (data URLs); sent ones live in the conversation rows.
   const [photos, setPhotos] = useState([]);
   const [sentPhotos, setSentPhotos] = useState(0);
@@ -112,8 +115,9 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
   const [estimate, setEstimate] = useState(null);
   const [conversation, setConversation] = useState([]);
   const [text, setText] = useState(initialText || "");
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(Boolean(sessionId || eventId));
+  // The message on its way: { id, text, photos }. Its answer is fetched until it arrives (sendTurn).
+  const [job, setJob] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [recording, setRecording] = useState(null);
   const [voiceStatus, setVoiceStatus] = useState("");
   const [portion, setPortion] = useState(null);
@@ -122,8 +126,12 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
   const [fast, setFast] = useState(false);
   const scroller = useRef(null);
   const field = useRef(null);
-  const perMessage = info?.limits?.photos || 4;
-  const photoRoom = Math.min(perMessage - photos.length, (info?.limits?.session_photos || 8) - sentPhotos - photos.length);
+  const mounted = useRef(true);
+  // The estimate as it was when the chat opened; a newer one is lost when the chat closes untaken.
+  const opened = useRef({ session: null, rows: 0 });
+  const busy = Boolean(job);
+  const perMessage = info?.limits?.photos || 10;
+  const photoRoom = Math.min(perMessage - photos.length, (info?.limits?.session_photos || 20) - sentPhotos - photos.length);
   const followUp = Boolean(session);
   // The field grows with the text; Safari has no field-sizing yet, so set the height by hand there.
   useEffect(() => {
@@ -141,23 +149,100 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
     setFat(Boolean(result.fat_protein));
     setFast(Boolean(result.fast));
   };
+  const takeTurn = data => {
+    setSession(data.session_id);
+    setSentPhotos(data.photos || 0);
+    takeEstimate(data.estimate, data.conversation || []);
+  };
 
-  // An entry the agent already estimated continues that conversation (photos, turns, last answer),
-  // so a second plate is told as a correction instead of starting over.
+  // A failed message goes back into the field, photos first.
+  const giveBack = (sent, message) => {
+    setJob(null);
+    setText(current => current.trim() ? current : sent.text);
+    setPhotos(current => [...sent.photos, ...current].slice(0, perMessage));
+    if (message) toast(message, true);
+  };
+
+  // The answer to a message is fetched until it is there: a phone that locks or switches apps loses
+  // the open request, but the server keeps working and keeps the answer (agent.estimate_request).
+  async function awaitTurn(sent, posted) {
+    let state = posted;
+    const giveUp = Date.now() + 15 * 60000;
+    while (mounted.current) {
+      if (state?.status === "done") { setJob(null); takeTurn(state.result); return; }
+      if (state?.status === "error") { giveBack(sent, state.error); return; }
+      if (state?.status === "unknown") { giveBack(sent, t("chat.lost")); return; }
+      if (Date.now() > giveUp) { giveBack(sent, t("chat.lost")); return; }
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      if (!mounted.current) return;
+      try { state = await api("/api/agent/job?id=" + encodeURIComponent(sent.id)); }
+      catch (_) { state = null; /* No connection right now: ask again. */ }
+    }
+  }
+
+  // Opening: an earlier estimate (the form's or the meal's) and what the draft kept, a message still on
+  // its way included, so a second plate is told as a correction instead of starting over.
   useEffect(() => {
-    if (!sessionId && !eventId) return;
-    let live = true;
-    api("/api/agent/session?" + (sessionId ? "session_id=" + encodeURIComponent(sessionId)
-      : "event_id=" + encodeURIComponent(eventId))).then(data => {
-      const earlier = data.session;
-      if (!live || !earlier?.can_continue) return;
-      setSession(earlier.session_id);
-      setSentPhotos(earlier.photos);
-      takeEstimate(earlier.estimate, earlier.conversation || []);
-      setText("");
-    }).catch(error => toast(error.message, true)).finally(() => live && setLoading(false));
-    return () => { live = false; };
+    let draft = null;
+    (async () => {
+      draft = draftKey ? await loadDraft(draftKey) : null;
+      const continued = draft?.session || sessionId;
+      if (continued || eventId) {
+        try {
+          const data = await api("/api/agent/session?" + (continued ? "session_id=" + encodeURIComponent(continued)
+            : "event_id=" + encodeURIComponent(eventId)));
+          const earlier = data.session;
+          if (mounted.current && earlier?.can_continue) {
+            takeTurn({ session_id: earlier.session_id, photos: earlier.photos, estimate: earlier.estimate, conversation: earlier.conversation });
+            setText("");
+            if (!draft?.session || draft.session === sessionId)
+              opened.current = { session: earlier.session_id, rows: (earlier.conversation || []).length };
+          }
+        } catch (error) { toast(error.message, true); }
+      }
+      if (!mounted.current) return;
+      if (draft) {
+        if (draft.text != null) setText(draft.text);
+        if (draft.photos?.length) setPhotos(draft.photos);
+        if (draft.picks && draft.session && draft.picks.session === draft.session) {
+          setPortion(draft.picks.portion); setLevel(draft.picks.level); setFast(draft.picks.fast);
+        }
+      }
+      setLoading(false);
+      if (draft?.job) {
+        setJob(draft.job);
+        let state = null;
+        try { state = await api("/api/agent/job?id=" + encodeURIComponent(draft.job.id)); } catch (_) { /* Asked again below. */ }
+        awaitTurn(draft.job, state);
+      }
+    })();
+    return () => { mounted.current = false; };
   }, []);
+
+  // Everything worth keeping goes to the draft (a moment after the last change: photos are large).
+  useEffect(() => {
+    if (loading || !draftKey) return;
+    const timer = setTimeout(() => {
+      const keep = text.trim() !== "" && text !== (initialText || "") || photos.length || job
+        || (session && session !== opened.current.session);
+      if (!keep && !(session && portion != null)) { dropDraft(draftKey); return; }
+      saveDraft(draftKey, { session, text, photos, job,
+        picks: session && portion != null ? { session, portion, level, fast } : null });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [loading, text, photos, job, session, portion, level, fast]);
+
+  // What closing without taking over would lose: words or photos not sent, a message on its way, or an
+  // answer newer than the one the chat opened with.
+  const unsaved = () => Boolean(text.trim() !== "" && text !== (initialText || "") || photos.length || job
+    || (estimate && (session !== opened.current.session || conversation.length !== opened.current.rows)));
+  const mayClose = () => {
+    if (unsaved() && !window.confirm(t("chat.loseConfirm"))) return false;
+    if (draftKey) dropDraft(draftKey);
+    return true;
+  };
+  if (guard) guard.check = mayClose;
+  const close = () => { if (mayClose()) onClose(); };
 
   // Closing the chat drops a running recording.
   const live = useRef(null);
@@ -172,14 +257,16 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
     const files = [...event.currentTarget.files].slice(0, Math.max(0, photoRoom));
     event.currentTarget.value = "";
     try {
-      const added = [];
-      for (const file of files) added.push(await photoDataURL(file));
-      setPhotos(current => [...current, ...added].slice(0, perMessage));
+      for (const file of files) {
+        // One at a time, so each shows (and is kept in the draft) as soon as it is ready.
+        const photo = await photoDataURL(file);
+        setPhotos(current => [...current, photo].slice(0, perMessage));
+      }
     } catch (error) { toast(error.message, true); }
   }
 
-  // A message shows up in the chat at once and stays there marked as
-  // pending until the answer comes; a failed send puts the words and photos back into the field.
+  // A message shows up in the chat at once and stays there marked as pending until the answer comes;
+  // a failed send puts the words and photos back into the field.
   async function send() {
     if (busy) return;
     const words = text.trim();
@@ -189,25 +276,19 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
       return;
     }
     const { at, placeId } = context();
-    const before = conversation;
-    setConversation([...before, { role: "user", text: words, photos: sending, pending: true }]);
+    const sent = { id: crypto.randomUUID(), text: words, photos: sending };
+    setJob(sent);
     setText("");
     setPhotos([]);
-    setBusy(true);
+    let state = null;
     try {
-      const data = await api("/api/agent/estimate", { method: "POST", timeout: null, body: JSON.stringify(followUp
-        ? { session_id: session, text: words, photos: sending, at, place_id: placeId }
-        : { text: words, photos: sending, at, place_id: placeId }) });
-      setSession(data.session_id);
-      setSentPhotos(data.photos || 0);
-      takeEstimate(data.estimate, data.conversation || []);
+      state = await api("/api/agent/estimate", { method: "POST", body: JSON.stringify({ request_id: sent.id,
+        ...(followUp ? { session_id: session } : {}), text: words, photos: sending, at, place_id: placeId }) });
     } catch (error) {
-      setConversation(before);
-      setText(current => current || words);
-      setPhotos(current => [...sending, ...current].slice(0, perMessage));
-      toast(error.message, true);
+      // Without an answer the message may still have arrived: asking for it tells.
+      if (!NO_ANSWER.has(error.code)) { giveBack(sent, error.message); return; }
     }
-    setBusy(false);
+    awaitTurn(sent, state);
   }
 
   async function toggleVoice() {
@@ -235,6 +316,7 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
 
   const picked = estimate && portion != null ? portionValues(estimate, portion) : null;
   function apply() {
+    if (draftKey) dropDraft(draftKey);
     onApply({ session, estimate, carbs: picked.carbs, portion, fat_g: picked.fat, protein_g: picked.protein,
       certainty: CERTAINTY_LEVELS[level], fat_protein: fat, fast });
   }
@@ -249,11 +331,11 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
   return html`<div class="meal-chat">
     <div class="section-head chat-head">
       <div class="chat-title"><h2 id="agent-dialog-title">${t("entry.food")}</h2><${GlucoseBadge} /></div>
-      <button type="button" class="quiet chat-close" aria-label=${t("common.close")} onClick=${onClose}>×</button>
+      <button type="button" class="quiet chat-close" aria-label=${t("common.close")} onClick=${close}>×</button>
     </div>
     <div class="chat-body" ref=${scroller}>
       ${loading ? html`<p class="chat-typing">${t("common.loading")}</p>`
-        : html`<${Bubbles} conversation=${conversation} estimate=${estimate} busy=${busy} session=${session} />`}
+        : html`<${Bubbles} conversation=${job ? [...conversation, { role: "user", text: job.text, photos: job.photos, pending: true }] : conversation} estimate=${estimate} busy=${busy} session=${session} />`}
     </div>
     <div class="chat-foot">
       ${picked && html`<div class="chat-pick">
