@@ -3,6 +3,8 @@ import copy
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -303,10 +305,11 @@ class AgentServiceTests(unittest.TestCase):
             self.assertEqual(messages[2]["text"], "(nur Fotos)")
             third = agent.estimate({"session_id": first["session_id"], "text": "noch ein Ei"})
             self.assertEqual([len(message["images"]) for message in complete.call_args.args[3]], [1, 0, 2, 0, 0])
-            with self.assertRaisesRegex(ValueError, "Höchstens 4 Fotos"):
-                agent.estimate({"session_id": first["session_id"], "photos": [JPEG] * 5})
-            self.assertEqual(agent.estimate({"session_id": first["session_id"], "photos": [JPEG] * 4})["photos"], 7)
-            with self.assertRaisesRegex(ValueError, "Höchstens 8 Fotos"):
+            with self.assertRaisesRegex(ValueError, "Höchstens 10 Fotos"):
+                agent.estimate({"session_id": first["session_id"], "photos": [JPEG] * 11})
+            self.assertEqual(agent.estimate({"session_id": first["session_id"], "photos": [JPEG] * 10})["photos"], 13)
+            self.assertEqual(agent.estimate({"session_id": first["session_id"], "photos": [JPEG] * 6})["photos"], 19)
+            with self.assertRaisesRegex(ValueError, "Höchstens 20 Fotos"):
                 agent.estimate({"session_id": first["session_id"], "photos": [JPEG] * 2})
         self.assertEqual((second["photos"], third["photos"]), (3, 3))
         users = [row for row in third["conversation"] if row["role"] == "user"]
@@ -338,12 +341,48 @@ class AgentServiceTests(unittest.TestCase):
             everything = dish_service.lookup_meals("")["entries"]
             self.assertEqual([("agent" in item) for item in everything], [False, True])
 
+    def test_a_background_turn_answers_once_per_request_id(self):
+        # User report 2026-11-28: a lost connection must not lose the answer or run the turn twice.
+        answer = {"data": ANSWER, "sources": [], "usage": {}, "tool_calls": []}
+        release = threading.Event()
+
+        def slow(*args, **kwargs):
+            release.wait(5)
+            return answer
+        with patch.object(llm, "run", side_effect=slow) as complete:
+            started = agent.estimate_request({"request_id": "req-00000001", "text": "Brot"})
+            self.assertEqual(started["status"], "running")
+            self.assertEqual(agent.estimate_request({"request_id": "req-00000001", "text": "Brot"})["status"], "running")
+            self.assertEqual(agent.job({"id": ["req-00000001"]})["status"], "running")
+            release.set()
+            for _ in range(100):
+                done = agent.job({"id": ["req-00000001"]})
+                if done["status"] != "running":
+                    break
+                time.sleep(0.02)
+            self.assertEqual(complete.call_count, 1)
+        self.assertEqual(done["status"], "done")
+        self.assertEqual(done["result"]["estimate"]["carbs_g"], 58)
+        self.assertEqual(agent.estimate_request({"request_id": "req-00000001", "text": "Brot"})["result"]["session_id"],
+                         done["result"]["session_id"])
+        self.assertEqual(agent.job({"id": ["req-unknown1"]})["status"], "unknown")
+        with patch.object(llm, "run", side_effect=llm.LLMError("kein Guthaben")):
+            agent.estimate_request({"request_id": "req-00000002", "text": "Brot"})
+            for _ in range(100):
+                failed = agent.job({"id": ["req-00000002"]})
+                if failed["status"] != "running":
+                    break
+                time.sleep(0.02)
+        self.assertEqual(failed, {"request_id": "req-00000002", "status": "error", "error": "kein Guthaben"})
+        with self.assertRaises(ValueError):
+            agent.estimate_request({"request_id": "../x", "text": "Brot"})
+
     def test_older_sessions_keep_all_photos_on_the_first_turn(self):
         turns = [{"role": "user", "text": "a"}, {"role": "assistant", "text": "{}"}, {"role": "user", "text": "b"}]
         self.assertEqual(agent._photo_shares(turns, 2), [(0, 2), (2, 2), (2, 2)])
 
     def test_estimate_needs_input_and_valid_photos(self):
-        for payload in ({}, {"photos": ["data:image/jpeg;base64,AAAA"]}, {"photos": [JPEG] * 5},
+        for payload in ({}, {"photos": ["data:image/jpeg;base64,AAAA"]}, {"photos": [JPEG] * 11},
                         {"session_id": "nope", "text": "x"}):
             with self.assertRaises(ValueError):
                 agent.estimate(payload)

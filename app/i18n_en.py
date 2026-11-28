@@ -1,6 +1,8 @@
 """English for the server's texts (app/i18n.py), keyed by the German source text."""
 
 EN = {
+    "Essens-Agent fehlgeschlagen: {error}": "Meal agent failed: {error}",
+    "Einschätzung fehlgeschlagen, bitte erneut senden": "Estimate failed, please send again",
     "Ungültiger Sporteffekt": "Invalid exercise effect",
     "Zeitpunkt benötigt eine Zeitzone": "Instant needs a time zone",
     "Bitte einen Namen für das Gericht eingeben": "Please enter a name for the dish",

@@ -6,6 +6,9 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import re
+import threading
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -132,6 +135,68 @@ def _call_tool(name: str, args: dict) -> str:
     except (TypeError, ValueError) as error:
         result = {"error": str(error) or tr("Ungültige Anfrage")}
     return json.dumps(result, ensure_ascii=False, default=str)
+
+
+# Background turns (user report 2026-11-28: the chat sometimes got no answer). A turn can take minutes
+# (tool rounds, web search); a phone that locks or switches apps meanwhile loses the open request, and a
+# proxy may cut it. With a `request_id` the page starts the turn and asks for its result until it is done,
+# so a lost connection or a reloaded page picks up the same answer, and sending the same id again never
+# runs the turn twice. Jobs live in this process only and are dropped an hour after they finished.
+JOB_KEEP_SECONDS = 3600
+_REQUEST_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+_jobs: dict[str, dict] = {}
+_jobs_lock = threading.Lock()
+
+
+def _job_view(request_id: str, job: dict | None) -> dict:
+    if job is None:
+        return {"request_id": request_id, "status": "unknown"}
+    view = {"request_id": request_id, "status": job["status"]}
+    if job["status"] == "done":
+        view["result"] = job["result"]
+    elif job["status"] == "error":
+        view["error"] = job["error"]
+    return view
+
+
+def _run_job(request_id: str, payload: dict) -> None:
+    try:
+        outcome = {"status": "done", "result": estimate(payload)}
+    except ValueError as error:
+        outcome = {"status": "error", "error": str(error)}
+    except Exception as error:  # the page must learn that the turn failed instead of waiting forever
+        print(tr("Essens-Agent fehlgeschlagen: {error}", error=type(error).__name__), flush=True)
+        outcome = {"status": "error", "error": tr("Einschätzung fehlgeschlagen, bitte erneut senden")}
+    with _jobs_lock:
+        _jobs[request_id].update(outcome, finished=time.monotonic())
+
+
+def estimate_request(payload: dict) -> dict:
+    """POST /api/agent/estimate: one turn at once (as before), or with `request_id` in the background,
+    answered with the job's state; GET /api/agent/job then gives its result."""
+    request_id = str(payload.get("request_id") or "")
+    if not request_id:
+        return estimate(payload)
+    if not _REQUEST_ID.fullmatch(request_id):
+        raise ValueError(tr("Ungültige Anfrage"))
+    now = time.monotonic()
+    with _jobs_lock:
+        for key in [key for key, job in _jobs.items() if job.get("finished") and now - job["finished"] > JOB_KEEP_SECONDS]:
+            del _jobs[key]
+        job = _jobs.get(request_id)
+        if job is None:
+            job = _jobs[request_id] = {"status": "running", "started": now}
+            threading.Thread(target=_run_job, args=(request_id, payload), daemon=True, name="agent-" + request_id).start()
+        return _job_view(request_id, dict(job))
+
+
+def job(params: dict) -> dict:
+    """GET /api/agent/job?id=: the state of a background turn (running, done with its result, error, or
+    unknown when this process never ran it or has forgotten it, e.g. after a restart)."""
+    request_id = (params.get("id") or [""])[0]
+    with _jobs_lock:
+        found = _jobs.get(request_id)
+        return _job_view(request_id, dict(found) if found else None)
 
 
 def estimate(payload: dict) -> dict:

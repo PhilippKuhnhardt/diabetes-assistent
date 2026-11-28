@@ -12,6 +12,7 @@ import { SettingsView, FORM_PAGES, zoneText, deviceZone, deviceZoneDiffers } fro
 import { UnsentEntries } from "./ui/unsent.js";
 import { sportNames, api, post, appUpdateWaiting, isOnline, NO_ANSWER, toast, num, gl, glNum, timeOnly, toInstant, trendSymbol, UNIT } from "./ui/lib.js";
 import { syncUnits } from "./ui/units.js";
+import { CHAT_ENTRY, loadDraft } from "./ui/drafts.js";
 import { t, locale, translateDocument } from "./ui/i18n.js";
 
 // The static texts of index.html follow the language before anything renders.
@@ -563,6 +564,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   } catch (error) {
     toast(error.message, true);
   }
+  restoreDrafts();
   setInterval(() => { if (!document.hidden) loadCurrentGlucose(); }, 60000);
   // New CGM values arrive every minute and "Wirkt noch" ages, so today's suggestion follows on its own
   // and a tapped suggestion rarely meets a newer one on saving.
@@ -694,6 +696,30 @@ function closeEntryDrawer() {
   renderEntry();
 }
 
+// Closing the entry with something typed throws it away, so it asks first (user request 2026-11-28:
+// "Daten gehen verloren"). "‹" back to the choice keeps the form as it is.
+function discardEntry() {
+  if (!(entry.idle?.() ?? true) && !window.confirm(t("entry.loseConfirm"))) return;
+  entry.reset?.();
+  closeEntryDrawer();
+}
+
+// After a reload (on the phone also one the system forced, e.g. after taking a photo) an unsent meal
+// chat or a meal entry with carbs comes back where it was (web/ui/drafts.js).
+async function restoreDrafts() {
+  const chatDraft = agent.info?.available ? await loadDraft(CHAT_ENTRY) : null;
+  if (!chatDraft && !entry.restored?.()) return;
+  if (state.view !== "diary") view("diary");
+  if (chatDraft) chooseEntry("meal");
+  else {
+    $("#entry-title").textContent = QUICK_TITLES.meal;
+    $("#entry-drawer").dataset.quick = "meal";
+    renderEntryActive();
+    openEntryDrawer();
+  }
+  toast(t("entry.draftRestored"));
+}
+
 // Settings on phones: a list of pages, one page at a time (the CSS reads data-page and page-in-form).
 function showSettingsPage(id) {
   const root = $("#settings-view");
@@ -712,7 +738,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }));
   $("#nav-add").addEventListener("click", openQuickAdd);
   $("#entry-back").addEventListener("click", () => { closeEntryDrawer(); openQuickAdd(); });
-  $("#entry-close").addEventListener("click", closeEntryDrawer);
+  $("#entry-close").addEventListener("click", discardEntry);
   updateNav();
 });
 

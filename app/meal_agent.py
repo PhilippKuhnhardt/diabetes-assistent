@@ -15,10 +15,11 @@ import re
 from app import dishes
 from app.i18n import pick, tr
 
-MAX_PHOTOS = 4
+# Photos per message (user request 2026-11-28: 4 were too few for one meal).
+MAX_PHOTOS = 10
 # Photos per estimate in all: the first ones plus those added when correcting it ("Nachbessern", user
 # request 2026-11-19: a photo of the second plate).
-MAX_SESSION_PHOTOS = 8
+MAX_SESSION_PHOTOS = 20
 MAX_PHOTO_BYTES = 3_000_000
 MAX_TEXT = 2000
 MAX_TURNS = 8
