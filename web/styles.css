@@ -1149,7 +1149,8 @@ label textarea { display: block; margin-top: 7px; background: var(--surface); co
 .history-entry-row b { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
 .history-entry-row > span { font-weight: 650; white-space: nowrap; }
 .history-entry-row small { grid-column: 2 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.history .history-entry-row .delete-treatment { min-height: 30px; padding: 3px 9px; font-size: 12px; }
+.history .history-entry-row.with-action { grid-template-columns: 42px minmax(0, 1fr) auto auto; align-items: center; }
+.history .history-entry-row .delete-treatment { min-height: 30px; padding: 3px 9px; font-size: 12px; white-space: nowrap; }
 .history-loose { padding: 2px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .history-calc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .history-exclude .exclude-meal { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 10px; border-color: light-dark(#bdd8c5, #35463a); background: var(--green-light); color: var(--green-dark); font-size: 12px; }

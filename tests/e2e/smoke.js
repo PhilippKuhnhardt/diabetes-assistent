@@ -316,6 +316,11 @@ async function history(page, name) {
   check(true, `${name}: a sport session shows where its effect lands`);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+  // A finger-stick reading's delete button sits on the reading's line (bug 2026-11-29: it wrapped below the time).
+  const fingerRow = page.locator("#timeline .history-entry-row.with-action").first();
+  if (!(await fingerRow.isVisible())) await page.locator("#timeline .history-meal:has(.with-action) .history-more-entries").first().click();
+  const [rowTime, rowButton] = await Promise.all([fingerRow.locator("time").boundingBox(), fingerRow.locator(".delete-treatment").boundingBox()]);
+  check(rowButton.y < rowTime.y + rowTime.height && rowTime.y < rowButton.y + rowButton.height, `${name}: a finger reading's delete button sits on its line`);
   const check0 = page.locator("#timeline .window-check").first();
   const was = await check0.getAttribute("aria-pressed");
   await check0.click();
