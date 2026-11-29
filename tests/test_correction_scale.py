@@ -65,3 +65,38 @@ class ScaleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CorridorTests(unittest.TestCase):
+    """User decision 2026-11-29: the correction corridor follows the time since the last rapid dose and
+    unsure carbs (analysen/korrektur-sicherheit-2026-11-29), not the meal's rise."""
+
+    def corridor(self, situation, correction=True, tempo=None):
+        result = correction_scale.dose_range(Decimal(4), correction, tempo, situation)
+        return tuple(int(value) for value in result["corridor_mgdl"])
+
+    def test_upper_side_narrows_two_hours_after_the_last_rapid_dose(self):
+        recent = correction_scale.situation([MEAL], MEAL_AT + timedelta(minutes=119))
+        later = correction_scale.situation([MEAL], MEAL_AT + timedelta(minutes=120))
+        self.assertEqual(recent, {"minutes_since_insulin": 119, "unsure": False})
+        self.assertEqual(self.corridor(recent), correction_scale.CORRIDOR_MGDL["recent"])
+        self.assertEqual(self.corridor(later), correction_scale.CORRIDOR_MGDL["later"])
+        self.assertEqual(self.corridor(None), correction_scale.CORRIDOR_MGDL["later"])
+
+    def test_lower_side_stays_wide_and_the_tempo_moves_only_the_recommendation(self):
+        recent = {"minutes_since_insulin": 30, "unsure": False}
+        for key in ("recent", "recent_unsure", "later"):
+            self.assertLessEqual(correction_scale.CORRIDOR_MGDL[key][0], -100)
+        self.assertEqual(self.corridor(recent, tempo="fast"), self.corridor(recent, tempo="slow"))
+
+    def test_unsure_carbs_of_the_latest_meal_widen_the_upper_side_before_two_hours(self):
+        unsure = [{**MEAL, "carbs_certainty": "unsure"}]
+        situation = correction_scale.situation(unsure, MEAL_AT + timedelta(minutes=60))
+        self.assertTrue(situation["unsure"])
+        self.assertEqual(self.corridor(situation), correction_scale.CORRIDOR_MGDL["recent_unsure"])
+        self.assertEqual(self.corridor({**situation, "minutes_since_insulin": 150}), correction_scale.CORRIDOR_MGDL["later"])
+        self.assertFalse(correction_scale.situation(unsure, MEAL_AT + timedelta(minutes=451))["unsure"])
+
+    def test_a_meal_keeps_its_own_corridor(self):
+        self.assertEqual(self.corridor({"minutes_since_insulin": 30, "unsure": True}, correction=False),
+                         correction_scale.CORRIDOR_MGDL["meal"])

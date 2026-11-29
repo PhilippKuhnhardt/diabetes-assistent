@@ -44,21 +44,31 @@ def scale(result: dict, rise: dict | None) -> dict | None:
 MEAL_LOW_FACTOR, MEAL_HIGH_FACTOR = Decimal("0.75"), Decimal("1.2")
 SLIDER_MIN_SPAN = Decimal("0.5")
 # Where glucose ended about 4 h later, relative to the dose help's expected value, as 10/25/50/75/90 %
-# (mg/dL). Corrections: 122 corrections and "BZ prüfen" moments 21.09.-07.11. at the dose help's dose,
-# by the rise after the meal. Meals: 117 main meals,
-# untreated glucose 4 h after the meal minus the expectation from the entries at the meal.
+# (mg/dL). Corrections: 1,072 moments with a correction of at least 1 IE after 124 main meals 21.09.-29.11.,
+# glucose without later interventions (analysen/korrektur-sicherheit-2026-11-29): the lower side stays near
+# -105 whatever the time since meal or insulin; the upper side narrows once the last rapid dose is 2 h old,
+# unsure carbs widen it before that. Meals: 117 main meals, untreated glucose 4 h after the meal minus the
+# expectation from the entries at the meal.
+RECENT_INSULIN_MINUTES = 120
 CORRIDOR_MGDL = {
-    "fast": (-65, -41, -18, 31, 90),
-    "normal": (-72, -31, -11, 31, 64),
-    "slow": (-70, -6, 20, 65, 97),
-    None: (-73, -36, -4, 50, 80),
+    "recent": (-105, -70, -30, 15, 60),
+    "recent_unsure": (-100, -75, -35, 65, 130),
+    "later": (-105, -75, -35, -10, 25),
     "meal": (-89, -44, -8, 33, 79),
 }
 
 
-def dose_range(normal_units: Decimal, correction: bool, tempo: str | None = None) -> dict:
+def situation(treatments: list[dict], now: datetime) -> dict:
+    """{"minutes_since_insulin" (None without a rapid dose), "unsure": the latest main meal of the last 7.5 h
+    has unsure carbs}: what sets the corridor of a correction."""
+    return core.call("correction_scale.situation", treatments=treatments, now=now)
+
+
+def dose_range(normal_units: Decimal, correction: bool, tempo: str | None = None,
+               situation: dict | None = None) -> dict:
     """Slider ends and the recommended dose around the dose help's normal dose (all in 0.5 IE).
     Correction: x0.6 but at least 1 IE less, x1.4 (what was right after meals, quartiles 0.55 / 1.45);
     the rise after the meal moves the recommendation to the matching end. Meal: x0.75 but at least 1 IE
     less, x1.2 (quartiles of what the meal needed against the dose given: 0.75 / 1.16)."""
-    return core.call("correction_scale.dose_range", normal_units=normal_units, correction=correction, tempo=tempo)
+    return core.call("correction_scale.dose_range", normal_units=normal_units, correction=correction, tempo=tempo,
+                     situation=situation)

@@ -538,19 +538,19 @@ fn dose(form: &Form, assignment: Option<&Assignment>, split: Option<SplitChip>) 
     let fields = serde_json::to_value(&help).map_err(|error| CoreError::Value(error.to_string()))?;
     let shown: Vec<Value> = options.iter().map(|o| json!([o.variant, o.units.to_string(), o.later_units.map(|u| u.to_string())])).collect();
     let material = json!([DOSE_CHECK_KEYS.iter().map(|key| fields.get(*key).cloned().unwrap_or(Value::Null)).collect::<Vec<_>>(), shown]);
-    let slider = slider(help.suggestion.isf_mgdl_per_unit, &options, carbs, scale, split.as_ref());
+    let slider = slider(help.suggestion.isf_mgdl_per_unit, &options, carbs, scale, help.correction_situation.as_ref(), split.as_ref());
     Ok((Dose::Shown(Box::new(DoseView { help, options, check_material: material, finger_offer, slider })), split))
 }
 
 fn slider(isf: Option<Decimal>, options: &[DoseOption], carbs: Decimal, scale: Option<&correction_scale::Scale>,
-          split: Option<&SplitChip>) -> Option<Slider> {
+          situation: Option<&correction_scale::Situation>, split: Option<&SplitChip>) -> Option<Slider> {
     let find = |variant: &str| options.iter().find(|o| o.variant == variant);
     let base = find(SPLIT_VARIANT).or_else(|| find("normal"))?;
     let normal = base.full_units.unwrap_or(base.units);
     let tempo = scale.and_then(|s| s.tempo.as_deref());
     let active = split.filter(|chip| chip.active);
     Some(Slider {
-        range: correction_scale::dose_range(normal, carbs.is_zero(), tempo),
+        range: correction_scale::dose_range(normal, carbs.is_zero(), tempo, situation),
         expected_mgdl: base.expected_mgdl,
         isf_mgdl_per_unit: isf,
         first_percent: active.map(|c| c.first_percent),

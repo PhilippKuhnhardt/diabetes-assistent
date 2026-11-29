@@ -253,8 +253,10 @@ fn dispatch(name: &str, args: &Value) -> Res<Value> {
         "correction_scale.meal_rise" => out(correction_scale::meal_rise(&a.get::<Vec<Reading>>("entries")?,
             &a.get::<Vec<Treatment>>("treatments")?, a.get("now")?)),
         "correction_scale.scale" => out(correction_scale::scale(&a.get("result")?, a.opt::<correction_scale::Rise>("rise")?.as_ref())),
+        "correction_scale.situation" => out(correction_scale::situation(&a.get::<Vec<Treatment>>("treatments")?, a.get("now")?)),
         "correction_scale.dose_range" => out(correction_scale::dose_range(a.dec_or("normal_units", Decimal::ZERO),
-            a.bool("correction"), a.opt::<String>("tempo")?.as_deref())),
+            a.bool("correction"), a.opt::<String>("tempo")?.as_deref(),
+            a.opt::<correction_scale::Situation>("situation")?.as_ref())),
 
         "glucose.limits" => out(glucose::limits(&a.get::<Settings>("settings").unwrap_or_else(|_| default_settings()))),
         "glucose.shown" => out(glucose::shown(a.dec_or("mgdl", Decimal::ZERO), &a.get::<Settings>("settings").unwrap_or_else(|_| default_settings()),

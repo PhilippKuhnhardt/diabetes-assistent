@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from app import auth, dosing, episodes, forecast, fpe, on_board
+from app import auth, correction_scale, dosing, episodes, forecast, fpe, on_board
 from app.common import local_day_range, parse_instant, unit_text
 from app.analysis.night import night_analysis
 from app.services import day_view
@@ -2087,7 +2087,8 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(Decimal(slider["recommended_units"]), normal)   # no recent meal: no tendency
             self.assertLessEqual(Decimal(slider["min_units"]), normal - 1)
             self.assertEqual(Decimal(slider["max_units"]), dosing.half_units(normal * Decimal("1.4")))
-            self.assertEqual(len(slider["corridor_mgdl"]), 5)
+            # No rapid dose today: the corridor of "last insulin 2 h or longer ago".
+            self.assertEqual(tuple(int(v) for v in slider["corridor_mgdl"]), correction_scale.CORRIDOR_MGDL["later"])
             self.assertIsNotNone(slider["expected_mgdl"])
             meal = self.request("/api/entry/preview", method="POST", body={**entry, "carbs": "60"})["dose"]
             self.assertEqual(variants(meal), ["normal", "carbs"])

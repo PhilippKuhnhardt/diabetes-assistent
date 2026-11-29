@@ -336,6 +336,9 @@ pub struct DoseHelp {
     /// Only without carbs (absent with carbs): the ends of what was right after recent meals, null without them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub correction_scale: Option<Option<correction_scale::Scale>>,
+    /// Only without carbs: what sets the corridor of the dose slider.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub correction_situation: Option<correction_scale::Situation>,
     pub split_plan: Option<SplitPlanView>,
     pub on_board: Option<OnBoardView>,
     pub auto_meal: MealKind,
@@ -448,6 +451,7 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
         let rise = correction_scale::meal_rise(&snapshot.entries, treatments, now);
         correction_scale::scale(&normal, rise.as_ref())
     });
+    let correction_situation = carbs.is_zero().then(|| correction_scale::situation(treatments, now));
     let split_plan = plan.as_ref().map(|plan| {
         let when = split::timing(plan, &snapshot.entries, settings, now);
         SplitPlanView { meal_at: plan.meal_at, units: plan.units, due_at: plan.due_at, state: when.state, latest_at: when.latest_at }
@@ -466,7 +470,7 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
         })),
     });
     Ok(DoseHelp {
-        suggestion, correction_scale, split_plan, on_board,
+        suggestion, correction_scale, correction_situation, split_plan, on_board,
         auto_meal: kind, auto_factor_count: prediction.count, auto_method: settings.auto_method,
         auto_fat_surcharge_mgdl: (surcharge && fat && !use_fpe).then_some(fat_mgdl),
         surcharge_levels: surcharge && meal_surcharge.is_some(),
