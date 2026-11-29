@@ -780,9 +780,13 @@ label.chip input { width: 16px; height: 16px; min-height: 16px; margin: 0; accen
 #agent-dialog::backdrop { background: light-dark(#0c2419a8, #000000b3); }
 /* The description is the entry's content: room for several lines, growing with the text where the browser can. */
 label textarea { display: block; margin-top: 7px; background: var(--surface); color: var(--ink); border: 1px solid light-dark(#cddbd2, #363e39); border-radius: 8px; padding: 9px 11px; font-weight: 400; line-height: 1.45; }
-.agent-entry { align-items: center; }
+.agent-entry { margin-bottom: 12px; }
+.agent-entry .entry-chips { margin: 0; }
 .agent-chip::before { content: "✦ "; }
-.agent-summary { font-size: 12px; color: var(--muted); }
+/* The estimate's dish leads, its range follows on the same line or wraps under it; the actions sit below in one row. */
+.agent-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 8px; font-size: 14px; line-height: 1.35; }
+.agent-summary strong { color: var(--ink); font-weight: 700; }
+.agent-summary span { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .meal-chat { display: flex; flex-direction: column; height: 100%; }
 .chat-head { align-items: center; margin: 0; padding: 14px 18px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .chat-head h2 { margin: 0; }
