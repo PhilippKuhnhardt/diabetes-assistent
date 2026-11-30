@@ -4,7 +4,7 @@
 // dish and note; "Nachbessern" continues the agent chat. Sport has its kind, start, duration, effect
 // (standard, own value, none) and effect duration; basal its units. Saving and deleting stay in
 // app.js (onSave, onDelete), which knows the day and redraws it.
-import { html, useState, useEffect } from "./html.js";
+import { html, useState, useEffect, useRef } from "./html.js";
 import { api, toast, num, factorNum, sportOptions, UNIT } from "./lib.js";
 import { t } from "./i18n.js";
 import { mealChat } from "./main.js";
@@ -43,8 +43,11 @@ function initial(item) {
   };
 }
 
-export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaults, agentInfo, instant, onSave, onDelete, onClose }) {
+export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaults, agentInfo, instant, guard, onSave, onDelete, onDose, onClose }) {
   const [v, setV] = useState(() => initial(item));
+  // What the card showed when it opened: closing with anything else asks first (user request 2026-11-30,
+  // e.g. an estimate taken over from "Nachbessern" but not saved yet).
+  const start = useRef(JSON.stringify(initial(item)));
   const [showCertainty, setShowCertainty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -58,6 +61,10 @@ export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaul
   const carbs = parse(v.carbs) || 0;
   const eats = food && carbs > 0;
   const title = item.title || KIND_TITLES[kind] || t("card.entry");
+  const changed = () => JSON.stringify(v) !== start.current;
+  const mayClose = () => !changed() || window.confirm(t("card.loseConfirm"));
+  if (guard) guard.check = mayClose;
+  const close = () => { if (mayClose()) onClose(); };
 
   // Photos of the agent's estimate head the card.
   useEffect(() => {
@@ -94,8 +101,14 @@ export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaul
 
   async function save(event) {
     event.preventDefault();
-    if (busy) return;
+    await submit();
+  }
+
+  // Saves what the card shows (app.js closes the card on success); true when it was saved.
+  async function submit() {
+    if (busy) return false;
     setBusy(true);
+    let saved = false;
     try {
       await onSave({
         at: v.at, notes: v.notes,
@@ -116,8 +129,18 @@ export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaul
           agent_session: v.session, ...(v.portion != null ? { portion: v.portion } : {}),
         }),
       });
+      saved = true;
     } catch (error) { toast(error.message, true); }
     setBusy(false);
+    return saved;
+  }
+
+  // Insulin now, on top of what this entry has (0 or already injected): changes on the card are saved
+  // first, so the dose help counts the carbs as they now are; then the manual entry opens at now.
+  async function dose() {
+    if (changed()) { if (!await submit()) return; }
+    else onClose();
+    onDose();
   }
 
   async function remove() {
@@ -131,7 +154,7 @@ export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaul
   return html`<form class="entry-sheet" onSubmit=${save}>
     <div class="section-head card-head">
       <div><h2 id="edit-dialog-title">${title}</h2><span class="card-date">${dateLabel}</span></div>
-      <button type="button" class="quiet" aria-label=${t("common.close")} onClick=${onClose}>×</button>
+      <button type="button" class="quiet" aria-label=${t("common.close")} onClick=${close}>×</button>
     </div>
     <div class="card-body">
       ${photos.length > 0 && html`<div class=${"card-photos" + (photos.length > 1 ? " many" : "")}>
@@ -146,6 +169,9 @@ export function EntryCard({ item, dateLabel, factor, places, dishes, sportDefaul
         ${kind === "meal" && html`<div class="tile"><small>${t("card.factor")}</small><span class="tile-value"><b>${factor == null ? "–" : factorNum(factor)}</b>
           <small>${UNIT.factor}</small></span></div>`}
       </div>
+      ${onDose && html`<div class="card-dose">
+        <button type="button" class="chip" disabled=${busy} onClick=${dose}>${parse(v.insulin) > 0 ? t("card.doseMore") : t("card.doseNow")}</button>
+        <small>${t("card.doseHint")}</small></div>`}
       ${eats && showCertainty && html`<div class="card-certainty"><${CertaintySlider} level=${v.level ?? 1} onChange=${level => set({ level })} /></div>`}`}
 
       ${eats && html`<div class="card-food">
