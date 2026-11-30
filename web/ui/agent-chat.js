@@ -364,7 +364,11 @@ export function MealChat({ info, eventId, sessionId, initialText, previousCarbs,
               aria-pressed=${recording ? "true" : "false"} onClick=${toggleVoice}><${Icon} name=${recording ? "stop" : "mic"} /></button>`}
       </div>
       ${voiceStatus && html`<p class="hint chat-voice" role="status">${voiceStatus}</p>`}
-      ${estimate
+      ${estimate && ready
+        // Words or photos not sent yet: the big button sends them, so a tap on it cannot take the older
+        // estimate over and close the chat without them (user request 2026-11-30).
+        ? html`<button type="button" class="primary chat-apply" disabled=${busy} onClick=${send}>${t("chat.sendFollowUp")}</button>`
+        : estimate
         ? html`<button type="button" class="primary chat-apply" disabled=${busy} onClick=${apply}>${t("chat.apply", { grams: picked?.carbs })}</button>`
         : html`<button type="button" class="primary chat-apply" disabled=${busy || loading} onClick=${send}>${busy ? t("chat.estimating") : t("chat.estimateButton")}</button>`}
     </div>

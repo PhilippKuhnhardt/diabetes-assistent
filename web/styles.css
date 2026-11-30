@@ -311,6 +311,9 @@ span.range-high { color: light-dark(#9a6410, #c38a41); font-weight: 650; }
 .meter[data-level="known"] i.on { background: light-dark(#ecc94b, #534301); }
 .meter[data-level="weighed"] i.on { background: light-dark(#4fa36f, #388d5b); }
 .card-certainty { display: flex; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.card-dose { display: flex; align-items: center; gap: 10px; }
+.card-dose button.chip { flex: none; display: inline-flex; align-items: center; min-height: 38px; margin: 0; padding: 6px 14px; border: 1px solid var(--green); border-radius: 999px; background: var(--green-light); color: var(--green-dark); font-size: 14px; font-weight: 650; cursor: pointer; }
+.card-dose small { color: var(--muted); font-size: 12px; line-height: 1.35; }
 .card-food { display: flex; flex-direction: column; gap: 8px; }
 .card-food textarea { width: 100%; min-height: 6em; max-height: 50vh; field-sizing: content; resize: vertical; padding: 10px 12px; border: 1px solid light-dark(#cddbd2, #363e39); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 400; line-height: 1.45; }
 .card-food .entry-chips { align-items: center; gap: 6px; }
