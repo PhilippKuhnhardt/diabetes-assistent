@@ -83,5 +83,5 @@ jobs:
             echo "Coolify is not configured; the image is pushed, nothing deployed."
             exit 0
           fi
-          curl -fsS --retry 3 -H "Authorization: Bearer $COOLIFY_TOKEN" \
+          curl -fsS --retry 3 -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" \
             "${COOLIFY_URL%/}/api/v1/deploy?uuid=$COOLIFY_APP_UUID&force=false"
