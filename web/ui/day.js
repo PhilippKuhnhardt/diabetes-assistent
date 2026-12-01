@@ -75,7 +75,7 @@ function EntryRow({ item, data, ctx }) {
         await ctx.reload();
       });
     };
-    return html`<li class="history-entry"><div class="history-entry-row"><time>${timeOnly(item.at)}</time><b>${label}</b><span>${amounts}</span>
+    return html`<li class="history-entry"><div class="history-entry-row with-action"><time>${timeOnly(item.at)}</time><b>${label}</b><span>${amounts}</span>
       <button type="button" class="delete-treatment quiet" aria-label=${t("history.deleteFinger", { time: timeOnly(item.at) })} onClick=${remove}>${t("common.delete")}</button></div></li>`;
   }
   const editable = item.kind !== "other";

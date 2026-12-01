@@ -494,6 +494,9 @@ function editEntry(id) {
     sportDefaults, agentInfo: agent.info,
     instant: time => { try { return toInstant(state.day, time); } catch (_) { return null; } },
     onSave: values => saveEditedEntry(item, values),
+    // Insulin on top of a meal of today ("Jetzt spritzen" / "Nachspritzen", user request 2026-11-30): the
+    // manual entry at now, whose dose help already counts this meal's carbs and insulin as still acting.
+    onDose: state.day === todayDay() ? () => chooseEntry("manual", { focus: false }) : null,
     onDelete: () => deleteEditedEntry(item),
     onClosed: () => { state.editing = null; },
   });
@@ -665,7 +668,7 @@ function openQuickAdd() {
   quickAdd.open({ hints: quickAddHints(), onChoose: chooseEntry });
 }
 
-function chooseEntry(kind) {
+function chooseEntry(kind, { focus = true } = {}) {
   if (state.view !== "diary") view("diary");
   $("#entry-title").textContent = QUICK_TITLES[kind] || t("entry.addTitle");
   // "KE & IE" is the manual entry: no "Essen einschätzen" there, and it shows what still acts (user feedback 2026-11-18).
@@ -673,7 +676,7 @@ function chooseEntry(kind) {
   renderEntryActive();
   openEntryDrawer();
   const agentChat = kind === "meal" && agent.info?.available;
-  entry.choose?.(kind, agentChat ? null : kind);
+  entry.choose?.(kind, agentChat || !focus ? null : kind);
   if (agentChat) entry.openAgent?.();
 }
 

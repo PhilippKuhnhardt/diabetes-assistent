@@ -39,12 +39,14 @@ export const mealChat = {
 };
 
 let cardClosed = () => {};
-const card = dialogHost("edit-dialog", () => cardClosed());
+// The open card's own check before it closes (changes not saved yet).
+const cardGuard = { check: () => true };
+const card = dialogHost("edit-dialog", () => { cardGuard.check = () => true; cardClosed(); }, false, () => cardGuard.check());
 // options: see EntryCard; onClosed runs whenever the card goes away.
 export const entryCard = {
   open: options => {
     cardClosed = options.onClosed || (() => {});
-    card.show(html`<${EntryCard} key=${options.item.id} ...${options} onClose=${card.close} />`);
+    card.show(html`<${EntryCard} key=${options.item.id} ...${options} guard=${cardGuard} onClose=${card.close} />`);
   },
   close: card.close,
   isOpen: card.isOpen,

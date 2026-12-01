@@ -55,8 +55,11 @@ async function run(browser, name, options) {
   await page.click(".meal-today-entry:not([disabled]) >> nth=0");
   await page.waitForSelector("#edit-dialog[open] .entry-sheet");
   check(true, `${name}: an entry of a meal in Heute opens its card`);
-  await page.keyboard.press("Escape");
+  // Insulin on top of a meal of today: the card hands over to the manual entry at now.
+  await page.click("#edit-dialog .card-dose button");
   await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+  check(await page.getAttribute("#entry-drawer", "data-quick") === "manual", `${name}: "Jetzt spritzen" on a card opens the manual entry`);
+  if (compact) await page.click("#entry-close");
   check(!(await page.$("#inbox, #inbox-badge")), `${name}: no "Zu erledigen" list any more`);
 
   await page.click("[data-nav=history]");
@@ -243,6 +246,12 @@ async function editMeal(page, name) {
   await page.click("#edit-dialog .card-foot .primary");
   await toastSays(page, "Bitte Kohlenhydrate, Insulin oder beides eintragen.");
   check(await page.evaluate(() => document.querySelector("#edit-dialog").open), `${name}: the server refuses an empty meal on the card`);
+  // Changes not saved yet: closing asks first, and saying no keeps the card.
+  let asked = "";
+  page.once("dialog", dialog => { asked = dialog.message(); dialog.dismiss(); });
+  await page.click("#edit-dialog .card-head .quiet");
+  check(asked.startsWith("Daten gehen verloren") && await page.evaluate(() => document.querySelector("#edit-dialog").open),
+    `${name}: closing a changed card asks first`);
   await carbs.fill(String(Number(before) + 5));
   await page.fill("#edit-dialog [aria-label='Insulin in IE']", "2");
   await page.click("#edit-dialog .card-foot .primary");
@@ -316,6 +325,11 @@ async function history(page, name) {
   check(true, `${name}: a sport session shows where its effect lands`);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+  // A finger-stick reading's delete button sits on the reading's line (bug 2026-11-29: it wrapped below the time).
+  const fingerRow = page.locator("#timeline .history-entry-row.with-action").first();
+  if (!(await fingerRow.isVisible())) await page.locator("#timeline .history-meal:has(.with-action) .history-more-entries").first().click();
+  const [rowTime, rowButton] = await Promise.all([fingerRow.locator("time").boundingBox(), fingerRow.locator(".delete-treatment").boundingBox()]);
+  check(rowButton.y < rowTime.y + rowTime.height && rowTime.y < rowButton.y + rowButton.height, `${name}: a finger reading's delete button sits on its line`);
   const check0 = page.locator("#timeline .window-check").first();
   const was = await check0.getAttribute("aria-pressed");
   await check0.click();

@@ -43,6 +43,10 @@ for d in range(3, -1, -1):
 run = local(1, 16)
 treat.append({"_id": f"t{len(treat)}", "created_at": run.strftime("%Y-%m-%dT%H:%M:%S.000Z"), "eventType": "Exercise",
               "duration": 45, "notes": "Joggen [DAS1:jogging]"})
+# A finger-stick reading yesterday: Verlauf shows it with its delete button in the row.
+finger = local(1, 13, 5)
+treat.append({"_id": f"t{len(treat)}", "created_at": finger.strftime("%Y-%m-%dT%H:%M:%S.000Z"), "eventType": "BG Check",
+              "glucose": 183, "glucoseType": "Finger", "units": "mg/dl", "notes": ""})
 # "Heute" always has a meal, whatever the hour the suite runs: before the first fixed meal (07:20)
 # today would be empty and the smoke test of today's meals fails (CI run 2026-11-19 02:30 UTC).
 berlin_midnight = berlin_midnight.astimezone(timezone.utc)
