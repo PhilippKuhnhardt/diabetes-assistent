@@ -2,7 +2,8 @@
 // buttons or, for a meal, the dose slider: one scale from little to much need,
 // the recommendation flagged, and where glucose likely ends for the chosen dose (the expected value of the
 // normal dose moved by the KF, with the corridor past doses showed around it: dark = every second case,
-// line = 8 of 10). The component only draws; app.js keeps the choice, fills the insulin field and saves.
+// line = 8 of 10). The headline value is the model's own expected value, the same number "Wirkt noch"
+// shows after saving; the corridor's median offset only shapes the bands (user decision 2026-12-01). The component only draws; app.js keeps the choice, fills the insulin field and saves.
 import { html } from "./html.js";
 import { num, glNum, gl, signedChange, timeOnly, SPLIT_TIMING, UNIT, Icon } from "./lib.js";
 import { t, tx } from "./i18n.js";
@@ -20,7 +21,9 @@ const doseLabels = Object.fromEntries(["split", "fast", "normal", "slow", "cauti
 export function sliderLanding(slider, units) {
   if (slider.expected_mgdl == null || slider.isf_mgdl_per_unit == null) return null;
   const center = Number(slider.expected_mgdl) + (Number(slider.normal_units) - units) * Number(slider.isf_mgdl_per_unit);
-  return slider.corridor_mgdl.map(offset => Math.round(center + Number(offset)));
+  const land = slider.corridor_mgdl.map(offset => Math.round(center + Number(offset)));
+  land[2] = Math.round(center);
+  return land;
 }
 
 // The slider's dose: the dragged or typed one, else the recommendation. Own IE may lie outside the
