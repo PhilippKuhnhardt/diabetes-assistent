@@ -1,5 +1,5 @@
 # The calculation core is Rust (core/); Python serves the API and the page and calls it (app/core.py).
-FROM rust:1.91-slim-bookworm AS core
+FROM rust:1.99-slim-bookworm AS core
 WORKDIR /core
 COPY core ./
 RUN PYO3_NO_PYTHON=1 cargo build --release --locked -p diabetes-core-py
