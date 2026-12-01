@@ -59,7 +59,7 @@ The database lives in `APP_DATA_DIR` (default `./data`) as `app.sqlite3` and sur
 | `APP_PUBLIC_URL` | Optional, HTTPS address of the app that push messages link to. |
 | `APP_HEARTBEAT_URL` | Optional, ping URL of an external monitor (e.g. Healthchecks.io) called after every good sync. |
 
-Credentials belong in `.env` or your host's secret settings, never in the repository. The Docker image can also be run without Compose (e.g. on Coolify): it serves on port 8765 and keeps its database in `/data`; see the German README for Coolify notes.
+Credentials belong in `.env` or your host's secret settings, never in the repository. The Docker image can also be run without Compose (e.g. on Coolify): it serves on port 8765 and keeps its database in `/data`; see the German README for Coolify notes. CI builds the image for every commit on `main` and pushes it to GHCR, so a small server only pulls it (`deploy/coolify.Dockerfile`) instead of compiling the Rust core.
 
 ## Read API
 
