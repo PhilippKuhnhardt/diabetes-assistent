@@ -55,6 +55,20 @@ async function run(browser, name, options) {
   await page.click(".meal-today-entry:not([disabled]) >> nth=0");
   await page.waitForSelector("#edit-dialog[open] .entry-sheet");
   check(true, `${name}: an entry of a meal in Heute opens its card`);
+  // An entry of the last 3 h opens its card from its chip, and a carb entry outside every meal has its own
+  // row in today's meals (user report 2026-12-01: a 7 g snack after dinner could not be edited).
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+  await page.click("#day-overview-recent button.recent-chip >> nth=0");
+  await page.waitForSelector("#edit-dialog[open] .entry-sheet");
+  check(true, `${name}: a chip of the last 3 h opens its card`);
+  if (await page.evaluate(() => Boolean(document.querySelector(".loose-today")))) {
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+    await page.click(".loose-today >> nth=0");
+    await page.waitForSelector("#edit-dialog[open] .entry-sheet");
+    check(true, `${name}: a carb entry outside every meal opens its card from today's meals`);
+  }
   // Insulin on top of a meal of today: the card hands over to the manual entry at now.
   await page.click("#edit-dialog .card-dose button");
   await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);

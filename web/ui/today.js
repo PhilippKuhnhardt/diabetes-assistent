@@ -37,7 +37,9 @@ export function ActiveCard({ active, id = "day-overview-active" }) {
 }
 
 // What happened in the last three hours, newest first, as context for the next decision.
-function Recent({ treatments }) {
+// A chip of an entry the card can edit opens it, like the rows of today's meals.
+function Recent({ treatments, data, onEdit }) {
+  const editable = item => data.timeline.some(row => row.id === item.id && row.kind !== "other" && row.kind !== "finger");
   const now = Date.now();
   const items = treatments
     .filter(item => { const t = new Date(item.at).getTime(); return t <= now && t >= now - 180 * MINUTE; })
@@ -48,7 +50,12 @@ function Recent({ treatments }) {
         : item.basal ? [t("entryKind.basal") + " " + num(item.basal, 1) + " " + UNIT.insulin]
         : item.finger_mgdl ? [t("entryKind.finger") + " " + gl(item.finger_mgdl, 0)]
         : [Number(item.carbs) > 0 ? num(item.carbs, 0) + " g" : "", Number(item.insulin) > 0 ? num(item.insulin, 2) + " " + UNIT.insulin : ""].filter(Boolean);
-      return parts.length ? html`<span class="recent-chip"><time>${timeOnly(item.at)}</time> ${parts.join(" + ")}<${FactorIcons} marks=${item} /></span>` : null;
+      if (!parts.length) return null;
+      const content = html`<time>${timeOnly(item.at)}</time> ${parts.join(" + ")}<${FactorIcons} marks=${item} />`;
+      return item.id && editable(item)
+        ? html`<button type="button" class="recent-chip" aria-label=${t("common.editAt", { label: parts.join(" + "), time: timeOnly(item.at) })}
+            onClick=${() => onEdit(item.id)}>${content}</button>`
+        : html`<span class="recent-chip">${content}</span>`;
     }).filter(Boolean);
   return html`<div id="day-overview-recent" class="overview-recent" aria-label=${t("today.recentLabel")}>${items.length
     ? html`<span class="recent-label">${t("today.recent")}</span>${items}` : html`<span class="recent-label">${t("today.recentNone")}</span>`}</div>`;
@@ -98,17 +105,31 @@ function SportToday({ item, onEdit }) {
     <small>${summary.effect}</small><i class="meal-today-toggle" aria-hidden="true">›</i></button></li>`;
 }
 
+// A carb entry that belongs to no meal (a small snack after the meal's window, user report 2026-12-01):
+// its own row, a tap opens its card.
+function LooseToday({ item, data, onEdit }) {
+  const label = entryLabel(item, data);
+  return html`<li><button type="button" class="meal-today loose-today" onClick=${() => onEdit(item.id)}
+    aria-label=${t("common.editAt", { label, time: timeOnly(item.at) })}>
+    <time>${timeOnly(item.at)}</time><b>${label}<${FactorIcons} marks=${item} /></b>
+    <span>${[...amounts(item), item.dish?.name || ""].filter(Boolean).join(" · ")}</span>
+    <small></small><i class="meal-today-toggle" aria-hidden="true">›</i></button></li>`;
+}
+
 function MealsToday({ data, onEdit }) {
-  const { blocks } = mealBlocks(data);
+  const { blocks, rest } = mealBlocks(data);
   const sessions = data.timeline.filter(item => item.kind === "exercise");
+  const loose = rest.filter(item => Number(item.carbs) > 0 && item.kind !== "exercise" && item.kind !== "basal" && item.kind !== "other");
   const label = sessions.length ? t("today.mealsAndSport") : t("today.meals");
-  if (!blocks.length && !sessions.length) return html`<div class="meals-today"><span class="recent-label">${t("today.mealsNone")}</span></div>`;
+  if (!blocks.length && !sessions.length && !loose.length) return html`<div class="meals-today"><span class="recent-label">${t("today.mealsNone")}</span></div>`;
   const rows = [...blocks.map(block => ({ t: new Date(block.meal.at).getTime(), block })),
-    ...sessions.map(item => ({ t: new Date(item.at).getTime(), item }))].sort((a, b) => a.t - b.t);
+    ...sessions.map(item => ({ t: new Date(item.at).getTime(), sport: item })),
+    ...loose.map(item => ({ t: new Date(item.at).getTime(), item }))].sort((a, b) => a.t - b.t);
   return html`<div class="meals-today" aria-label=${label}><span class="recent-label">${label}</span>
     <ul>${rows.map(row => row.block
       ? html`<${MealToday} key=${row.block.meal.id} meal=${row.block.meal} items=${row.block.items} data=${data} onEdit=${onEdit} />`
-      : html`<${SportToday} key=${row.item.id} item=${row.item} onEdit=${onEdit} />`)}</ul></div>`;
+      : row.sport ? html`<${SportToday} key=${row.sport.id} item=${row.sport} onEdit=${onEdit} />`
+      : html`<${LooseToday} key=${row.item.id} item=${row.item} data=${data} onEdit=${onEdit} />`)}</ul></div>`;
 }
 
 // Today the last hours up to now (3 h, 6 h or the whole day), other days the whole day.
@@ -131,7 +152,7 @@ export function Overview({ data, day, today, active, hours, onHours, onEdit = ()
           onClick=${() => onHours(value)}>${label}</button>`)}</div></div>
     ${data ? html`<${DayChart} id="day-overview-chart" data=${data} view=${view} clipId="overview-clip" />` : html`<div class="day-overview-chart"></div>`}
     ${isToday && active && html`<${ActiveCard} active=${active} />`}
-    ${isToday && data && html`<${Recent} treatments=${[...data.treatments, ...(data.basal || []).map(dose => ({ at: dose.at, basal: dose.units }))]} />`}
+    ${isToday && data && html`<${Recent} data=${data} onEdit=${onEdit} treatments=${[...data.treatments, ...(data.basal || []).map(dose => ({ id: dose.id, at: dose.at, basal: dose.units }))]} />`}
     ${isToday && data && html`<${MealsToday} data=${data} onEdit=${onEdit} />`}
     ${note && html`<p id="day-overview-note" class="hint">${note}</p>`}</div>`;
 }

@@ -558,6 +558,8 @@ label.chip input { width: 16px; height: 16px; min-height: 16px; margin: 0; accen
 .recent-label { color: var(--muted); font-size: 11px; font-weight: 650; margin-right: 2px; }
 .recent-chip { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--canvas); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .recent-chip time { color: var(--muted); font-weight: 650; }
+.overview-recent button.recent-chip { min-height: 0; padding: 3px 9px; border-radius: 999px; background: var(--canvas); color: var(--ink); font-size: 12px; line-height: inherit; }
+.overview-recent button.recent-chip:hover { background: var(--surface); }
 .day-overview p.hint:empty { display: none; }
 @media (max-width: 650px) {
   .brand-mark { width: 32px; height: 32px; }
