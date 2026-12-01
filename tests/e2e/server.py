@@ -52,6 +52,8 @@ treat.append({"_id": f"t{len(treat)}", "created_at": finger.strftime("%Y-%m-%dT%
 berlin_midnight = berlin_midnight.astimezone(timezone.utc)
 if not any(t["created_at"] >= berlin_midnight.strftime("%Y-%m-%dT%H:%M:%S.000Z") and t.get("insulin") for t in treat):
     add(max(now - timedelta(minutes=40), berlin_midnight + timedelta(minutes=1)), carbs=30, insulin=2.5, notes="")
+# A small snack a few minutes ago: "Letzte 3 h" always has a chip that opens its card.
+add(now - timedelta(minutes=5), carbs=7, notes="")
 PROFILE = {"_id": "p", "startDate": "2026-01-01T00:00:00.000Z", "defaultProfile": "Default", "store": {"Default": {
   "timezone": "Europe/Berlin", "units": "mg/dl",
   "sens": [{"time": "00:00", "timeAsSeconds": 0, "value": 40}],
