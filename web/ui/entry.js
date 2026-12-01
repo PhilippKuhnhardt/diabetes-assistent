@@ -603,10 +603,13 @@ export function EntryForm({ day, today, settings, agentInfo, connected, control,
       value=${f.at} onInput=${event => { activityAt.current = Date.now(); set({ at: event.currentTarget.value, timeTouched: true }); schedule(0); }} /></label>
     <section id="entry-meal-fields" class="entry-card" aria-label=${t("entry.food")} hidden=${!meal}>
       <p class="entry-card-title">${t("entry.food")}</p>
-      <div class="entry-chips agent-entry">
-        <button type="button" id="entry-agent-open" class="chip agent-chip" onClick=${openAgent}>${f.agent ? t("entry.refine") : t("entry.estimate")}</button>
-        ${f.agent && html`<span id="entry-agent-summary" class="agent-summary">${(f.agent.dish_name ? t("entry.dishName", { name: f.agent.dish_name }) : t("entry.noDish")) + " · " + t("entry.estimated", { range: f.agent.range })}</span>
-          <button type="button" id="entry-agent-clear" class="chip quiet-chip" aria-label=${t("entry.discardEstimate")} onClick=${() => set({ agent: null })}>×</button>`}
+      <div class="agent-entry">
+        ${f.agent && html`<p id="entry-agent-summary" class="agent-summary"><strong>${f.agent.dish_name || t("entry.noDish")}</strong>
+          <span>${t("entry.estimated", { range: f.agent.range })}</span></p>`}
+        <div class="entry-chips">
+          <button type="button" id="entry-agent-open" class="chip agent-chip" onClick=${openAgent}>${f.agent ? t("entry.refine") : t("entry.estimate")}</button>
+          ${f.agent && html`<button type="button" id="entry-agent-clear" class="chip quiet-chip" title=${t("entry.discardEstimate")} onClick=${() => set({ agent: null })}>${t("entry.discard")}</button>`}
+        </div>
       </div>
       <div class="entry-carbs-row">
         <label id="entry-carbs-field">${t("entryKind.carbs")} <span>g</span><input name="carbs" type="number" min="0" max="500" step="1" inputmode="decimal"
