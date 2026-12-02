@@ -2,6 +2,7 @@
 // localStorage; web/public/theme.js applies it before the first paint, this panel changes it live.
 import { useState } from "preact/hooks";
 import { t } from "./i18n.ts";
+import css from "./theme.module.css";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -40,7 +41,7 @@ export function ThemePanel({ page }: { page: string | null }) {
   return (
     <section class={`panel theme-panel${page === "theme" ? " is-current" : ""}`} data-settings-page="theme">
       <h2>{t("settings.pages.theme")}</h2>
-      <div class="entry-switch theme-switch" role="group" aria-label={t("settings.pages.theme")}>
+      <div class={`entry-switch ${css.themeSwitch}`} role="group" aria-label={t("settings.pages.theme")}>
         {CHOICES.map(([value, label]) => (
           <button
             key={value}

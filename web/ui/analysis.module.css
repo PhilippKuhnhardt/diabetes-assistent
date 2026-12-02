@@ -1,0 +1,789 @@
+.table-wrap {
+  overflow-x: auto;
+}
+
+.analysis-list {
+  margin-top: 20px;
+}
+.analysis-fold {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.analysis-fold > summary {
+  cursor: pointer;
+  color: var(--green-dark);
+  font-size: 13px;
+  font-weight: 650;
+  padding: 4px 0;
+}
+.night-missing {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.night-missing b {
+  color: var(--ink);
+  font-weight: 600;
+}
+:global(.analysis-table).compact {
+  min-width: 520px;
+}
+.derivation-note {
+  margin: 14px 0 6px;
+}
+:global(.analysis-table) tr.matrix-group td {
+  border-top: 2px solid var(--line);
+}
+.matrix .matrix-cell {
+  min-width: 150px;
+  padding: 8px;
+}
+.matrix-cell .range-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 2px 0 5px;
+}
+.matrix-cell .range-nums {
+  display: block;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.matrix-cell .range-glucose {
+  display: block;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.matrix-cell small {
+  display: block;
+  margin-top: 2px;
+}
+.matrix-cell.is-active {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.matrix-cell .active-badge {
+  display: inline-block;
+  margin-bottom: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.matrix-cell.is-best {
+  background: var(--green-light);
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.tradeoff-head small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.miss-label small,
+.miss-value small,
+.value-text small,
+.meal-miss-text small,
+.werte-pair small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tuning-row > summary small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.matrix-cell.is-best small {
+  color: var(--green);
+  font-weight: 700;
+}
+.matrix-cell.is-overall-best {
+  box-shadow: inset 0 0 0 4px var(--green);
+}
+rect.range-low {
+  fill: light-dark(#c8463f, #e45f56);
+}
+rect.range-ok {
+  fill: light-dark(#2f9a63, #309b64);
+}
+rect.range-high {
+  fill: light-dark(#e0a43a, #795307);
+}
+span.range-low {
+  color: light-dark(#b23a33, #f17468);
+  font-weight: 650;
+}
+.range-ok {
+  color: var(--green);
+}
+span.range-high {
+  color: light-dark(#9a6410, #c38a41);
+  font-weight: 650;
+}
+.range-legend span {
+  margin-right: 10px;
+  white-space: nowrap;
+}
+:global(.analysis-table) td.surcharge-cell {
+  white-space: normal;
+  min-width: 320px;
+}
+.surcharge-days {
+  display: block;
+  line-height: 1.5;
+}
+
+/* Analysis sub-pages: Werte | Automatik */
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.segmented button[role="tab"] {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 18px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.segmented button[role="tab"][aria-selected="true"] {
+  background: var(--green);
+  color: var(--on-accent);
+}
+.automatik-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.automatik-chips :global(.chip) {
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--canvas);
+  font-size: 13px;
+}
+.automatik-chips b {
+  font-weight: 650;
+}
+.automatik-steps {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 820px;
+}
+.analysis-details > summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.tuning-row > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.dish-item summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.analysis-fold[open] > summary {
+  margin-bottom: 8px;
+}
+.analysis-details > summary::-webkit-details-marker {
+  display: none;
+}
+.analysis-details > summary h2::before {
+  content: "▸ ";
+  color: var(--muted);
+}
+.analysis-details[open] > summary h2::before {
+  content: "▾ ";
+}
+.analysis-details[open] > summary {
+  margin-bottom: 14px;
+}
+.tradeoff-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.tradeoff-plot {
+  width: 100%;
+  height: auto;
+}
+.tradeoff-plot text {
+  fill: var(--muted);
+  font-size: 10px;
+}
+.tradeoff-plot :global(.axis) {
+  stroke: var(--line);
+}
+.tradeoff-plot .cloud {
+  fill: var(--line);
+}
+.tradeoff-plot .line {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 1.5;
+}
+.tradeoff-plot .on-line {
+  fill: var(--green);
+}
+.tradeoff-plot .current {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.tradeoff-list,
+.tuning-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.tradeoff {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 112px 96px;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.tradeoff:first-child {
+  border-top: 0;
+}
+.tradeoff-head {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tradeoff.is-current .tradeoff-head b::after {
+  content: " ○";
+}
+:global(#analysis-automatik) .apply-button {
+  justify-self: end;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--green-dark);
+  font-size: 12px;
+  font-weight: 650;
+}
+:global(#analysis-automatik) .apply-button:hover {
+  border-color: var(--green);
+}
+.tuning-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.tuning-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.tuning-row > :global(.hint) {
+  margin: 6px 0 8px;
+}
+.verdict {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: light-dark(#edf1ee, #272928);
+  color: var(--muted);
+}
+.verdict-shift {
+  background: var(--amber-light);
+  color: var(--amber);
+}
+.verdict-better {
+  background: var(--green-light);
+  color: var(--green);
+}
+.tuning-options li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 112px 96px;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.tuning-options li.is-active .tuning-label {
+  font-weight: 700;
+}
+.tuning-options li.is-best .range-nums b::after {
+  content: " ★";
+}
+.tradeoff .range-bar,
+.tuning-options .range-bar {
+  width: 100%;
+  height: 10px;
+}
+@media (max-width: 700px) {
+  .tradeoff-layout {
+    grid-template-columns: 1fr;
+  }
+  .tradeoff {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+  .tradeoff-head {
+    grid-column: 1 / -1;
+  }
+  .tradeoff .range-bar {
+    grid-column: 1 / -1;
+  }
+  .tuning-options li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: 4px;
+    padding: 6px 0;
+  }
+  .tuning-options .range-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.tradeoff .range-nums,
+.tuning-options .range-nums {
+  white-space: nowrap;
+}
+.tradeoff-delta {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.delta-good {
+  color: var(--green);
+}
+.delta-bad {
+  color: light-dark(#b23a33, #f17468);
+}
+.range-nums .range-median {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.dish-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.dish-hint {
+  flex-basis: 100%;
+}
+.dish-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dish-edit input[type="text"] {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  /* Phones: analysis tables as cards (concept 2026-11-18). Each row is a card, the first cell its title,
+   the other cells label (from data-label, set in app.js) over value in three columns. */
+  .table-wrap {
+    overflow: visible;
+  }
+  :global(.analysis-table).compact {
+    display: block;
+    min-width: 0;
+  }
+  :global(.analysis-table) td.surcharge-cell {
+    min-width: 0;
+  }
+  :global(.analysis-table).matrix tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Lookback and half-life head the card; the cells below wrap instead of running out of it. */
+  :global(.analysis-table).matrix td:nth-child(-n + 2) {
+    grid-column: 1 / -1;
+  }
+  :global(.analysis-table).matrix td:first-child {
+    font-size: 14.5px;
+    font-weight: 650;
+  }
+  :global(.analysis-table).matrix td:first-child::before {
+    display: none;
+  }
+  :global(.analysis-table).matrix td:nth-child(2)::before {
+    display: inline;
+    margin-right: 6px;
+  }
+  .matrix-cell .range-nums,
+  .matrix-cell .range-glucose {
+    white-space: normal;
+  }
+  .matrix-cell .range-glucose {
+    font-size: 11.5px;
+  }
+  :global(.analysis-table):not(.matrix) td:first-child {
+    grid-column: 1 / -1;
+    font-size: 14.5px;
+    font-weight: 650;
+  }
+  :global(.analysis-table):not(.matrix) td:first-child::before {
+    display: none;
+  }
+  .matrix .matrix-cell {
+    min-width: 0;
+    padding: 6px;
+    border-radius: 8px;
+  }
+  :global(.analysis-table) tr.matrix-group td {
+    border-top: 0;
+  }
+}
+
+/* Analyse → Werte (web/ui/analysis.js, redesign 2026-11-27): sub-section tabs, cards in the style of
+   Heute/Verlauf, every row a grid with right-aligned values in fixed columns. */
+.werte {
+  --blue: light-dark(#2b5c9e, #8fb3e6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+}
+.werte-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.werte .section-tabs {
+  display: flex;
+  gap: 20px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.werte .section-tabs button[role="tab"] {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 10px 0;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.werte .section-tabs button[aria-selected="true"] {
+  color: var(--green);
+  border-bottom-color: var(--green);
+}
+.period-select select {
+  width: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.werte > :global(.hint) {
+  margin: 0;
+}
+.werte-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.werte-card > header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.werte-card > :global(.hint) {
+  margin: 0;
+}
+.werte-card > header :global(.hint) {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.werte-sub {
+  margin: 4px 0 -4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.werte .change {
+  font-variant-numeric: tabular-nums;
+}
+.werte .is-up {
+  color: var(--amber);
+}
+.werte .is-down {
+  color: var(--blue);
+}
+.miss-list,
+.werte-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.miss-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 0;
+}
+.miss-label,
+.miss-value,
+.value-text,
+.meal-miss-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.miss-label b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.miss-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.werte :global(.meter) {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--green-light);
+  overflow: hidden;
+}
+.werte-pair > div > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.werte :global(.meter) > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--green);
+}
+.werte :global(.meter) > span.is-up {
+  background: var(--amber);
+}
+.werte :global(.meter) > span.is-down {
+  background: var(--blue);
+}
+.tendency {
+  font-size: 12px;
+  color: var(--muted);
+}
+.miss-value {
+  align-items: flex-end;
+  text-align: right;
+}
+.miss-value strong {
+  font-size: 18px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.werte-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.werte-pair > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--canvas);
+  min-width: 0;
+}
+.werte-pair strong {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.werte-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.werte button.meal-miss {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font-weight: 400;
+}
+.meal-miss-text b {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meal-miss :global(.ui-icon) {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.werte .is-muted {
+  opacity: 0.6;
+}
+.werte-cols,
+.value-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 64px;
+  gap: 10px;
+  align-items: center;
+}
+.werte-cols {
+  margin-bottom: -6px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+}
+.werte-cols > span:first-child {
+  text-align: left;
+}
+.value-row {
+  min-height: 48px;
+  padding: 8px 0;
+}
+.value-row > strong {
+  text-align: right;
+  font-size: 15px;
+  font-weight: 650;
+}
+.value-text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.show-more-row {
+  padding-top: 10px;
+}
+.werte button.show-more {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  color: var(--green-dark);
+}
+.sport-kinds {
+  display: flex;
+  flex-direction: column;
+}
+.sport-bar {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 52px;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+.sport-bar > span:first-child {
+  color: var(--muted);
+}
+.sport-bar strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.werte .sport-bar :global(.meter) {
+  height: 10px;
+  background: var(--canvas);
+}
+.werte .sport-apply {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+}
+.trend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.trend-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.trend-weeks {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  height: 52px;
+}
+.trend-week {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  background: var(--canvas);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.trend-up {
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid light-dark(#9fbfae, #4c6658);
+}
+.trend-down {
+  display: flex;
+  align-items: flex-start;
+}
+.trend-week i {
+  display: block;
+  width: 100%;
+}
+.trend-week i.is-up {
+  background: var(--amber);
+}
+.trend-week i.is-down {
+  background: var(--blue);
+}
+.trend-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: -4px 0 0 104px;
+  color: var(--muted);
+  font-size: 11px;
+}

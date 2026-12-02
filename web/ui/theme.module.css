@@ -1,0 +1,5 @@
+/* "Darstellung" in settings (web/ui/theme.js): three equal choices. */
+:global(.entry-switch).theme-switch:has(> :nth-child(3)) {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 0;
+}

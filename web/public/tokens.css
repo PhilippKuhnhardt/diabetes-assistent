@@ -1,0 +1,29 @@
+/* Design tokens: colors (light-dark pairs), font and color scheme. Served as it is, also to the login page.
+   Then base.css, the global sheets app.tsx imports (web/styles/) and each component's CSS Module, in that order. */
+:root {
+  /* Light and dark theme (2026-11-26): every color is light-dark(light, dark). The page follows the system
+     setting unless web/theme.js sets data-theme="light" or "dark" on <html> (choice under Mehr → Darstellung). */
+  color-scheme: light dark;
+  --ink: light-dark(#183229, #e1ebe5);
+  --muted: light-dark(#64756e, #95a69e);
+  --line: light-dark(#dce5df, #2c3832);
+  --surface: light-dark(#fff, #18211c);
+  --canvas: light-dark(#f6f8f4, #0f1612);
+  --on-accent: light-dark(#fff, #0d1a13);
+  --green: light-dark(#176746, #6cc497);
+  --green-dark: light-dark(#0e4b32, #9adbb8);
+  --green-light: light-dark(#e4f1e9, #1d3327);
+  --amber: light-dark(#8f590f, #e0a85e);
+  --amber-light: light-dark(#fff3d6, #33280f);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+html {
+  background: var(--canvas);
+}

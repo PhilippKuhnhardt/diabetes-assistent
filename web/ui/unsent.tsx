@@ -5,6 +5,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { t } from "./i18n.ts";
 import { errorText, num, post, timeOnly, toast, UNIT } from "./lib.tsx";
+import css from "./unsent.module.css";
 
 /** What an unanswered save sent: the entry form's or basal's payload, with its event id. */
 export interface UnsentPayload {
@@ -108,7 +109,7 @@ export function UnsentEntries({ onSaved }: { onSaved?: (result: unknown) => unkn
   }
 
   return (
-    <div class="banner unsent" role="alert">
+    <div class={`banner ${css.unsent}`} role="alert">
       <strong>{t("unsent.title", { count: list.length })}</strong>
       <p>{t("unsent.hint")}</p>
       <ul>
@@ -117,7 +118,7 @@ export function UnsentEntries({ onSaved }: { onSaved?: (result: unknown) => unkn
             <span>
               {t("common.clock", { time: timeOnly(item.payload.at) })} · {describe(item.payload)}
             </span>
-            <span class="unsent-actions">
+            <span class={css.unsentActions}>
               <button type="button" class="banner-action" disabled={busy !== null} onClick={() => send(item)}>
                 {busy === item.payload.event_id ? t("unsent.sending") : t("unsent.send")}
               </button>

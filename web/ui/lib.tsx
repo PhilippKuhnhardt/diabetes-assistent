@@ -6,6 +6,7 @@ import type { JSX } from "preact";
 import type { MealCalculation } from "../api.ts";
 import type { Certainty, Num, Settings } from "../types.ts";
 import { locale, t } from "./i18n.ts";
+import css from "./lib.module.css";
 import { factorValue, GLUCOSE_UNIT, glValue, gramsPerIe, mmol, units } from "./units.ts";
 
 export const MINUTE = 60000;
@@ -334,7 +335,9 @@ export const GlucoseChange = ({ value }: { value: Num | null | undefined }) =>
   value == null ? (
     "—"
   ) : (
-    <span class={`glucose-change ${Number(value) > 0 ? "rising" : Number(value) < 0 ? "falling" : "steady"}`}>
+    <span
+      class={`${css.glucoseChange} ${Number(value) > 0 ? css.rising : Number(value) < 0 ? css.falling : css.steady}`}
+    >
       {signedChange(value)}
     </span>
   );
@@ -344,7 +347,7 @@ export function FactorIcons({ marks }: { marks: FactorMarks | null | undefined }
   if (!on.length) return null;
   const label = on.map(key => MEAL_FACTORS[key]).join(", ");
   return (
-    <span class="factor-icons" title={label} role="img" aria-label={label}>
+    <span class={css.factorIcons} title={label} role="img" aria-label={label}>
       {on.map(key => (
         <span key={key} class={`factor-icon factor-${key}`} />
       ))}
@@ -354,7 +357,7 @@ export function FactorIcons({ marks }: { marks: FactorMarks | null | undefined }
 
 export const DishBadge = ({ dish }: { dish: { name: string } | null | undefined }) =>
   dish ? (
-    <span class="place-badge dish-badge" title={t("common.dish")}>
+    <span class={`place-badge ${css.dishBadge}`} title={t("common.dish")}>
       {dish.name}
     </span>
   ) : null;
@@ -395,7 +398,7 @@ export function ExcludeButton({
   return (
     <button
       type="button"
-      class={`exclude-meal${excluded ? " is-excluded" : ""}`}
+      class={`${css.excludeMeal}${excluded ? ` ${css.isExcluded}` : ""}`}
       aria-pressed={excluded}
       aria-label={label}
       title={label}

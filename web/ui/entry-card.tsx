@@ -11,6 +11,7 @@ import type { AgentSession, AgentView, FpeView, Named, TimelineItem } from "../a
 import type { Num } from "../types.ts";
 import type { ChatResult } from "./agent-chat.tsx";
 import { chatForEvent } from "./drafts.ts";
+import css from "./entry-card.module.css";
 import { t } from "./i18n.ts";
 import { api, errorText, factorNum, num, sportOptions, toast, UNIT } from "./lib.tsx";
 import { mealChat } from "./main.tsx";
@@ -55,7 +56,7 @@ function Meter({
       })}
     >
       {[0, 1, 2].map(index => (
-        <i key={index} class={level != null && index <= level ? "on" : ""} />
+        <i key={index} class={level != null && index <= level ? css.on : ""} />
       ))}
     </button>
   );
@@ -63,7 +64,7 @@ function Meter({
 
 const Row = ({ label, children, hint }: { label: string; children: ComponentChildren; hint?: string }) => (
   // biome-ignore lint/a11y/noLabelWithoutControl: the input comes in as children
-  <label class="card-row">
+  <label class={css.cardRow}>
     <span>{label}</span>
     {children}
     {hint && <small>{hint}</small>}
@@ -307,19 +308,19 @@ export function EntryCard({
 
   const defaults = sportDefaults[v.sportKind] || {};
   return (
-    <form class="entry-sheet" onSubmit={save}>
-      <div class="section-head card-head">
+    <form class={css.entrySheet} onSubmit={save}>
+      <div class={`section-head ${css.cardHead}`}>
         <div>
           <h2 id="edit-dialog-title">{title}</h2>
-          <span class="card-date">{dateLabel}</span>
+          <span class={css.cardDate}>{dateLabel}</span>
         </div>
         <button type="button" class="quiet" aria-label={t("common.close")} onClick={close}>
           ×
         </button>
       </div>
-      <div class="card-body">
+      <div class={css.cardBody}>
         {photos.length > 0 && (
-          <div class={`card-photos${photos.length > 1 ? " many" : ""}`}>
+          <div class={`${css.cardPhotos}${photos.length > 1 ? ` ${css.many}` : ""}`}>
             {photos.map((photo, index) => (
               <img key={photo} src={photo} alt={t("chat.photo", { n: index + 1 })} />
             ))}
@@ -327,10 +328,10 @@ export function EntryCard({
         )}
         {food && (
           <>
-            <div class={`card-tiles${kind === "meal" ? "" : " two"}`}>
-              <label class="tile">
+            <div class={`${css.cardTiles}${kind === "meal" ? "" : ` ${css.two}`}`}>
+              <label class={css.tile}>
                 <small>{t("card.carbs")}</small>
-                <span class="tile-value">
+                <span class={css.tileValue}>
                   <input
                     inputmode="decimal"
                     aria-label={t("card.carbsIn")}
@@ -350,9 +351,9 @@ export function EntryCard({
                   />
                 )}
               </label>
-              <label class="tile">
+              <label class={css.tile}>
                 <small>{t("card.insulin")}</small>
-                <span class="tile-value">
+                <span class={css.tileValue}>
                   <input
                     inputmode="decimal"
                     aria-label={t("dose.insulinIn", { unit: UNIT.insulin })}
@@ -364,9 +365,9 @@ export function EntryCard({
                 </span>
               </label>
               {kind === "meal" && (
-                <div class="tile">
+                <div class={css.tile}>
                   <small>{t("card.factor")}</small>
-                  <span class="tile-value">
+                  <span class={css.tileValue}>
                     <b>{factor == null ? "–" : factorNum(factor)}</b>
                     <small>{UNIT.factor}</small>
                   </span>
@@ -374,7 +375,7 @@ export function EntryCard({
               )}
             </div>
             {onDose && (
-              <div class="card-dose">
+              <div class={css.cardDose}>
                 <button type="button" class="chip" disabled={busy} onClick={dose}>
                   {parse(v.insulin) > 0 ? t("card.doseMore") : t("card.doseNow")}
                 </button>
@@ -382,14 +383,14 @@ export function EntryCard({
               </div>
             )}
             {eats && showCertainty && (
-              <div class="card-certainty">
+              <div class={css.cardCertainty}>
                 <CertaintySlider level={v.level ?? 1} onChange={level => set({ level })} />
               </div>
             )}
           </>
         )}
         {eats && (
-          <div class="card-food">
+          <div class={css.cardFood}>
             <textarea
               rows={4}
               maxlength={1000}
@@ -400,7 +401,7 @@ export function EntryCard({
             />
             <div class="entry-chips">
               <FactorChips fast={v.fast} onFast={fast => set({ fast })} />
-              <button type="button" class="chip agent-chip card-refine" onClick={refine}>
+              <button type="button" class={`chip agent-chip ${css.cardRefine}`} onClick={refine}>
                 {t("entry.refine")}
               </button>
             </div>
@@ -418,7 +419,7 @@ export function EntryCard({
         )}
         {sport && (
           <>
-            <div class="card-list">
+            <div class={css.cardList}>
               <Row label={t("entry.sportKind")}>
                 <select value={v.sportKind} onChange={event => set({ sportKind: event.currentTarget.value })}>
                   {sportOptions(v.sportKind).map(([key, name]) => (
@@ -455,10 +456,10 @@ export function EntryCard({
           </>
         )}
         {basal && (
-          <div class="card-tiles one">
-            <label class="tile">
+          <div class={`${css.cardTiles} ${css.one}`}>
+            <label class={css.tile}>
               <small>{t("entryKind.basal")}</small>
-              <span class="tile-value">
+              <span class={css.tileValue}>
                 <input
                   inputmode="decimal"
                   required
@@ -471,7 +472,7 @@ export function EntryCard({
             </label>
           </div>
         )}
-        <div class="card-list">
+        <div class={css.cardList}>
           {!sport && (
             <Row label={t("card.time")}>
               <input
@@ -523,11 +524,16 @@ export function EntryCard({
             />
           </Row>
         </div>
-        <button type="button" class={`card-delete${armed ? " armed" : ""}`} disabled={busy} onClick={remove}>
+        <button
+          type="button"
+          class={`${css.cardDelete}${armed ? ` ${css.armed}` : ""}`}
+          disabled={busy}
+          onClick={remove}
+        >
           {armed ? t("common.reallyDelete") : t("card.delete")}
         </button>
       </div>
-      <div class="card-foot">
+      <div class={css.cardFoot}>
         <button class="primary" type="submit" disabled={busy}>
           {busy ? t("common.saving") : t("common.save")}
         </button>

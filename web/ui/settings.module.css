@@ -1,0 +1,354 @@
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.sport-kind-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.sport-kind-head > strong {
+  flex: 1 1 auto;
+}
+.sport-kind-head > .check-label {
+  margin: 0;
+  font-weight: 500;
+}
+.sport-kind-head input:not([type]) {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.sport-add {
+  justify-self: start;
+}
+.notify-option > .check-label {
+  margin-bottom: 0;
+}
+.notify-option > .check-label,
+.sport-kind-head > .check-label,
+:global(.panel) > .check-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+.ic-row input {
+  max-width: 150px;
+}
+.place-new input,
+.place-coords input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.notify-option > .notify-pause input {
+  width: 72px;
+}
+.place-head .place-quick input,
+.notify-option > .check-label input,
+.sport-kind-head > .check-label input,
+:global(.panel) > .check-label input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.settings-grid :global(.panel) .notify-status {
+  margin: 0 0 16px;
+}
+.notify-option {
+  margin-bottom: 18px;
+}
+.notify-option > .notify-pause {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0 27px;
+  font-size: 14px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.notify-option > .notify-priority {
+  display: block;
+  margin: 6px 0 0 27px;
+  width: calc(100% - 27px);
+  max-width: 320px;
+}
+
+.timezone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.settings-grid {
+  display: grid;
+  gap: 20px;
+  align-items: stretch;
+}
+.settings-top {
+  grid-template-columns: 2fr 1fr;
+}
+.settings-cols {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.settings-grid :global(.panel) {
+  display: flex;
+  flex-direction: column;
+}
+.logout-row button {
+  font-size: 13px;
+}
+.place-coords button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.place-spot button {
+  padding: 5px 10px;
+}
+.settings-grid :global(.panel) > button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.settings-grid :global(.panel) p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.settings-grid :global(.panel) p:empty {
+  display: none;
+}
+.settings-grid :global(.panel) h2 .unit {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.isf-table {
+  margin: 10px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.settings-grid .isf-table {
+  margin-top: 0;
+}
+.settings-heading {
+  margin: 36px 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settings-save {
+  display: grid;
+  grid-template-columns: 180px 120px auto 1fr;
+  gap: 14px;
+  align-items: end;
+  margin-top: 20px;
+  padding: 18px 24px;
+}
+.settings-save label {
+  margin: 0;
+}
+.settings-save :global(.hint) {
+  margin: 0 0 12px;
+  text-align: right;
+}
+.settings-grid .notify-option > :global(.hint) {
+  margin: 4px 0 0 27px;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 950px) {
+  .settings-top,
+  .settings-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-save {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    /* As every .panel at this width (base.css). */
+    padding: 18px;
+  }
+  .settings-save :global(.primary) {
+    grid-column: 1 / -1;
+  }
+  .settings-save :global(.hint) {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+}
+.isf-table-head,
+.isf-readonly-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.isf-table-head {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.isf-readonly-row {
+  font-size: 13px;
+}
+.isf-readonly-row strong {
+  font-weight: 650;
+}
+.isf-readonly-row small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 450;
+}
+.ic-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.logout-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 18px 0 32px;
+}
+.place-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.place-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.place-head .place-name {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.place-spots {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+.place-spot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 3px 0;
+  font-size: 13px;
+}
+.place-new,
+.place-coords {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.place-coords {
+  align-items: center;
+  margin-top: 6px;
+}
+.place-head .place-quick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.agent-panel input[type="text"] {
+  width: 100%;
+}
+
+/* Settings: on phones and tablets a list of pages, one page at a time (app.js setupSettingsPages). */
+.settings-index,
+.settings-back {
+  display: none;
+}
+@media (max-width: 950px) {
+  :global(#settings-view):not([data-page]) .settings-index {
+    display: block;
+  }
+  :global(#settings-view):not([data-page]) .settings-grid,
+  :global(#settings-view):not([data-page]) .settings-heading,
+  :global(#settings-view):not([data-page]) .settings-save {
+    display: none;
+  }
+  :global(#settings-view)[data-page] .settings-back:not([hidden]) {
+    display: inline-block;
+    margin-bottom: 14px;
+  }
+  :global(#settings-view)[data-page] .settings-heading {
+    display: none;
+  }
+  /* "Abmelden" only on the list of pages, not at the end of every page. */
+  :global(#settings-view)[data-page] .logout-row {
+    display: none;
+  }
+  :global(#settings-view)[data-page] .settings-grid {
+    margin-bottom: 0;
+  }
+  :global(#settings-view)[data-page] .settings-save {
+    margin-top: 14px;
+  }
+  :global(#settings-view)[data-page]:not(:global(.page-in-form)) .settings-save {
+    display: none;
+  }
+  .settings-index-group {
+    margin-bottom: 22px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--surface);
+  }
+  .settings-index-group h2 {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 750;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 12px 16px 0;
+  }
+  .settings-index button.settings-index-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 50px;
+    padding: 0 16px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+    font-weight: 600;
+  }
+  .settings-index button.settings-index-item:first-of-type {
+    border-top: 0;
+  }
+  .settings-index button.settings-index-item::after {
+    content: "›";
+    color: var(--muted);
+    font-size: 20px;
+  }
+}

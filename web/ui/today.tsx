@@ -25,6 +25,7 @@ import {
   UNIT,
 } from "./lib.tsx";
 import { sportSummary } from "./sport.tsx";
+import css from "./today.module.css";
 
 export type OverviewHours = 3 | 6 | 24;
 const HOURS: [OverviewHours, string][] = [
@@ -53,7 +54,7 @@ export function ActiveCard({ active, id = "day-overview-active" }: { active: OnB
     lines: string[];
     className?: string;
   }) => (
-    <div class={`active-item${className}`}>
+    <div class={`${css.activeItem}${className}`}>
       <span>{label}</span>
       <strong>{strong}</strong>
       {lines.map(line => (
@@ -63,7 +64,7 @@ export function ActiveCard({ active, id = "day-overview-active" }: { active: OnB
   );
   const split = active.split_plan;
   return (
-    <div id={id} class="active-card" role="group" aria-label={t("today.activeLabel")} aria-live="polite">
+    <div id={id} class={css.activeCard} role="group" aria-label={t("today.activeLabel")} aria-live="polite">
       <Item
         label={t("today.lowering")}
         strong={value("−", active.lowering_mgdl)}
@@ -93,7 +94,7 @@ export function ActiveCard({ active, id = "day-overview-active" }: { active: OnB
       />
       <Item
         label={t("today.expected")}
-        className=" expected"
+        className={` ${css.expected}`}
         strong={active.expected_mgdl == null ? "—" : value("≈ ", active.expected_mgdl)}
         lines={
           active.expected_mgdl == null
@@ -179,28 +180,28 @@ function Recent({
         <button
           key={item.id}
           type="button"
-          class="recent-chip"
+          class={css.recentChip}
           aria-label={t("common.editAt", { label: parts.join(" + "), time: timeOnly(item.at) })}
           onClick={() => onEdit(item.id)}
         >
           {content}
         </button>
       ) : (
-        <span key={item.id} class="recent-chip">
+        <span key={item.id} class={css.recentChip}>
           {content}
         </span>
       );
     })
     .filter(Boolean);
   return (
-    <div id="day-overview-recent" class="overview-recent" role="group" aria-label={t("today.recentLabel")}>
+    <div id="day-overview-recent" class={css.overviewRecent} role="group" aria-label={t("today.recentLabel")}>
       {items.length ? (
         <>
-          <span class="recent-label">{t("today.recent")}</span>
+          <span class={css.recentLabel}>{t("today.recent")}</span>
           {items}
         </>
       ) : (
-        <span class="recent-label">{t("today.recentNone")}</span>
+        <span class={css.recentLabel}>{t("today.recentNone")}</span>
       )}
     </div>
   );
@@ -236,7 +237,7 @@ function MealToday({ meal, items, data, onEdit }: TodayProps & { meal: DayMeal; 
     <li class={open ? "is-open" : ""}>
       <button
         type="button"
-        class="meal-today"
+        class={css.mealToday}
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
@@ -259,11 +260,11 @@ function MealToday({ meal, items, data, onEdit }: TodayProps & { meal: DayMeal; 
               ? t("today.until", { time: timeOnly(meal.window.end) })
               : ""}
         </small>
-        <i class="meal-today-toggle" aria-hidden="true">
+        <i class={css.mealTodayToggle} aria-hidden="true">
           ›
         </i>
       </button>
-      <ul id={listId} class="meal-today-entries" hidden={!open}>
+      <ul id={listId} class={css.mealTodayEntries} hidden={!open}>
         {entries.map(item => {
           const editable = item.kind !== "other" && item.kind !== "finger";
           const label = entryLabel(item, data);
@@ -271,7 +272,7 @@ function MealToday({ meal, items, data, onEdit }: TodayProps & { meal: DayMeal; 
             <li key={item.id}>
               <button
                 type="button"
-                class="meal-today-entry"
+                class={css.mealTodayEntry}
                 disabled={!editable}
                 aria-label={t(editable ? "common.editAt" : "common.itemAt", { label, time: timeOnly(item.at) })}
                 onClick={() => onEdit(item.id)}
@@ -299,7 +300,7 @@ function SportToday({ item, onEdit }: { item: TimelineItem; onEdit: (id: string)
     <li>
       <button
         type="button"
-        class="meal-today sport-today"
+        class={`${css.mealToday} ${css.sportToday}`}
         onClick={() => onEdit(item.id)}
         aria-label={t("common.openAt", { label: summary.title, time: timeOnly(item.at) })}
       >
@@ -307,7 +308,7 @@ function SportToday({ item, onEdit }: { item: TimelineItem; onEdit: (id: string)
         <b>{summary.title}</b>
         <span>{summary.parts.map(part => part.text).join(" · ") || t("today.sportNoMeal")}</span>
         <small>{summary.effect}</small>
-        <i class="meal-today-toggle" aria-hidden="true">
+        <i class={css.mealTodayToggle} aria-hidden="true">
           ›
         </i>
       </button>
@@ -323,7 +324,7 @@ function LooseToday({ item, data, onEdit }: TodayProps & { item: TimelineItem })
     <li>
       <button
         type="button"
-        class="meal-today loose-today"
+        class={`${css.mealToday} loose-today`}
         onClick={() => onEdit(item.id)}
         aria-label={t("common.editAt", { label, time: timeOnly(item.at) })}
       >
@@ -334,7 +335,7 @@ function LooseToday({ item, data, onEdit }: TodayProps & { item: TimelineItem })
         </b>
         <span>{[...amounts(item), item.dish?.name || ""].filter(Boolean).join(" · ")}</span>
         <small />
-        <i class="meal-today-toggle" aria-hidden="true">
+        <i class={css.mealTodayToggle} aria-hidden="true">
           ›
         </i>
       </button>
@@ -356,8 +357,8 @@ function MealsToday({ data, onEdit }: TodayProps) {
   const label = sessions.length ? t("today.mealsAndSport") : t("today.meals");
   if (!blocks.length && !sessions.length && !loose.length)
     return (
-      <div class="meals-today">
-        <span class="recent-label">{t("today.mealsNone")}</span>
+      <div class={css.mealsToday}>
+        <span class={css.recentLabel}>{t("today.mealsNone")}</span>
       </div>
     );
   const rows: TodayRow[] = [
@@ -366,8 +367,8 @@ function MealsToday({ data, onEdit }: TodayProps) {
     ...loose.map(item => ({ t: new Date(item.at).getTime(), item })),
   ].sort((a, b) => a.t - b.t);
   return (
-    <div class="meals-today" role="group" aria-label={label}>
-      <span class="recent-label">{label}</span>
+    <div class={css.mealsToday} role="group" aria-label={label}>
+      <span class={css.recentLabel}>{label}</span>
       <ul>
         {rows.map(row =>
           row.block ? (
@@ -421,10 +422,10 @@ export function Overview({
     ? [last ? "" : t("today.noValues"), clipped ? t("today.beforeMidnight") : ""].filter(Boolean).join(" ")
     : "";
   return (
-    <div id="day-overview" class="day-overview">
+    <div id="day-overview" class={css.dayOverview}>
       <div class="section-head">
         <h2>{t("today.chart")}</h2>
-        <div class="overview-span" role="group" aria-label={t("today.span")}>
+        <div class={css.overviewSpan} role="group" aria-label={t("today.span")}>
           {HOURS.map(([value, label]) => (
             <button
               key={value}
@@ -440,9 +441,15 @@ export function Overview({
         </div>
       </div>
       {data ? (
-        <DayChart id="day-overview-chart" data={data} view={view} clipId="overview-clip" />
+        <DayChart
+          id="day-overview-chart"
+          className={css.dayOverviewChart}
+          data={data}
+          view={view}
+          clipId="overview-clip"
+        />
       ) : (
-        <div class="day-overview-chart" />
+        <div class={css.dayOverviewChart} />
       )}
       {isToday && active && <ActiveCard active={active} />}
       {isToday && data && (

@@ -40,6 +40,7 @@ import {
   toInstant,
   UNIT,
 } from "./lib.tsx";
+import css from "./settings.module.css";
 import { ThemePanel } from "./theme.tsx";
 import { factorToUnitsPerKe, factorValue, glField, glInput, gramsPerIe, toMgdl } from "./units.ts";
 
@@ -105,7 +106,7 @@ function Panel({
         {unit && (
           <>
             {" "}
-            <span class="unit">{unit}</span>
+            <span class={css.unit}>{unit}</span>
           </>
         )}
       </h2>
@@ -116,10 +117,10 @@ function Panel({
 
 export function SettingsIndex({ onOpen }: { onOpen: (page: SettingsPage) => void }) {
   return SETTINGS_PAGES.map(group => (
-    <div key={group.group} class="settings-index-group">
+    <div key={group.group} class={css.settingsIndexGroup}>
       <h2>{group.group}</h2>
       {group.pages.map(([id, title]) => (
-        <button key={id} type="button" class="settings-index-item" data-settings-open={id} onClick={() => onOpen(id)}>
+        <button key={id} type="button" class={css.settingsIndexItem} data-settings-open={id} onClick={() => onOpen(id)}>
           {title}
         </button>
       ))}
@@ -165,10 +166,10 @@ function Nightscout({ page, data, onReload }: { page: Page; data: SettingsData; 
   }
   return (
     <Panel id="nightscout" page={page} title="Nightscout">
-      <p id="nightscout-location" class="mono" hidden={data.connected}>
+      <p id="nightscout-location" class={css.mono} hidden={data.connected}>
         {data.connected ? "" : t("settings.ns.setVariables")}
       </p>
-      <div class="button-row">
+      <div class={css.buttonRow}>
         <button id="test-connection" type="button" onClick={testConnection}>
           {t("settings.ns.test")}
         </button>
@@ -281,7 +282,7 @@ function Timezone({
           min={localInputTime(new Date(now.getTime() - (travel.backdate_days ?? 14) * 24 * 60 * MINUTE))}
         />
       </label>
-      <div class="timezone-actions">
+      <div class={css.timezoneActions}>
         {differs && device && device !== travel.home && (
           <button type="button" id="timezone-device" onClick={event => run(event, { zone: device })}>
             {t("settings.tz.toDevice", { zone: device })}
@@ -350,7 +351,7 @@ function Vacation({
           onInput={event => setDay(event.currentTarget.value)}
         />
       </label>
-      <label class="check-label">
+      <label class={css.checkLabel}>
         <input
           type="checkbox"
           id="vacation-toggle"
@@ -403,12 +404,12 @@ function Notifications({ page }: { page: Page }) {
     busy(event, async () => toast((await post<{ message: string }>("/api/notifications/test", {})).message));
   return (
     <Panel id="notify" page={page} title={t("settings.pages.notify")}>
-      <p id="notify-status" class="hint notify-status">
+      <p id="notify-status" class={`hint ${css.notifyStatus}`}>
         {data ? (data.configured ? t("settings.notify.ready") : t("settings.notify.missing")) : error}
       </p>
       {NOTIFY_KINDS.map(([kind, label]) => (
-        <div key={kind} class="notify-option">
-          <label class="check-label">
+        <div key={kind} class={css.notifyOption}>
+          <label class={css.checkLabel}>
             <input
               type="checkbox"
               class="notify-toggle"
@@ -425,7 +426,7 @@ function Notifications({ page }: { page: Page }) {
             </p>
           )}
           {NOTIFY_PAUSES[kind] && (
-            <label class="notify-pause">
+            <label class={css.notifyPause}>
               {NOTIFY_PAUSES[kind]}
               <input
                 type="number"
@@ -443,7 +444,7 @@ function Notifications({ page }: { page: Page }) {
             </label>
           )}
           <select
-            class="notify-priority"
+            class={css.notifyPriority}
             data-kind={kind}
             aria-label={t("settings.notify.levelFor", { label })}
             value={data ? String(data.priorities[kind]) : ""}
@@ -483,7 +484,7 @@ interface ProviderModel {
 
 function Agent({ page, info, onInfo }: { page: Page; info: AgentView | null; onInfo: (info: AgentView) => void }) {
   const [models, setModels] = useState<{ image: ProviderModel[]; audio: ProviderModel[] }>({ image: [], audio: [] });
-  if (!info) return <Panel id="agent" page={page} title={t("settings.pages.agent")} className="agent-panel" />;
+  if (!info) return <Panel id="agent" page={page} title={t("settings.pages.agent")} className={css.agentPanel} />;
   const ready = info.providers.filter(item => item.configured);
   const current = info.providers.find(item => item.id === info.provider);
   const kinds: Record<string, string> = {
@@ -515,7 +516,7 @@ function Agent({ page, info, onInfo }: { page: Page; info: AgentView | null; onI
       toast(t("settings.agent.modelsLoaded", { count: data.models.length }));
     });
   return (
-    <Panel id="agent" page={page} title={t("settings.pages.agent")} className="agent-panel">
+    <Panel id="agent" page={page} title={t("settings.pages.agent")} className={css.agentPanel}>
       <p id="agent-settings-status" class="hint">
         {!ready.length ? t("settings.agent.noProvider") : info.available ? "" : t("settings.agent.pickModel")}
       </p>
@@ -557,7 +558,7 @@ function Agent({ page, info, onInfo }: { page: Page; info: AgentView | null; onI
           </option>
         ))}
       </datalist>
-      <label class="check-label">
+      <label class={css.checkLabel}>
         <input
           type="checkbox"
           id="agent-web-search"
@@ -588,7 +589,7 @@ function Agent({ page, info, onInfo }: { page: Page; info: AgentView | null; onI
           </option>
         ))}
       </datalist>
-      <div class="button-row">
+      <div class={css.buttonRow}>
         <button type="button" id="agent-models-load" disabled={!current} onClick={loadModels}>
           {t("settings.agent.loadModels")}
         </button>
@@ -640,22 +641,22 @@ function Place({ place, act, maxAccuracy }: { place: PlaceView; act: PlaceAction
     });
   const factor = place.factor;
   return (
-    <div class="place-item">
-      <div class="place-head">
+    <div class={css.placeItem}>
+      <div class={css.placeHead}>
         <input
           type="text"
-          class="place-name"
+          class={css.placeName}
           maxlength={40}
           value={place.name}
           aria-label={t("settings.places.name")}
           onChange={event => act({ action: "rename", id: place.id, name: event.currentTarget.value })}
         />
         <span class="hint">{t("common.entries", { count: place.count })}</span>
-        <label class="check-label place-quick">
+        <label class={`${css.checkLabel} ${css.placeQuick}`}>
           <input type="checkbox" class="place-quick-toggle" checked={place.quick} onChange={toggle("quick", "quick")} />{" "}
           {t("settings.places.quick")}
         </label>
-        <label class="check-label place-quick">
+        <label class={`${css.checkLabel} ${css.placeQuick}`}>
           <input
             type="checkbox"
             class="place-fallback-toggle"
@@ -664,7 +665,7 @@ function Place({ place, act, maxAccuracy }: { place: PlaceView; act: PlaceAction
           />{" "}
           {t("settings.places.fallback")}
         </label>
-        <label class="check-label place-quick">
+        <label class={`${css.checkLabel} ${css.placeQuick}`}>
           <input
             type="checkbox"
             class="place-adjust-toggle"
@@ -699,9 +700,9 @@ function Place({ place, act, maxAccuracy }: { place: PlaceView; act: PlaceAction
         </p>
       )}
       {place.spots.length ? (
-        <ul class="place-spots">
+        <ul class={css.placeSpots}>
           {place.spots.map((spot, index) => (
-            <li key={spot.id} class="place-spot">
+            <li key={spot.id} class={css.placeSpot}>
               <a href={osmLink(spot.lat, spot.lon)} target="_blank" rel="noopener">
                 {t("settings.places.spot", { n: index + 1 })}
               </a>
@@ -714,7 +715,7 @@ function Place({ place, act, maxAccuracy }: { place: PlaceView; act: PlaceAction
       ) : (
         <p class="hint">{place.fallback ? t("settings.places.fallbackHint") : t("settings.places.noSpot")}</p>
       )}
-      <div class="place-coords">
+      <div class={css.placeCoords}>
         <button type="button" class="quiet" onClick={here}>
           + {t("settings.places.here")}
         </button>
@@ -772,7 +773,7 @@ function Places({ page, onPlacesChanged }: { page: Page; onPlacesChanged: () => 
       </div>
       <form
         id="place-new"
-        class="place-new"
+        class={css.placeNew}
         onSubmit={async event => {
           event.preventDefault();
           if (await act({ action: "create", name })) setName("");
@@ -899,8 +900,8 @@ function Schedule({
         onKeyDown={onKeyDown}
       >
         {rows.length ? (
-          <div class="isf-table">
-            <div class="isf-table-head">
+          <div class={css.isfTable}>
+            <div class={css.isfTableHead}>
               <span>{t("settings.schedule.from")}</span>
               <span>{isIc ? `${t("settings.pages.ic")} (${UNIT.factor})` : t("settings.pages.isf")}</span>
             </div>
@@ -909,7 +910,7 @@ function Schedule({
               const time = minuteClock(start);
               if (!("grams_per_unit" in row))
                 return (
-                  <label key={start} class="ic-row">
+                  <label key={start} class={css.icRow}>
                     <span>{time}</span>
                     <input
                       type="number"
@@ -926,7 +927,7 @@ function Schedule({
                 );
               const display = Number(factorValue(10 / Number(row.grams_per_unit)).toFixed(gramsPerIe ? 1 : 2));
               return (
-                <label key={start} class="ic-row">
+                <label key={start} class={css.icRow}>
                   <span>{time}</span>
                   <input
                     type="number"
@@ -999,7 +1000,7 @@ function SportKindFields({
 }) {
   return (
     <div class="sport-kind">
-      <div class="sport-kind-head">
+      <div class={css.sportKindHead}>
         {own ? (
           <input
             name={`sport_name_${kind}`}
@@ -1012,7 +1013,7 @@ function SportKindFields({
         ) : (
           <strong>{name}</strong>
         )}
-        <label class="check-label">
+        <label class={css.checkLabel}>
           <input type="checkbox" name={`sport_show_${kind}`} defaultChecked={shown} /> {t("settings.model.sportShown")}
         </label>
         {onDrop && (
@@ -1021,7 +1022,7 @@ function SportKindFields({
           </button>
         )}
       </div>
-      <div class="field-pair">
+      <div class={css.fieldPair}>
         <Field label={t("settings.model.sportEffect")} unit={UNIT.glucose}>
           <GlucoseInput name={`sport_${kind}`} range={{ minimum: -500, maximum: 500 }} step={1} defaultValue={effect} />
         </Field>
@@ -1144,7 +1145,7 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
   }
   return (
     <form id="settings-form" onSubmit={submit}>
-      <div class="settings-grid settings-cols">
+      <div class={`${css.settingsGrid} ${css.settingsCols}`}>
         <Panel id="dose" page={page} title={t("settings.pages.dose")}>
           <Field label={t("settings.model.glucoseUnit")}>
             <Choice
@@ -1319,7 +1320,7 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
           <Field label={t("settings.model.window")} unit="min">
             <NumberInput name="window_minutes" {...bounds("window_minutes")} step="1" defaultValue={s.window_minutes} />
           </Field>
-          <label class="check-label">
+          <label class={css.checkLabel}>
             <input type="checkbox" name="day_types" defaultChecked={s.day_types === true} />{" "}
             {t("settings.model.dayTypes")}
           </label>
@@ -1338,7 +1339,11 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
               onDrop={added.includes(kind) ? () => setAdded(added.filter(item => item !== kind)) : null}
             />
           ))}
-          <button type="button" class="quiet sport-add" onClick={() => setAdded([...added, nextSportKey(allKinds)])}>
+          <button
+            type="button"
+            class={`quiet ${css.sportAdd}`}
+            onClick={() => setAdded([...added, nextSportKey(allKinds)])}
+          >
             {t("settings.model.sportAdd")}
           </button>
           <Field label={t("settings.model.sportLookback")} unit={t("settings.model.minutesAfter")}>
@@ -1352,7 +1357,7 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
           </Field>
         </Panel>
       </div>
-      <div class="panel settings-save">
+      <div class={`panel ${css.settingsSave}`}>
         <Field label={t("settings.model.validFrom")} unit={t("common.optional")}>
           <input name="effective_date" type="date" />
         </Field>
@@ -1408,13 +1413,19 @@ export function SettingsView({
           <h1>{t("settings.title")}</h1>
         </div>
       </div>
-      <nav id="settings-index" class="settings-index" aria-label={t("settings.settings")}>
+      <nav id="settings-index" class={css.settingsIndex} aria-label={t("settings.settings")}>
         <SettingsIndex onOpen={onPage} />
       </nav>
-      <button type="button" id="settings-back" class="quiet settings-back" hidden={!page} onClick={() => onPage(null)}>
+      <button
+        type="button"
+        id="settings-back"
+        class={`quiet ${css.settingsBack}`}
+        hidden={!page}
+        onClick={() => onPage(null)}
+      >
         ‹ {t("settings.settings")}
       </button>
-      <div class="settings-grid settings-top">
+      <div class={`${css.settingsGrid} ${css.settingsTop}`}>
         <Nightscout page={page} data={data} onReload={onReload} />
         <Timezone page={page} travel={data.travel} onSwitchZone={onSwitchZone} />
         <Vacation
@@ -1430,8 +1441,8 @@ export function SettingsView({
         <Language page={page} />
         <ThemePanel page={page} />
       </div>
-      <h2 class="settings-heading">{t("settings.groups.profile")}</h2>
-      <div class="settings-grid settings-cols" key={`profile-${loadCount}`}>
+      <h2 class={css.settingsHeading}>{t("settings.groups.profile")}</h2>
+      <div class={`${css.settingsGrid} ${css.settingsCols}`} key={`profile-${loadCount}`}>
         <Schedule
           id="isf"
           kind="isf"
@@ -1457,13 +1468,13 @@ export function SettingsView({
         <Panel id="target" page={page} title={t("settings.pages.target")}>
           <div id="target-rows">
             {(settings.target_schedule || []).length ? (
-              <div class="isf-table">
-                <div class="isf-table-head">
+              <div class={css.isfTable}>
+                <div class={css.isfTableHead}>
                   <span>{t("settings.schedule.from")}</span>
                   <span>{t("settings.pages.target")}</span>
                 </div>
                 {(settings.target_schedule || []).map(row => (
-                  <div key={row.start_minute} class="isf-readonly-row">
+                  <div key={row.start_minute} class={css.isfReadonlyRow}>
                     <span>{minuteClock(Number(row.start_minute))}</span>
                     <strong>
                       {glNum(row.low_mgdl, 0)}–{gl(row.high_mgdl, 0)}
@@ -1477,9 +1488,9 @@ export function SettingsView({
           </div>
         </Panel>
       </div>
-      <h2 class="settings-heading">{t("settings.groups.model")}</h2>
+      <h2 class={css.settingsHeading}>{t("settings.groups.model")}</h2>
       <ModelForm key={`model-${loadCount}`} page={page} data={data} onReload={onReload} />
-      <form id="logout-form" class="logout-row" action="/logout" method="post" hidden={!data.login_required}>
+      <form id="logout-form" class={css.logoutRow} action="/logout" method="post" hidden={!data.login_required}>
         <button class="quiet" type="submit">
           {t("settings.logout")}
         </button>

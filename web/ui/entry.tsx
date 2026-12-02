@@ -20,6 +20,7 @@ import type { ChatResult } from "./agent-chat.tsx";
 import { type DayTypeKey, DayTypeSwitch } from "./day.tsx";
 import { DoseHelp, firstPart, type ShownDose, type SliderChoice, sliderUnits } from "./dose.tsx";
 import { CHAT_ENTRY, dropDraft, MAX_AGE_MS } from "./drafts.ts";
+import css from "./entry.module.css";
 import { t } from "./i18n.ts";
 import {
   ApiError,
@@ -958,7 +959,7 @@ export function EntryForm({
       onPointerDownCapture={touch}
       onKeyDownCapture={touch}
     >
-      <div class="entry-switch entry-mode-switch" role="group" aria-label={t("entry.kind")}>
+      <div class={`entry-switch ${css.entryModeSwitch}`} role="group" aria-label={t("entry.kind")}>
         {(
           [
             ["meal", t("entry.kinds.meal")],
@@ -1080,11 +1081,11 @@ export function EntryForm({
           }}
         />
       </label>
-      <section id="entry-meal-fields" class="entry-card" aria-label={t("entry.food")} hidden={!meal}>
-        <p class="entry-card-title">{t("entry.food")}</p>
-        <div class="agent-entry">
+      <section id="entry-meal-fields" class={css.entryCard} aria-label={t("entry.food")} hidden={!meal}>
+        <p class={css.entryCardTitle}>{t("entry.food")}</p>
+        <div class={css.agentEntry}>
           {f.agent && (
-            <p id="entry-agent-summary" class="agent-summary">
+            <p id="entry-agent-summary" class={css.agentSummary}>
               <strong>{f.agent.dish_name || t("entry.noDish")}</strong>
               <span>{t("entry.estimated", { range: f.agent.range })}</span>
             </p>
@@ -1097,7 +1098,7 @@ export function EntryForm({
               <button
                 type="button"
                 id="entry-agent-clear"
-                class="chip quiet-chip"
+                class={`chip ${css.quietChip}`}
                 title={t("entry.discardEstimate")}
                 onClick={() => set({ agent: null })}
               >
@@ -1122,11 +1123,11 @@ export function EntryForm({
               onInput={event => typeCarbs(event.currentTarget.value)}
             />
           </label>
-          <div id="entry-factors" class="entry-chips entry-factor-chips" hidden={!quality}>
+          <div id="entry-factors" class={`entry-chips ${css.entryFactorChips}`} hidden={!quality}>
             <FactorChips fast={f.fast} onFast={fast => set({ fast })} />
           </div>
         </div>
-        <div id="entry-quality" class="entry-chips entry-quality-row" hidden={!quality}>
+        <div id="entry-quality" class={`entry-chips ${css.entryQualityRow}`} hidden={!quality}>
           <CertaintySlider
             level={f.certainty}
             onChange={certainty => set({ certainty, certaintyUnset: false })}
@@ -1134,13 +1135,13 @@ export function EntryForm({
           />
         </div>
         {place && (
-          <div id="entry-place" class="entry-place">
+          <div id="entry-place" class={css.entryPlace}>
             <div id="entry-place-chips" class="entry-chips" role="group" aria-label={t("common.place")}>
               {chips.map(option => (
                 <button
                   key={option.id}
                   type="button"
-                  class="chip place-chip"
+                  class={`chip ${css.placeChip}`}
                   data-place-id={option.id}
                   aria-pressed={option.id === selectedPlace}
                   onClick={() => toggle({ place: selectedPlace === option.id ? "none" : option.id })}
@@ -1150,7 +1151,7 @@ export function EntryForm({
               ))}
               {more.length > 0 && (
                 <select
-                  class="chip place-more"
+                  class={`chip ${css.placeMore}`}
                   aria-label={t("entry.morePlaces")}
                   value=""
                   onChange={event => {
@@ -1230,8 +1231,8 @@ export function EntryForm({
           onChange={sportFx => set({ sportFx })}
         />
       )}
-      <section id="entry-influences" class="entry-card" aria-label={t("entry.influences")} hidden={!dayType}>
-        <p class="entry-card-title">{t("entry.influences")}</p>
+      <section id="entry-influences" class={css.entryCard} aria-label={t("entry.influences")} hidden={!dayType}>
+        <p class={css.entryCardTitle}>{t("entry.influences")}</p>
         {dayType && (
           <div id="entry-day-type" class="entry-day-type">
             <DayTypeSwitch
@@ -1246,7 +1247,12 @@ export function EntryForm({
           </div>
         )}
       </section>
-      <section id="entry-dose" class="entry-card entry-dose-card" aria-label={t("entry.dose")} hidden={!meal}>
+      <section
+        id="entry-dose"
+        class={`${css.entryCard} ${css.entryDoseCard}`}
+        aria-label={t("entry.dose")}
+        hidden={!meal}
+      >
         <label id="entry-finger-field" hidden={!fingerOpen}>
           {t("entry.finger")} <span>{UNIT.glucose}</span>
           <input
@@ -1329,7 +1335,7 @@ export function EntryForm({
         <button
           type="button"
           id="entry-finger-chip"
-          class="chip quiet-chip"
+          class={`chip ${css.quietChip}`}
           aria-controls="entry-finger-field"
           aria-expanded={fingerOpen}
           hidden={!fingerActive(f) || fingerOpen}
@@ -1343,7 +1349,7 @@ export function EntryForm({
         <button
           type="button"
           id="entry-note-chip"
-          class="chip quiet-chip"
+          class={`chip ${css.quietChip}`}
           aria-controls="entry-note-field"
           aria-expanded={noteOpen}
           hidden={noteOpen}
@@ -1355,7 +1361,7 @@ export function EntryForm({
           + {t("common.note")}
         </button>
       </div>
-      <div class="form-actions entry-actions">
+      <div class={`form-actions ${css.entryActions}`}>
         <button class="primary" type="submit" id="entry-submit" disabled={f.saving}>
           {submitLabel}
         </button>

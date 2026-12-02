@@ -10,6 +10,7 @@ WORKDIR /web
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack enable && pnpm install --frozen-lockfile
 COPY vite.config.ts tsconfig.json ./
+COPY scripts ./scripts
 COPY web ./web
 RUN pnpm build
 

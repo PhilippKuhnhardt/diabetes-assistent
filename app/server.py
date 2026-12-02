@@ -48,7 +48,9 @@ WEB_VERSION = hashlib.sha256(
 # Served without login: the login page needs them, and iOS/Android fetch the
 # home-screen icon and the web app manifest without the session cookie.
 PUBLIC_FILES = {
-    "/styles.css": "text/css",
+    "/tokens.css": "text/css",
+    "/base.css": "text/css",
+    "/login.css": "text/css",
     "/theme.js": "text/javascript",
     "/login.js": "text/javascript",
     "/logo.svg": "image/svg+xml",

@@ -3,6 +3,8 @@
 // Shared helpers and the API call live in web/ui/lib.tsx.
 
 import { render } from "preact";
+import "./styles/components.css";
+import "./styles/shell.css";
 import type {
   AgentView,
   CurrentGlucose,
