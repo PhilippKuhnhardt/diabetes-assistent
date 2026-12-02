@@ -72,10 +72,13 @@ export default {
     explain: {
       dose: "Dosis = KE × Faktor{surcharge}, dazu wie immer die Korrektur auf den Zielwert.",
       doseSurcharge: "Zuschlag ({mgdl} mg/dL ÷ KF, einmal je Hauptmahlzeit, nicht für Snacks)",
-      example: "Beispiel mit einer typischen Mahlzeit (Median der KH und des KF der verwendeten Mahlzeiten), ohne Korrektur:",
-      meals: "Alle gültigen Mahlzeiten derselben Art aus den letzten {days} Tagen (Frühstück getrennt nach Arbeit und Frei). Ältere zählen weniger: {weights}.",
+      example:
+        "Beispiel mit einer typischen Mahlzeit (Median der KH und des KF der verwendeten Mahlzeiten), ohne Korrektur:",
+      meals:
+        "Alle gültigen Mahlzeiten derselben Art aus den letzten {days} Tagen (Frühstück getrennt nach Arbeit und Frei). Ältere zählen weniger: {weights}.",
       percentile: "Davon der gewichtete {percentile}-%-Wert. Das ist der Faktor für die KH.",
-      subtract: "Von jedem Faktor wird der Zuschlag abgezogen: {mgdl} mg/dL je Hauptmahlzeit, umgerechnet in {factor} dieser Mahlzeit (bis 40 g KH anteilig weniger).",
+      subtract:
+        "Von jedem Faktor wird der Zuschlag abgezogen: {mgdl} mg/dL je Hauptmahlzeit, umgerechnet in {factor} dieser Mahlzeit (bis 40 g KH anteilig weniger).",
     },
     failed: "Analyse nicht verfügbar.",
     howItWorks: "So rechnet die Automatik",
@@ -87,8 +90,10 @@ export default {
       active: "Aktiv",
       bestOverall: "bestes gesamt",
       bestPeriod: "bestes {days}",
-      legend: "Anteil der Mahlzeiten mit BZ am Endpunkt in diesem Bereich, darunter Durchschnitt und Median dieses BZ, dazu typische Abweichung des Faktors. Grün umrandet: bestes Feld je Zeitraum (meiste im Bereich, dann wenigste unter {low}), kräftig: bestes gesamt. Dunkel umrandet mit „Aktiv“: deine Einstellung.",
-      noHistory: "In den letzten {days} Tagen fehlen Mahlzeiten mit genug Vorgeschichte (mind. {min} Faktoren derselben Mahlzeit in jedem Zeitraum davor, also auch in den letzten 8 Tagen).",
+      legend:
+        "Anteil der Mahlzeiten mit BZ am Endpunkt in diesem Bereich, darunter Durchschnitt und Median dieses BZ, dazu typische Abweichung des Faktors. Grün umrandet: bestes Feld je Zeitraum (meiste im Bereich, dann wenigste unter {low}), kräftig: bestes gesamt. Dunkel umrandet mit „Aktiv“: deine Einstellung.",
+      noHistory:
+        "In den letzten {days} Tagen fehlen Mahlzeiten mit genug Vorgeschichte (mind. {min} Faktoren derselben Mahlzeit in jedem Zeitraum davor, also auch in den letzten 8 Tagen).",
       note: "Getestet werden dieselben {meals} der letzten {days} Tage für alle Felder, unabhängig vom Zeitraum unter „Werte“. Jede Mahlzeit bekommt den Vorschlag, den das Feld aus den Tagen davor berechnet hätte; gezeigt wird der BZ am Endpunkt mit diesem Faktor bei Korrektur auf den Zielwert (Modellrechnung: Ziel + (tatsächlicher − vorgeschlagener Faktor) × Σ[KH × KF] / 10, nur der Faktorfehler zählt). Kürzere Halbwertszeit = neue Werte zählen stärker. Zuschlag: eingestelltes Perzentil der Faktoren ohne einen festen Anstieg von {mgdl} mg/dL je Hauptmahlzeit (Fett/Eiweiß, bis {grams} g KH anteilig), dazu dieser Zuschlag für die jeweilige Mahlzeit.",
       perMeal: "{mgdl} mg/dL je Mahlzeit",
       stronger: "stärker",
@@ -123,7 +128,8 @@ export default {
       title: "Nächte",
     },
     noFactor: "Kein Faktor",
-    noHistory: "In den letzten {days} Tagen fehlen Mahlzeiten mit genug Vorgeschichte (mind. {min} derselben Art in den 8 Tagen davor).",
+    noHistory:
+      "In den letzten {days} Tagen fehlen Mahlzeiten mit genug Vorgeschichte (mind. {min} derselben Art in den 8 Tagen davor).",
     noMeals: "Für diesen Zeitraum sind keine Mahlzeiten im lokalen Datenbestand.",
     noSport: "Im Zeitraum sind keine Sport- oder Rennsport-Einträge im lokalen Datenbestand.",
     noSurcharge: "ohne Zuschlag",
@@ -134,7 +140,8 @@ export default {
       other: "{count} Tage konnten nicht aus Nightscout geladen werden",
     },
     off: "aus",
-    offLine: "Deine Einstellung (Ring) liegt nicht auf der Linie, mindestens eine Alternative ist in beiden Richtungen gleich gut oder besser.",
+    offLine:
+      "Deine Einstellung (Ring) liegt nicht auf der Linie, mindestens eine Alternative ist in beiden Richtungen gleich gut oder besser.",
     onLine: "Deine Einstellung liegt auf der Linie.",
     oneAtATime: "Je Regler nur dieser geändert",
     openDay: "Im Verlauf öffnen",
@@ -182,7 +189,8 @@ export default {
     tooFew: "Zu wenige Mahlzeiten (mind. {min})",
     tooHigh: "zu hoch",
     tooLow: "zu tief",
-    tradeoffHint: "Jeder Punkt ist eine Kombination der vier Regler, alle auf denselben {meals} Mahlzeiten. Auf der Linie liegen die, die keine andere bei „unter 80“ und „über 160“ zugleich schlägt: Nach links weniger zu tief, dafür mehr zu hoch. {position} Unterschiede von 1–2 Mahlzeiten können Zufall sein.",
+    tradeoffHint:
+      "Jeder Punkt ist eine Kombination der vier Regler, alle auf denselben {meals} Mahlzeiten. Auf der Linie liegen die, die keine andere bei „unter 80“ und „über 160“ zugleich schlägt: Nach links weniger zu tief, dafür mehr zu hoch. {position} Unterschiede von 1–2 Mahlzeiten können Zufall sein.",
     tuning: {
       half_life: "Halbwertszeit",
       lookback: "Zeitraum",
@@ -193,9 +201,11 @@ export default {
       half_life: "Nach dieser Zeit zählt eine Mahlzeit nur noch halb. Kürzer = neue Werte zählen stärker.",
       lookback: "Wie viele Tage Vorgeschichte in den Vorschlag eingehen.",
       percentile: "Welcher Wert aus den bisherigen Faktoren genommen wird. Tiefer = weniger Insulin.",
-      surcharge: "Fester BZ-Anstieg je Hauptmahlzeit für Fett und Eiweiß, als Insulin zusätzlich zu den KH. Aus = nur Perzentil.",
+      surcharge:
+        "Fester BZ-Anstieg je Hauptmahlzeit für Fett und Eiweiß, als Insulin zusätzlich zu den KH. Aus = nur Perzentil.",
     },
-    tuningLegend: "Median = mittlerer BZ am Endpunkt dieser Mahlzeiten (Ziel {target} mg/dL). Jede Zeile prüft die Mahlzeiten, die alle ihre Optionen berechnen können. „Kein Unterschied“: die Optionen liegen höchstens {noise} Mahlzeiten auseinander.",
+    tuningLegend:
+      "Median = mittlerer BZ am Endpunkt dieser Mahlzeiten (Ziel {target} mg/dL). Jede Zeile prüft die Mahlzeiten, die alle ihre Optionen berechnen können. „Kein Unterschied“: die Optionen liegen höchstens {noise} Mahlzeiten auseinander.",
     typicalMiss: "Typ. Abweichung",
     verdict: {
       better: "besser: {value}",
@@ -301,7 +311,8 @@ export default {
       other: "{count} Posten",
     },
     lookups: "{count} nachgeschlagen",
-    loseConfirm: "Daten gehen verloren: Fotos, Text und die letzte Einschätzung sind noch nicht übernommen. Trotzdem schließen?",
+    loseConfirm:
+      "Daten gehen verloren: Fotos, Text und die letzte Einschätzung sind noch nicht übernommen. Trotzdem schließen?",
     lost: "Keine Antwort angekommen, bitte erneut senden",
     micDenied: "Mikrofon nicht freigegeben",
     needFollowUp: "Bitte eine Antwort, Korrektur oder ein Foto schicken",
@@ -617,7 +628,8 @@ export default {
       basal: "Basal zum Frühstück",
       breakfastEnd: "Frühstück endet um",
       dayTypes: "Frühstück nach Arbeit und frei trennen",
-      dayTypesHint: "Eigener Frühstücksfaktor für Arbeitstage und freie Tage (Mo–Fr Arbeit, Urlaub frei, je Tag änderbar).",
+      dayTypesHint:
+        "Eigener Frühstücksfaktor für Arbeitstage und freie Tage (Mo–Fr Arbeit, Urlaub frei, je Tag änderbar).",
       cautiousTarget: "Vorsichtiger Zielwert",
       clock: "Uhrzeit",
       daysUnit: "Tage",
@@ -843,7 +855,8 @@ export default {
     recentLabel: "Einträge der letzten 3 Stunden",
     recentNone: "Letzte 3 h: keine Einträge",
     span: "Zeitraum des Verlaufs",
-    splitPlanned: "2. Teil geplant: {units} {unit} um {time}, in der Prognose noch nicht enthalten{state}. Die Menge kommt aus der Prognose.",
+    splitPlanned:
+      "2. Teil geplant: {units} {unit} um {time}, in der Prognose noch nicht enthalten{state}. Die Menge kommt aus der Prognose.",
     sportNoMeal: "wirkt in keiner Mahlzeit",
     surchargeLine: "Fett/Eiweiß +{mgdl}",
     until: "bis {time}",
@@ -861,7 +874,8 @@ export default {
   },
   unsent: {
     basal: "Basal {units} {unit}",
-    confirmDiscard: "Den nicht gespeicherten Eintrag von {time} Uhr verwerfen? Ist er schon in Nightscout, bleibt er dort.",
+    confirmDiscard:
+      "Den nicht gespeicherten Eintrag von {time} Uhr verwerfen? Ist er schon in Nightscout, bleibt er dort.",
     discard: "Verwerfen",
     entry: "Eintrag",
     hint: "Bis du sie sendest, fehlen sie womöglich in „Wirkt noch“ und in der Dosishilfe. Erneut senden legt nichts doppelt an.",

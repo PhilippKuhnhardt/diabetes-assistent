@@ -1,0 +1,25 @@
+{
+  "name": "diabetes-assistent-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.22.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "biome check . && tsc --noEmit",
+    "fix": "biome check --write ."
+  },
+  "dependencies": {
+    "htm": "3.1.1",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "playwright": "1.63.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}

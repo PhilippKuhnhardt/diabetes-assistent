@@ -67,7 +67,7 @@ With `API_READ_KEY` set, `GET /api/v1/…` with `Authorization: Bearer <API_READ
 
 ## Development
 
-Python packages and the Python version are managed with [uv](https://docs.astral.sh/uv/) (`pyproject.toml`, `uv.lock`), the Rust version with `rust-toolchain.toml`.
+Python packages and the Python version are managed with [uv](https://docs.astral.sh/uv/) (`pyproject.toml`, `uv.lock`), the Rust version with `rust-toolchain.toml`, the web packages with [pnpm](https://pnpm.io/) (`package.json`, `pnpm-lock.yaml`).
 
 ```sh
 uv sync                                   # Python 3.14 and the locked packages in .venv
@@ -76,8 +76,10 @@ uv run ruff check . && uv run ruff format --check . && uv run ty check
 cargo fmt --manifest-path core/Cargo.toml --all --check
 cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
 uv run python -m unittest discover -s tests -v
-for f in web/app.js web/ui/*.js web/i18n/*.js; do node --check "$f"; done
+pnpm install && pnpm check && pnpm build # the page (web/) into dist/, which the server serves
 ```
+
+`pnpm dev` serves the page with reload on change and passes API calls to the Python server on port 8765.
 
 The integration tests use a local fake Nightscout server, the golden tests 40 days of synthetic data. CI also runs a browser click test (`tests/e2e/`). The project's rules in detail are in [AGENTS.md](AGENTS.md).
 

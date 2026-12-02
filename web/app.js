@@ -1,29 +1,59 @@
 // The classic page logic, moving screen by screen into Preact components in web/ui/ (AGENTS.md).
 // Shared helpers and the API call live in web/ui/lib.js.
-import { setPrefs } from "./ui/prefs.js";
-import { html, render } from "./ui/html.js";
-import { entryCard, quickAdd } from "./ui/main.js";
+
 import { AnalysisView } from "./ui/analysis.js";
-import { DayReview, entryLabel } from "./ui/day.js";
-import { Overview, ActiveCard } from "./ui/today.js";
-import { EntryForm, deleteBasal } from "./ui/entry.js";
 import { glucosePoints } from "./ui/charts.js";
-import { SettingsView, FORM_PAGES, zoneText, deviceZone, deviceZoneDiffers } from "./ui/settings.js";
-import { UnsentEntries } from "./ui/unsent.js";
-import { sportNames, api, post, appUpdateWaiting, isOnline, NO_ANSWER, toast, num, gl, glNum, timeOnly, toInstant, trendSymbol, UNIT } from "./ui/lib.js";
-import { syncUnits } from "./ui/units.js";
+import { DayReview, entryLabel } from "./ui/day.js";
 import { CHAT_ENTRY, loadDraft } from "./ui/drafts.js";
-import { t, locale, translateDocument } from "./ui/i18n.js";
+import { deleteBasal, EntryForm } from "./ui/entry.js";
+import { html, render } from "./ui/html.js";
+import { locale, t, translateDocument } from "./ui/i18n.js";
+import {
+  api,
+  appUpdateWaiting,
+  gl,
+  glNum,
+  isOnline,
+  NO_ANSWER,
+  num,
+  post,
+  sportNames,
+  timeOnly,
+  toast,
+  toInstant,
+  trendSymbol,
+  UNIT,
+} from "./ui/lib.js";
+import { entryCard, quickAdd } from "./ui/main.js";
+import { setPrefs } from "./ui/prefs.js";
+import { deviceZone, deviceZoneDiffers, FORM_PAGES, SettingsView, zoneText } from "./ui/settings.js";
+import { ActiveCard, Overview } from "./ui/today.js";
+import { syncUnits } from "./ui/units.ts";
+import { UnsentEntries } from "./ui/unsent.js";
 
 // The static texts of index.html follow the language before anything renders.
 translateDocument();
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const state = { day: new Date().toLocaleDateString("sv-SE"), view: "diary", analysisTab: "werte", dayChosenAt: 0, settings: null, dayData: null, pendingMealId: null, pendingSportId: null, entryTimeTouched: false };
+const state = {
+  day: new Date().toLocaleDateString("sv-SE"),
+  view: "diary",
+  analysisTab: "werte",
+  dayChosenAt: 0,
+  settings: null,
+  dayData: null,
+  pendingMealId: null,
+  pendingSportId: null,
+  entryTimeTouched: false,
+};
 const views = new Set(["diary", "analysis", "settings"]);
 
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+const escapeHTML = value =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character],
+  );
 // Nothing typed and no dialog open: a reload loses nothing (the URL keeps view and tab).
 function entryFormIdle() {
   return (entry.idle?.() ?? true) && !$$("dialog").some(dialog => dialog.open);
@@ -57,16 +87,28 @@ function loadCurrentGlucose() {
       const data = await api("/api/glucose/current");
       const status = glucoseStatuses.has(data.status) ? data.status : "unavailable";
       widget.dataset.status = status;
-      $("#glucose-value").textContent = data.glucose_mgdl == null
-        ? "—" : gl(data.glucose_mgdl, 1);
+      $("#glucose-value").textContent = data.glucose_mgdl == null ? "—" : gl(data.glucose_mgdl, 1);
       const delta = data.trend_delta_mgdl;
-      $("#glucose-trend").textContent = data.fresh && delta != null
-        ? trendSymbol(data.trend_direction) + " " + (Number(delta) > 0 ? "+" : "") + glNum(delta, 0) +
-          " " + UNIT.glucose + " / " + num(data.trend_minutes, 0) + " min"
-        : data.status === "stale" ? t("glucose.trendStale") : t("glucose.trendUnavailable");
-      const meta = status === "stale"
-        ? t("glucose.stale") + (data.glucose_at ? " · " + t("common.clock", { time: timeOnly(data.glucose_at) }) : "")
-        : data.glucose_mgdl == null ? t("glucose.noValue") : "";
+      $("#glucose-trend").textContent =
+        data.fresh && delta != null
+          ? trendSymbol(data.trend_direction) +
+            " " +
+            (Number(delta) > 0 ? "+" : "") +
+            glNum(delta, 0) +
+            " " +
+            UNIT.glucose +
+            " / " +
+            num(data.trend_minutes, 0) +
+            " min"
+          : data.status === "stale"
+            ? t("glucose.trendStale")
+            : t("glucose.trendUnavailable");
+      const meta =
+        status === "stale"
+          ? t("glucose.stale") + (data.glucose_at ? " · " + t("common.clock", { time: timeOnly(data.glucose_at) }) : "")
+          : data.glucose_mgdl == null
+            ? t("glucose.noValue")
+            : "";
       $("#glucose-meta").textContent = meta;
       $("#glucose-meta").hidden = !meta;
       if (data.glucose_mgdl != null && data.glucose_at) lastGlucose = { mgdl: data.glucose_mgdl, at: data.glucose_at };
@@ -75,23 +117,30 @@ function loadCurrentGlucose() {
       widget.dataset.status = "unavailable";
       $("#glucose-value").textContent = "—";
       $("#glucose-trend").textContent = t("glucose.trendUnavailable");
-      $("#glucose-meta").textContent = !NO_ANSWER.has(error.code) ? t("glucose.cgmUnavailable")
-        : lastGlucose ? t("glucose.offlineLast", { value: gl(lastGlucose.mgdl, 1), time: timeOnly(lastGlucose.at) })
+      $("#glucose-meta").textContent = !NO_ANSWER.has(error.code)
+        ? t("glucose.cgmUnavailable")
+        : lastGlucose
+          ? t("glucose.offlineLast", { value: gl(lastGlucose.mgdl, 1), time: timeOnly(lastGlucose.at) })
           : t("glucose.offline");
       $("#glucose-meta").hidden = false;
     }
     publishGlucose();
-  })().finally(() => { glucoseRefresh = null; });
+  })().finally(() => {
+    glucoseRefresh = null;
+  });
   return glucoseRefresh;
 }
 
 // A dose decision always needs the glucose in sight (user feedback 2026-11-18): on phones the top bar is
 // one line (logo, value) and full-screen views open below it; the meal chat on wider screens is a
-// modal over the dimmed page and shows a copy (web/ui/glucose.js).
+// modal over the dimmed page and shows a copy (web/ui/glucose.tsx).
 function publishGlucose() {
   const stale = $("#glucose-meta").hidden ? "" : $("#glucose-meta").textContent;
-  const glucose = { value: $("#glucose-value").textContent, status: $("#current-glucose").dataset.status,
-    trend: stale || $("#glucose-trend").textContent };
+  const glucose = {
+    value: $("#glucose-value").textContent,
+    status: $("#current-glucose").dataset.status,
+    trend: stale || $("#glucose-trend").textContent,
+  };
   window.currentGlucose = glucose;
   document.dispatchEvent(new CustomEvent("glucose:update", { detail: glucose }));
 }
@@ -151,7 +200,9 @@ function view(name, options = {}) {
   if (!views.has(name)) return;
   const changed = state.view !== name;
   state.view = name;
-  $$(".view").forEach(section => section.hidden = section.id !== name + "-view");
+  $$(".view").forEach(section => {
+    section.hidden = section.id !== name + "-view";
+  });
   if (changed && options.updateHistory !== false) updateLocation();
   if (name === "analysis") refreshAnalysis();
   if (changed) entry.release?.();
@@ -167,9 +218,14 @@ let analysisReload = 0;
 
 function renderAnalysis() {
   if (!analysisReload) return;
-  render(html`<${AnalysisView} tab=${state.analysisTab} onTab=${analysisTab} reloadKey=${analysisReload}
-    getSettings=${() => state.settings} onSettings=${settings => { state.settings = settings; }}
-    onSettingsChanged=${loadSettings} onOpenMeal=${openMealDay} />`, $("#analysis-view"));
+  render(
+    html`<${AnalysisView} tab=${state.analysisTab} onTab=${analysisTab} reloadKey=${analysisReload}
+    getSettings=${() => state.settings} onSettings=${settings => {
+      state.settings = settings;
+    }}
+    onSettingsChanged=${loadSettings} onOpenMeal=${openMealDay} />`,
+    $("#analysis-view"),
+  );
 }
 
 function refreshAnalysis() {
@@ -221,9 +277,14 @@ function renderTimezone() {
   banner.hidden = !differs;
   if (!differs) return;
   const device = deviceZone();
-  banner.innerHTML = escapeHTML(t("app.tzBanner", { device: zoneText(device), app: zoneText(travel.current) })) + " " +
-    '<button type="button" class="banner-action" data-timezone-switch="' + escapeHTML(device) + '">' +
-    escapeHTML(t("app.tzSwitch", { zone: device })) + "</button>";
+  banner.innerHTML =
+    escapeHTML(t("app.tzBanner", { device: zoneText(device), app: zoneText(travel.current) })) +
+    " " +
+    '<button type="button" class="banner-action" data-timezone-switch="' +
+    escapeHTML(device) +
+    '">' +
+    escapeHTML(t("app.tzSwitch", { zone: device })) +
+    "</button>";
 }
 
 // Switches the zone the app calculates with (settings or the banner); true when it worked.
@@ -234,7 +295,8 @@ async function switchTimezone(payload) {
     renderTimezone();
     renderSettings();
     toast(payload.undo ? t("app.tzUndone") : t("app.tzNow", { zone: state.travel.current }));
-    if (todayDay() !== state.day) changeDay(todayDay()); else await loadDay();
+    if (todayDay() !== state.day) changeDay(todayDay());
+    else await loadDay();
     return true;
   } catch (error) {
     toast(error.message, true);
@@ -263,19 +325,40 @@ async function loadSettings() {
 
 function renderSettings() {
   if (!state.settingsData) return;
-  render(html`<${SettingsView} data=${state.settingsData} loadCount=${settingsLoads} page=${state.settingsPage || null}
+  render(
+    html`<${SettingsView} data=${state.settingsData} loadCount=${settingsLoads} page=${state.settingsPage || null}
     onPage=${showSettingsPage} today=${todayDay()} agentInfo=${agent.info}
-    onAgentInfo=${info => { agent.info = info; renderSettings(); renderEntry(); }}
-    onReload=${async ({ day }) => { await loadSettings(); if (day) await loadDay(); }}
+    onAgentInfo=${info => {
+      agent.info = info;
+      renderSettings();
+      renderEntry();
+    }}
+    onReload=${async ({ day }) => {
+      await loadSettings();
+      if (day) await loadDay();
+    }}
     onSwitchZone=${switchTimezone}
-    onVacation=${async vacation => { state.settingsData = { ...state.settingsData, vacation }; renderSettings(); await loadDay(); }}
-    onPlacesChanged=${() => { if (state.dayData) loadDay(); schedulePreview(0); }}
-    onProfileSaved=${refreshAnalysis} />`, $("#settings-view"));
+    onVacation=${async vacation => {
+      state.settingsData = { ...state.settingsData, vacation };
+      renderSettings();
+      await loadDay();
+    }}
+    onPlacesChanged=${() => {
+      if (state.dayData) loadDay();
+      schedulePreview(0);
+    }}
+    onProfileSaved=${refreshAnalysis} />`,
+    $("#settings-view"),
+  );
 }
 
 // Overview above the entry form: today the last hours up to now, other days the whole day.
 function overviewHours() {
-  try { return Number(localStorage.getItem("overviewHours")) || 3; } catch { return 3; }
+  try {
+    return Number(localStorage.getItem("overviewHours")) || 3;
+  } catch {
+    return 3;
+  }
 }
 
 // The manual entry on phones covers "Heute", so it shows "Wirkt noch" itself (web/ui/today.js ActiveCard).
@@ -289,9 +372,16 @@ function renderEntryActive() {
 // "Heute" (web/ui/today.js): chart, "Wirkt noch" from the forecast, the last three hours.
 function renderDayOverview() {
   renderEntryActive();
-  render(html`<${Overview} data=${state.dayData} day=${state.day} today=${todayDay()} active=${state.preview?.on_board}
-    hours=${overviewHours()} onEdit=${editEntry} onHours=${hours => { try { localStorage.setItem("overviewHours", hours); } catch {} renderDayOverview(); }} />`,
-    $("#overview-host"));
+  render(
+    html`<${Overview} data=${state.dayData} day=${state.day} today=${todayDay()} active=${state.preview?.on_board}
+    hours=${overviewHours()} onEdit=${editEntry} onHours=${hours => {
+      try {
+        localStorage.setItem("overviewHours", hours);
+      } catch {}
+      renderDayOverview();
+    }} />`,
+    $("#overview-host"),
+  );
 }
 
 // Today opens "Jetzt", other days open "Tag durchgehen"; a tap on the switch overrides it for that day.
@@ -309,7 +399,6 @@ function renderVisibleCharts() {
   renderDayOverview();
 }
 
-
 function renderDay(data) {
   state.dayData = data;
   renderEntry();
@@ -319,7 +408,9 @@ function renderDay(data) {
   banner.hidden = data.connected && !errors.length;
   banner.textContent = !data.connected
     ? t("app.notConnected")
-    : errors.length ? t("app.syncFailed", { errors: errors.join(" · ") }) : "";
+    : errors.length
+      ? t("app.syncFailed", { errors: errors.join(" · ") })
+      : "";
   state.dayStatus = "ready";
   applyDiaryMode();
   renderReview();
@@ -328,11 +419,14 @@ function renderDay(data) {
 
 // Entries whose save got no answer, until they are sent or discarded (web/ui/unsent.js).
 function renderUnsent() {
-  render(html`<${UnsentEntries} onSaved=${async result => {
-    if (result?.day_view && result.day === state.day) renderDay(result.day_view);
-    else if (result?.day === state.day) await loadDay();
-    refreshTodayPreview();
-  }} />`, $("#unsent-host"));
+  render(
+    html`<${UnsentEntries} onSaved=${async result => {
+      if (result?.day_view && result.day === state.day) renderDay(result.day_view);
+      else if (result?.day === state.day) await loadDay();
+      refreshTodayPreview();
+    }} />`,
+    $("#unsent-host"),
+  );
 }
 
 // Without an answer from the server the page says so; once it answers again everything shown is refreshed.
@@ -342,8 +436,11 @@ function renderConnection() {
 
 // Verlauf (web/ui/day.js): week strip, the day's meal and sport cards, the window editor.
 function renderReview() {
-  render(html`<${DayReview} data=${state.dayData} day=${state.day} today=${todayDay()} status=${state.dayStatus} reload=${loadDay}
-    onEdit=${editEntry} onAnalysisChanged=${refreshAnalysis} onDay=${historyDay} />`, $(".review-panel"));
+  render(
+    html`<${DayReview} data=${state.dayData} day=${state.day} today=${todayDay()} status=${state.dayStatus} reload=${loadDay}
+    onEdit=${editEntry} onAnalysisChanged=${refreshAnalysis} onDay=${historyDay} />`,
+    $(".review-panel"),
+  );
 }
 
 // Verlauf's week strip picks a day and stays in Verlauf, also for today.
@@ -388,7 +485,11 @@ async function loadDay() {
 let reviewPending = [];
 
 async function loadReviewPending() {
-  try { reviewPending = (await api("/api/review/pending")).days || []; } catch (_) { return; }
+  try {
+    reviewPending = (await api("/api/review/pending")).days || [];
+  } catch (_) {
+    return;
+  }
   const link = $('.appnav-item[data-nav="history"]');
   if (!link) return;
   const count = reviewPending.length;
@@ -423,7 +524,9 @@ function catchUpDay(latestAt) {
     } catch {
       // Quietly retried with the next glucose value.
     }
-  })().finally(() => { dayCatchUp = null; });
+  })().finally(() => {
+    dayCatchUp = null;
+  });
 }
 
 function todayDay() {
@@ -442,18 +545,24 @@ const entry = {
 };
 
 function renderEntry() {
-  render(html`<${EntryForm} day=${state.day} today=${todayDay()} settings=${state.settings} agentInfo=${agent.info}
+  render(
+    html`<${EntryForm} day=${state.day} today=${todayDay()} settings=${state.settings} agentInfo=${agent.info}
     connected=${Boolean(state.dayData?.connected)} control=${entry} onGlucose=${loadCurrentGlucose}
-    onPreview=${preview => { state.preview = preview; renderDayOverview(); }}
+    onPreview=${preview => {
+      state.preview = preview;
+      renderDayOverview();
+    }}
     onReloadDay=${loadDay}
     onSaved=${async (result, dayView) => {
       state.day = result.day;
       updateLocation(true);
-          closeEntryDrawer();
+      closeEntryDrawer();
       if ($("#edit-dialog").open) closeEditDialog();
       if (dayView) renderDay(dayView);
       else await loadDay();
-    }} />`, $("#entry-form-host"));
+    }} />`,
+    $("#entry-form-host"),
+  );
 }
 
 const updatePreview = () => entry.preview?.();
@@ -479,26 +588,51 @@ function editEntry(id) {
   state.editing = item;
   const meal = item.kind === "meal" ? state.dayData.meals.find(row => row.source_id === item.id) : null;
   const factor = meal?.calculation?.factor_units_per_ke;
-  const sportDefaults = Object.fromEntries(Object.keys(sportNames).map(kind => [kind, {
-    effect: state.settings?.sport_effects_mgdl?.[kind] ?? 0,
-    minutes: state.settings?.sport_durations_minutes?.[kind] ?? 300 }]));
+  const sportDefaults = Object.fromEntries(
+    Object.keys(sportNames).map(kind => [
+      kind,
+      {
+        effect: state.settings?.sport_effects_mgdl?.[kind] ?? 0,
+        minutes: state.settings?.sport_durations_minutes?.[kind] ?? 300,
+      },
+    ]),
+  );
   // The session's own default (from the day) wins for its current kind.
-  if (item.kind === "exercise" && item.sport_kind) sportDefaults[item.sport_kind] = {
-    effect: item.sport_effect_default_mgdl, minutes: item.sport_minutes_default };
+  if (item.kind === "exercise" && item.sport_kind)
+    sportDefaults[item.sport_kind] = {
+      effect: item.sport_effect_default_mgdl,
+      minutes: item.sport_minutes_default,
+    };
   entryCard.open({
     item: { ...item, time: timeOnly(item.at), title: entryLabel(item, state.dayData) },
-    dateLabel: new Date(state.day + "T12:00:00").toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "long" }) +
-      " · " + timeOnly(item.at),
+    dateLabel:
+      new Date(state.day + "T12:00:00").toLocaleDateString(locale, {
+        weekday: "short",
+        day: "numeric",
+        month: "long",
+      }) +
+      " · " +
+      timeOnly(item.at),
     factor: factor == null ? null : Number(factor),
-    places: state.dayData.place_options || [], dishes: state.dayData.dish_options || [],
-    sportDefaults, agentInfo: agent.info,
-    instant: time => { try { return toInstant(state.day, time); } catch (_) { return null; } },
+    places: state.dayData.place_options || [],
+    dishes: state.dayData.dish_options || [],
+    sportDefaults,
+    agentInfo: agent.info,
+    instant: time => {
+      try {
+        return toInstant(state.day, time);
+      } catch (_) {
+        return null;
+      }
+    },
     onSave: values => saveEditedEntry(item, values),
     // Insulin on top of a meal of today ("Jetzt spritzen" / "Nachspritzen", user request 2026-11-30): the
     // manual entry at now, whose dose help already counts this meal's carbs and insulin as still acting.
     onDose: state.day === todayDay() ? () => chooseEntry("manual", { focus: false }) : null,
     onDelete: () => deleteEditedEntry(item),
-    onClosed: () => { state.editing = null; },
+    onClosed: () => {
+      state.editing = null;
+    },
   });
 }
 
@@ -506,8 +640,14 @@ function editEntry(id) {
 async function saveEditedEntry(item, values) {
   const basal = item.kind === "basal";
   if (basal) state.pendingBasal = state.pendingBasal || crypto.randomUUID();
-  const result = await post("/api/entry/edit", { ...values, id: item.id, original_day: state.day, original_kind: item.kind,
-    at: toInstant(state.day, values.at), ...(basal ? { event_id: state.pendingBasal } : {}) });
+  const result = await post("/api/entry/edit", {
+    ...values,
+    id: item.id,
+    original_day: state.day,
+    original_kind: item.kind,
+    at: toInstant(state.day, values.at),
+    ...(basal ? { event_id: state.pendingBasal } : {}),
+  });
   if (basal) state.pendingBasal = null;
   return finishEdit(result.day, basal ? t("app.basalSaved") : t("app.changeSaved"), result.day_view);
 }
@@ -568,12 +708,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     toast(error.message, true);
   }
   restoreDrafts();
-  setInterval(() => { if (!document.hidden) loadCurrentGlucose(); }, 60000);
+  setInterval(() => {
+    if (!document.hidden) loadCurrentGlucose();
+  }, 60000);
   // New CGM values arrive every minute and "Wirkt noch" ages, so today's suggestion follows on its own
   // and a tapped suggestion rarely meets a newer one on saving.
   setInterval(refreshTodayPreview, 60000);
   // A form left open keeps showing "jetzt" with the current clock, and an old manual time expires.
-  setInterval(() => { if (!document.hidden) entry.tick?.(); }, 30000);
+  setInterval(() => {
+    if (!document.hidden) entry.tick?.();
+  }, 30000);
   setInterval(returnToToday, 60000);
   document.addEventListener("pointerdown", markDayActivity, true);
   document.addEventListener("keydown", markDayActivity, true);
@@ -599,7 +743,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   // The browser's own hint: going offline shows it at once, coming back asks the server.
   window.addEventListener("offline", () => loadCurrentGlucose());
   window.addEventListener("online", () => loadCurrentGlucose());
-  window.addEventListener("pageshow", event => { if (event.persisted) resume(); });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) resume();
+  });
   window.addEventListener("focus", loadCurrentGlucose);
 });
 
@@ -609,7 +755,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 const agent = { info: null };
 
 async function loadAgent() {
-  try { agent.info = await api("/api/agent"); } catch (_) { agent.info = null; }
+  try {
+    agent.info = await api("/api/agent");
+  } catch (_) {
+    agent.info = null;
+  }
   renderSettings();
   renderEntry();
 }
@@ -619,7 +769,12 @@ async function loadAgent() {
 // full-screen sheet opened from "+", settings as one page at a time. Wide screens: a rail on the left,
 // the entry stays in the page. The breakpoint matches the CSS.
 const compactLayout = () => matchMedia("(max-width: 950px)").matches;
-const QUICK_TITLES = { meal: t("quick.meal"), manual: t("quick.manual"), exercise: t("quick.exercise"), basal: t("quick.basal") };
+const QUICK_TITLES = {
+  meal: t("quick.meal"),
+  manual: t("quick.manual"),
+  exercise: t("quick.exercise"),
+  basal: t("quick.basal"),
+};
 
 function updateNav() {
   const current = state.view === "diary" ? (state.diaryMode === "review" ? "history" : "today") : state.view;
@@ -640,7 +795,8 @@ function navigate(target) {
     state.diaryMode = target === "today" ? "now" : "review";
     applyDiaryMode();
     renderVisibleCharts();
-    if (target === "history" && !compactLayout()) $(".review-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (target === "history" && !compactLayout())
+      $(".review-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
     else window.scrollTo({ top: 0 });
   } else {
     view(target);
@@ -651,15 +807,28 @@ function navigate(target) {
 // Each choice says what it would do: the correction dose now, whether today's basal is still open.
 function quickAddHints() {
   const today = state.day === todayDay();
-  const hints = { meal: agent.info?.available ? t("app.hints.mealAgent") : t("app.hints.meal"), manual: t("app.hints.manual"),
-    exercise: t("app.hints.exercise"), basal: "" };
+  const hints = {
+    meal: agent.info?.available ? t("app.hints.mealAgent") : t("app.hints.meal"),
+    manual: t("app.hints.manual"),
+    exercise: t("app.hints.exercise"),
+    basal: "",
+  };
   const preview = state.preview;
-  const suggested = today && preview && preview.day === state.day && preview.mode === "meal" && !(Number(preview.carbs_g) > 0)
-    ? (preview.options || []).find(option => option.suggested) : null;
-  if (suggested && Number(suggested.units) > 0) hints.manual = t("app.hints.correction", { units: num(suggested.units, 1), unit: UNIT.insulin });
+  const suggested =
+    today && preview && preview.day === state.day && preview.mode === "meal" && !(Number(preview.carbs_g) > 0)
+      ? (preview.options || []).find(option => option.suggested)
+      : null;
+  if (suggested && Number(suggested.units) > 0)
+    hints.manual = t("app.hints.correction", { units: num(suggested.units, 1), unit: UNIT.insulin });
   if (today && state.dayData) {
     const doses = state.dayData.basal || [];
-    hints.basal = doses.length ? t("app.hints.basal", { units: num(doses[doses.length - 1].units, 1), unit: UNIT.insulin, time: timeOnly(doses[doses.length - 1].at) }) : t("app.hints.basalOpen");
+    hints.basal = doses.length
+      ? t("app.hints.basal", {
+          units: num(doses[doses.length - 1].units, 1),
+          unit: UNIT.insulin,
+          time: timeOnly(doses[doses.length - 1].at),
+        })
+      : t("app.hints.basalOpen");
   }
   return hints;
 }
@@ -735,12 +904,17 @@ function showSettingsPage(id) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  $$(".appnav-item").forEach(link => link.addEventListener("click", event => {
-    event.preventDefault();
-    navigate(link.dataset.nav);
-  }));
+  for (const link of $$(".appnav-item")) {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      navigate(link.dataset.nav);
+    });
+  }
   $("#nav-add").addEventListener("click", openQuickAdd);
-  $("#entry-back").addEventListener("click", () => { closeEntryDrawer(); openQuickAdd(); });
+  $("#entry-back").addEventListener("click", () => {
+    closeEntryDrawer();
+    openQuickAdd();
+  });
   $("#entry-close").addEventListener("click", discardEntry);
   updateNav();
 });
@@ -756,7 +930,8 @@ function labelTables(root) {
     for (const row of table.querySelectorAll("tbody tr")) {
       let column = 0;
       for (const cell of row.children) {
-        if (cell.tagName === "TD" && cell.colSpan === 1 && heads[column] && !cell.dataset.label) cell.dataset.label = heads[column];
+        if (cell.tagName === "TD" && cell.colSpan === 1 && heads[column] && !cell.dataset.label)
+          cell.dataset.label = heads[column];
         column += cell.colSpan || 1;
       }
     }

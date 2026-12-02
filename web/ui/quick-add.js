@@ -17,8 +17,10 @@ export function QuickAdd({ hints, onChoose, onClose }) {
     <div class="quick-add-head"><span class="grab" aria-hidden="true"></span>
       <h2>${t("quick.title")}</h2><button type="button" class="quiet" aria-label=${t("common.close")} onClick=${onClose}>×</button></div>
     <div class="choices">
-      ${CHOICES.map(choice => html`<button type="button" class=${"choice" + (choice.main ? " main" : "")} data-choice=${choice.key}
-        onClick=${() => onChoose(choice.key)}><b>${choice.title}</b><small>${hints[choice.key] || ""}</small></button>`)}
+      ${CHOICES.map(
+        choice => html`<button type="button" class=${"choice" + (choice.main ? " main" : "")} data-choice=${choice.key}
+        onClick=${() => onChoose(choice.key)}><b>${choice.title}</b><small>${hints[choice.key] || ""}</small></button>`,
+      )}
     </div>
   </div>`;
 }

@@ -102,7 +102,7 @@ Unter Mehr → Benachrichtigungen lassen sie sich einzeln abschalten und testen.
 
 ## Entwicklung
 
-Python-Pakete und die Python-Version verwaltet [uv](https://docs.astral.sh/uv/) (`pyproject.toml`, `uv.lock`), die Rust-Version `rust-toolchain.toml`.
+Python-Pakete und die Python-Version verwaltet [uv](https://docs.astral.sh/uv/) (`pyproject.toml`, `uv.lock`), die Rust-Version `rust-toolchain.toml`, die Web-Pakete [pnpm](https://pnpm.io/) (`package.json`, `pnpm-lock.yaml`).
 
 ```sh
 uv sync                                   # Python 3.14 und die festgelegten Pakete in .venv
@@ -111,10 +111,12 @@ uv run ruff check . && uv run ruff format --check . && uv run ty check
 cargo fmt --manifest-path core/Cargo.toml --all --check
 cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
 uv run python -m unittest discover -s tests -v
-for f in web/app.js web/ui/*.js web/i18n/*.js; do node --check "$f"; done
+pnpm install && pnpm check && pnpm build # die Seite (web/) nach dist/, die der Server ausliefert
 ```
 
-Aufbau: `app/` enthält alle Fachregeln (Python-Standardbibliothek plus die Pakete aus `pyproject.toml`), `web/` zeichnet nur, was der Server liefert (Preact + htm, ohne Build-Schritt). Nightscout ist die maßgebliche Quelle; SQLite spiegelt die Daten und speichert eigene Entscheidungen, Einstellungen und berechnete Tage.
+`pnpm dev` liefert die Seite mit Neuladen bei Änderungen und reicht API-Aufrufe an den Python-Server auf Port 8765 weiter.
+
+Aufbau: `app/` enthält alle Fachregeln (Python-Standardbibliothek plus die Pakete aus `pyproject.toml`), `web/` zeichnet nur, was der Server liefert (Preact mit TypeScript und htm, gebaut mit Vite). Nightscout ist die maßgebliche Quelle; SQLite spiegelt die Daten und speichert eigene Entscheidungen, Einstellungen und berechnete Tage.
 
 Die Integrationstests laufen gegen einen lokalen Fake-Nightscout-Server. `tests/test_golden.py` vergleicht 40 Tage synthetische Daten mit den Referenzständen in `tests/golden/`; eine gewollte Änderung erzeugt sie mit `GOLDEN_UPDATE=1 python3 -m unittest tests.test_golden` neu. Die CI führt zusätzlich einen Klicktest im Browser aus (`tests/e2e/`). Die Projektregeln im Detail stehen in [AGENTS.md](AGENTS.md).
 

@@ -1,0 +1,5 @@
+# pnpm settings (a single package, no workspace members).
+# Wait a week before installing a freshly published version: a hijacked release is usually pulled by then.
+minimumReleaseAge: 10080
+# No package may run install scripts unless listed here.
+onlyBuiltDependencies: []

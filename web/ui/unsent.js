@@ -4,7 +4,7 @@
 // that did reach the server before the answer was lost is not stored twice (services/diary.ensure_not_duplicate).
 import { html, useEffect, useState } from "./html.js";
 import { t } from "./i18n.js";
-import { post, toast, num, timeOnly, UNIT } from "./lib.js";
+import { num, post, timeOnly, toast, UNIT } from "./lib.js";
 
 const KEY = "unsentEntries";
 const CHANGE = "unsent:change";
@@ -22,13 +22,18 @@ function store(list) {
   try {
     if (list.length) localStorage.setItem(KEY, JSON.stringify(list));
     else localStorage.removeItem(KEY);
-  } catch (_) { /* Private mode: the form still holds the entry. */ }
+  } catch (_) {
+    /* Private mode: the form still holds the entry. */
+  }
   window.dispatchEvent(new Event(CHANGE));
 }
 
 // Keeps an entry whose save got no answer; the same event id replaces an older copy.
 export function keepUnsent(path, payload) {
-  store([...unsentEntries().filter(item => item.payload.event_id !== payload.event_id), { path, payload, kept_at: Date.now() }]);
+  store([
+    ...unsentEntries().filter(item => item.payload.event_id !== payload.event_id),
+    { path, payload, kept_at: Date.now() },
+  ]);
 }
 
 export function dropUnsent(eventId) {
@@ -55,7 +60,10 @@ export function UnsentEntries({ onSaved }) {
     const update = () => setList(unsentEntries());
     window.addEventListener(CHANGE, update);
     window.addEventListener("storage", update);
-    return () => { window.removeEventListener(CHANGE, update); window.removeEventListener("storage", update); };
+    return () => {
+      window.removeEventListener(CHANGE, update);
+      window.removeEventListener("storage", update);
+    };
   }, []);
   if (!list.length) return null;
 
@@ -82,11 +90,13 @@ export function UnsentEntries({ onSaved }) {
   return html`<div class="banner unsent" role="alert">
     <strong>${t("unsent.title", { count: list.length })}</strong>
     <p>${t("unsent.hint")}</p>
-    <ul>${list.map(item => html`<li key=${item.payload.event_id}>
+    <ul>${list.map(
+      item => html`<li key=${item.payload.event_id}>
       <span>${t("common.clock", { time: timeOnly(item.payload.at) })} · ${describe(item.payload)}</span>
       <span class="unsent-actions">
         <button type="button" class="banner-action" disabled=${busy !== null} onClick=${() => send(item)}>${busy === item.payload.event_id ? t("unsent.sending") : t("unsent.send")}</button>
         <button type="button" class="banner-action quiet" disabled=${busy !== null} onClick=${() => discard(item)}>${t("unsent.discard")}</button>
-      </span></li>`)}</ul>
+      </span></li>`,
+    )}</ul>
   </div>`;
 }

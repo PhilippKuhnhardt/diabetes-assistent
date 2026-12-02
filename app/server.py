@@ -7,6 +7,7 @@ import hashlib
 import json
 import mimetypes
 import os
+import sys
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,7 +37,10 @@ from app.services import (
 )
 from app.store import config, db
 
-WEB = Path(__file__).resolve().parent.parent / "web"
+# The page as built by Vite from web/ (`pnpm build`); the Dockerfile builds it into the image.
+WEB = Path(__file__).resolve().parent.parent / "dist"
+if not (WEB / "index.html").is_file():
+    print("dist/index.html is missing: run `pnpm install && pnpm build` first", file=sys.stderr)
 # Sent with every API answer: a page open since before a deploy sees a different value and reloads.
 WEB_VERSION = hashlib.sha256(
     b"".join(path.read_bytes() for path in sorted(WEB.rglob("*")) if path.suffix in {".html", ".js", ".css"})

@@ -2,6 +2,7 @@ import contextlib
 import gzip
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -25,6 +26,8 @@ from app.server import Handler
 from app.services import day_view
 from app.store import config, db, marks, mirror
 
+# The page as the server serves it (built by `pnpm build`).
+DIST = Path(__file__).resolve().parent.parent / "dist"
 MEAL_AT = "2026-09-23T10:00:00Z"
 
 
@@ -285,11 +288,14 @@ class IntegrationTests(unittest.TestCase):
                 data = response.read()
             if kind == "image/png":
                 self.assertTrue(data.startswith(b"\x89PNG"))
-        manifest = json.loads((Path(__file__).resolve().parent.parent / "web" / "manifest.webmanifest").read_text())
+        manifest = json.loads((DIST / "manifest.webmanifest").read_text())
         for entry in manifest["icons"]:
             with urllib.request.urlopen(self.base + entry["src"]) as response:
                 self.assertEqual(response.status, 200)
-        with urllib.request.urlopen(self.base + "/app.js") as response:
+        # The page's code (Vite's hashed bundle) needs the login.
+        bundle = re.search(r'src="(/assets/[^"]+\.js)"', (DIST / "index.html").read_text())
+        self.assertIsNotNone(bundle)
+        with urllib.request.urlopen(self.base + bundle.group(1)) as response:
             self.assertTrue(response.url.endswith("/login"))
 
     def test_static_files_revalidate_and_compress(self):
@@ -300,7 +306,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(response.headers["Content-Encoding"], "gzip")
             etag = response.headers["ETag"]
             body = gzip.decompress(response.read())
-        self.assertEqual(body, (Path(__file__).resolve().parent.parent / "web" / "styles.css").read_bytes())
+        self.assertEqual(body, (DIST / "styles.css").read_bytes())
         req = urllib.request.Request(
             self.base + "/styles.css", headers={"Accept-Encoding": "gzip", "If-None-Match": etag}
         )

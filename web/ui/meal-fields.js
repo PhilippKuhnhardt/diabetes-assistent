@@ -4,12 +4,16 @@
 // editing a meal cannot drift apart again. What they offer comes from the server;
 // the dose recommendation stays in the entry form on purpose.
 import { html } from "./html.js";
-import { num, glNum, gl } from "./lib.js";
 import { t } from "./i18n.js";
+import { gl, glNum, num } from "./lib.js";
 
 // KH-Sicherheit is a three-stop slider (unsure, roughly known, weighed) that starts in the middle.
 export const CERTAINTY_LEVELS = ["unsure", "known", "weighed"];
-const CERTAINTY_SLIDER_LABELS = [t("certainty.slider.unsure"), t("certainty.slider.known"), t("certainty.slider.weighed")];
+const CERTAINTY_SLIDER_LABELS = [
+  t("certainty.slider.unsure"),
+  t("certainty.slider.known"),
+  t("certainty.slider.weighed"),
+];
 
 // onChange follows the slider; onCommit (optional) runs once it is let go.
 export function CertaintySlider({ level, onChange, onCommit }) {
@@ -35,9 +39,11 @@ export const FactorChips = ({ fast, onFast }) => html`
 // A segmented switch: one of a few options, the chosen one pressed. `data` names a data attribute
 // (data-<data>=key) on each button for tests and styles.
 export function Segments({ value, options, onChange, label, data, disabled }) {
-  return html`<div class="segments" role="group" aria-label=${label}>${options.map(([key, text]) => html`
+  return html`<div class="segments" role="group" aria-label=${label}>${options.map(
+    ([key, text]) => html`
     <button type="button" aria-pressed=${value === key ? "true" : "false"} disabled=${disabled}
-      ...${data ? { ["data-" + data]: key } : {}} onClick=${() => onChange(key)}>${text}</button>`)}</div>`;
+      ...${data ? { ["data-" + data]: key } : {}} onClick=${() => onChange(key)}>${text}</button>`,
+  )}</div>`;
 }
 
 // Fat and protein of an entry without the agent's estimate: Nichts / Normal / Fett, which the server turns
@@ -56,8 +62,15 @@ export function SurchargeChoice({ mode, calculated, staticMgdl, fat, splitNote, 
     <div class="card-group-head"><b>${t("surcharge.title")}</b>
       <small>${t("surcharge.detail", { fat: num(calculated.fat_g, 0), protein: num(calculated.protein_g, 0), fpe: num(calculated.fpe, 1), hours: num(calculated.minutes / 60, 1) })}</small></div>
     <${Segments} label=${t("surcharge.label")} value=${mode} data="surcharge-mode" onChange=${onChange}
-      options=${[["static", t("surcharge.static") + (staticMgdl != null ? " " + gl(staticMgdl, 0) : "") + (fat ? " " + t("surcharge.fatRich") : "")],
-                 ["fpe", t("surcharge.calculated", { mgdl: glNum(calculated.mgdl, 0) })]]} />
+      options=${[
+        [
+          "static",
+          t("surcharge.static") +
+            (staticMgdl != null ? " " + gl(staticMgdl, 0) : "") +
+            (fat ? " " + t("surcharge.fatRich") : ""),
+        ],
+        ["fpe", t("surcharge.calculated", { mgdl: glNum(calculated.mgdl, 0) })],
+      ]} />
     ${splitNote && mode === "fpe" && html`<small class="hint">${t("surcharge.splitNote")}</small>`}
   </div>`;
 }

@@ -12,9 +12,19 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: pnpm
+      - name: Install the locked web packages
+        run: pnpm install --frozen-lockfile
+      - name: Web lints and formatting
+        run: pnpm exec biome ci .
+      - name: Web types
+        run: pnpm exec tsc --noEmit
+      - name: Build the page
+        run: pnpm build
       - name: Install Python and the locked packages
         run: uv sync --locked
       - name: Python lints
@@ -42,10 +52,8 @@ jobs:
         run: cargo build --release --locked --manifest-path core/Cargo.toml && uv run python core/golden/compare.py
       - name: Python unit tests
         run: uv run python -m unittest discover -s tests -v
-      - name: Check web/app.js syntax
-        run: node --check web/app.js && for file in web/ui/*.js web/i18n/*.js; do node --check "$file"; done
-      - name: Install Playwright
-        run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Install Playwright's browser
+        run: pnpm exec playwright install --with-deps chromium
       - name: Click test (navigation, "+", cards, settings)
         run: |
           uv run python tests/e2e/server.py > e2e-server.log 2>&1 &
