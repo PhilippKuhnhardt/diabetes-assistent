@@ -3382,6 +3382,29 @@ class IntegrationTests(ServerTestCase):
         self.request("/api/treatment", method="POST", body={**edit, "surcharge_mode": "static"})
         self.assertNotIn("[DAZ:", FakeNightscout.treatments[-1]["notes"])
 
+    def test_read_api_meal_record_carries_the_users_own_words(self):
+        # foodbench (2026-12-02) needs what the user told the agent, not the agent's saved description.
+        from app.services import agent
+        from app.store import agent as agent_store
+
+        saved = self.request(
+            "/api/treatment", method="POST", body={"kind": "snack", "at": MEAL_AT, "carbs": "20", "insulin": "1"}
+        )
+        session_id = str(uuid.uuid4())
+        messages = [
+            {"role": "user", "text": "(nur Fotos)", "photos": 2},
+            {"role": "assistant", "text": "Etwa 20 g"},
+            {"role": "user", "text": "Zwei Riegel à 18,5 g", "photos": 0},
+        ]
+        agent_store.save_session(
+            session_id, datetime(2026, 9, 23, 10, tzinfo=UTC), "test", "model", messages, {"carbs_g": 20}, 2, {}
+        )
+        agent_store.link_session(session_id, saved["event_id"])
+        self.assertEqual(
+            agent.records([saved["event_id"]])[saved["event_id"]]["agent_user_turns"],
+            [{"text": "", "photos": 2}, {"text": "Zwei Riegel à 18,5 g", "photos": 0}],
+        )
+
     def test_portion_scales_fat_and_protein_of_the_calculated_surcharge(self):
         # User request 2026-11-21: the chat scales the whole portion (0.5× here), fat and protein with the carbs.
         from app.services import agent

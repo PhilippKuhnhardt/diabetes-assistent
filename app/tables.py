@@ -74,6 +74,7 @@ MEAL_RECORD_COLUMNS = [
     "agent_protein_g",
     "agent_items",
     "agent_model",
+    "agent_user_turns",
     "photos",
 ]
 TREATMENT_COLUMNS = [
@@ -136,7 +137,9 @@ entsprechen der App zum Abrufzeitpunkt (aktuelles Nightscout-Profil für alle Ta
   agent_carbs_g mit Spanne low/high = Schätzung; agent_history_adjustment_g = Anteil, den der Agent
   wegen des Verlaufs des Gerichts aufgeschlagen hat; agent_fat_g / agent_protein_g = geschätztes
   Fett und Eiweiß der Mahlzeit in Gramm, seit 17.11.2026, nur gespeichert, nicht in der App gezeigt;
-  agent_items = Bestandteile, je mit carbs_g, fat_g, protein_g). photos: Pfade der
+  agent_items = Bestandteile, je mit carbs_g, fat_g, protein_g; agent_user_turns = die eigenen
+  Nachrichten des Nutzers an den Agenten in Reihenfolge, je mit text und photos = Anzahl Fotos, die
+  diese Nachricht brachte, text leer bei einer Nachricht nur mit Fotos). photos: Pfade der
   Fotos, abrufbar mit demselben Schlüssel (JPEG).
   /api/v1/dishes (ohne Zeitraum-Tabellen): der Katalog mit Kennzahlen je Gericht, siehe dort.
 - window_events: alle KH- und Insulinereignisse, die in das Fenster einer Mahlzeit zählen.

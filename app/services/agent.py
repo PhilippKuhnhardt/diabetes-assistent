@@ -498,6 +498,13 @@ def records(event_ids: list[str]) -> dict[str, dict]:
             "agent_portion": portion_value(estimate.get("portion")) or 1.0,
             "agent_items": estimate.get("items"),
             "agent_model": session["provider"] + ":" + session["model"],
+            # The user's own words to the agent, in order, with how many photos each message added
+            # (a benchmark of carb estimates needs what the user said, not the agent's description).
+            "agent_user_turns": [
+                {"text": "" if turn["text"] == tr("(nur Fotos)") else turn["text"], "photos": turn.get("photos") or 0}
+                for turn in session["messages"]
+                if turn.get("role") == "user"
+            ],
             "photos": [f"/api/v1/photo?session={session['id']}&n={index}" for index in range(session["photos"])],
         }
     return result
