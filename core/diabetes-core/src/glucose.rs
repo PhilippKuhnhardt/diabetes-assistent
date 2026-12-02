@@ -1,4 +1,4 @@
-//! Current CGM status, trend, target range and colours (app/glucose.py).
+//! Current CGM status, trend, target range and colours.
 
 use crate::calculation::minutes_between;
 use crate::context::{english, local_zone};

@@ -875,12 +875,19 @@ export interface Summary {
 export interface SettingsView {
   version: number;
   settings: Settings;
+  /** Smallest and largest value per numeric setting (app/services/settings.py settings_ranges). */
+  ranges: Record<string, SettingRange>;
   connected: boolean;
   login_required: boolean;
   profile_sync_at: string;
   profile_sync_error: string | null;
   vacation: Vacation;
   travel: Travel;
+}
+
+export interface SettingRange {
+  minimum?: number;
+  maximum?: number;
 }
 
 export interface Settings {

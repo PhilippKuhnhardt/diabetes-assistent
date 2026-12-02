@@ -1,4 +1,4 @@
-//! Deterministic, auditable meal-endpoint calculation (app/calculation.py).
+//! Deterministic, auditable meal-endpoint calculation.
 //!
 //! A mathematical model, not an insulin dosing algorithm: complete carb absorption and full dose
 //! effect at the endpoint are explicit assumptions.

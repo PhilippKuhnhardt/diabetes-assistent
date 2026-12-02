@@ -81,7 +81,7 @@ pnpm install && pnpm check && pnpm build # the page (web/) into dist/, which the
 
 `pnpm dev` serves the page with reload on change and passes API calls to the Python server on port 8765.
 
-The integration tests use a local fake Nightscout server, the golden tests 40 days of synthetic data. CI also runs a browser click test (`tests/e2e/`). The project's rules in detail are in [AGENTS.md](AGENTS.md).
+The integration tests use a local fake Nightscout server, the golden tests 40 days of synthetic data. CI also runs a browser click test (`tests/e2e/`). The rules for working on the code are in [AGENTS.md](AGENTS.md), each feature in detail in [docs/features.md](docs/features.md).
 
 ## License
 

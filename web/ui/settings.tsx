@@ -10,6 +10,7 @@ import type {
   NotificationsView,
   PlacesView,
   PlaceView,
+  SettingRange,
   SettingsView as SettingsData,
   Travel,
   Vacation as VacationState,
@@ -1022,7 +1023,7 @@ function SportKindFields({
       </div>
       <div class="field-pair">
         <Field label={t("settings.model.sportEffect")} unit={UNIT.glucose}>
-          <GlucoseInput name={`sport_${kind}`} min={-500} max={500} step={1} defaultValue={effect} />
+          <GlucoseInput name={`sport_${kind}`} range={{ minimum: -500, maximum: 500 }} step={1} defaultValue={effect} />
         </Field>
         <Field label={t("sport.durationTitle")} unit="min">
           <NumberInput name={`sport_minutes_${kind}`} min="30" max="1440" step="1" defaultValue={minutes} />
@@ -1049,20 +1050,18 @@ const NumberInput = (props: JSX.InputHTMLAttributes<HTMLInputElement>) => <input
 // rounding to mmol/L never moves a setting nobody touched.
 const GlucoseInput = ({
   name,
-  min,
-  max,
+  range,
   step,
   defaultValue,
 }: {
   name: string;
-  min: number;
-  max: number;
+  range: SettingRange;
   step: number;
   defaultValue: Num | null | undefined;
 }) => (
   <NumberInput
     name={name}
-    {...glField(min, max, step)}
+    {...glField(range.minimum, range.maximum, step)}
     defaultValue={glInput(defaultValue)}
     data-mgdl={defaultValue ?? ""}
   />
@@ -1084,6 +1083,9 @@ const Choice = ({ name, value, options }: { name: string; value: string; options
 
 function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; onReload: Reload }) {
   const s = data.settings;
+  // The server's limits for a setting (SettingsInput), so the page states none of its own.
+  const range = (name: string): SettingRange => data.ranges[name] ?? {};
+  const bounds = (name: string) => ({ min: range(name).minimum, max: range(name).maximum });
   const ownKinds = Object.keys(s.sport_custom || {});
   const [added, setAdded] = useState<string[]>([]);
   const allKinds = [...BUILTIN_SPORT_KINDS, ...ownKinds, ...added];
@@ -1147,7 +1149,7 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
           <Field label={t("settings.model.glucoseUnit")}>
             <Choice
               name="glucose_unit"
-              value={s.glucose_unit || "mgdl"}
+              value={s.glucose_unit}
               options={[
                 ["mgdl", "mg/dL"],
                 ["mmol", "mmol/L"],
@@ -1157,32 +1159,46 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
           <Field label={t("settings.model.carbUnit")}>
             <Choice
               name="carb_unit"
-              value={s.carb_unit || "ke"}
+              value={s.carb_unit}
               options={["ke", "be", "g"].map(key => [key, t(`settings.model.carbUnits.${key}`)])}
             />
           </Field>
           <Field label={t("settings.model.target")} unit={UNIT.glucose}>
-            <GlucoseInput name="dose_target_mgdl" min={60} max={140} step={1} defaultValue={s.dose_target_mgdl} />
+            <GlucoseInput
+              name="dose_target_mgdl"
+              range={range("dose_target_mgdl")}
+              step={1}
+              defaultValue={s.dose_target_mgdl}
+            />
           </Field>
           <Field label={t("settings.model.cautiousTarget")} unit={UNIT.glucose}>
             <GlucoseInput
               name="dose_cautious_target_mgdl"
-              min={60}
-              max={250}
+              range={range("dose_cautious_target_mgdl")}
               step={1}
               defaultValue={s.dose_cautious_target_mgdl}
             />
           </Field>
           <Field label={t("settings.model.lowLimit")} unit={UNIT.glucose}>
-            <GlucoseInput name="low_limit_mgdl" min={54} max={90} step={1} defaultValue={s.low_limit_mgdl ?? 70} />
+            <GlucoseInput
+              name="low_limit_mgdl"
+              range={range("low_limit_mgdl")}
+              step={1}
+              defaultValue={s.low_limit_mgdl}
+            />
           </Field>
           <Field label={t("settings.model.highLimit")} unit={UNIT.glucose}>
-            <GlucoseInput name="high_limit_mgdl" min={180} max={400} step={1} defaultValue={s.high_limit_mgdl ?? 250} />
+            <GlucoseInput
+              name="high_limit_mgdl"
+              range={range("high_limit_mgdl")}
+              step={1}
+              defaultValue={s.high_limit_mgdl}
+            />
           </Field>
           <Field label={t("settings.model.method")}>
             <Choice
               name="auto_method"
-              value={s.auto_method || "percentile"}
+              value={s.auto_method}
               options={[
                 ["percentile", t("analysis.tuning.percentile")],
                 ["surcharge", t("settings.model.methodSurcharge")],
@@ -1192,32 +1208,34 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
           <Field label={t("settings.model.mealSurcharge")} unit={UNIT.glucose}>
             <GlucoseInput
               name="auto_surcharge_mgdl"
-              min={5}
-              max={150}
+              range={range("auto_surcharge_mgdl")}
               step={5}
-              defaultValue={s.auto_surcharge_mgdl ?? 40}
+              defaultValue={s.auto_surcharge_mgdl}
             />
           </Field>
           <Field label={t("settings.model.fatSurcharge")} unit={UNIT.glucose}>
             <GlucoseInput
               name="auto_fat_surcharge_mgdl"
-              min={0}
-              max={200}
+              range={range("auto_fat_surcharge_mgdl")}
               step={10}
-              defaultValue={s.auto_fat_surcharge_mgdl ?? 120}
+              defaultValue={s.auto_fat_surcharge_mgdl}
             />
           </Field>
           <Field label={t("settings.model.fpeSurcharge")} unit={UNIT.glucose}>
             <GlucoseInput
               name="fpe_surcharge_mgdl"
-              min={5}
-              max={60}
+              range={range("fpe_surcharge_mgdl")}
               step={1}
-              defaultValue={s.fpe_surcharge_mgdl ?? 20}
+              defaultValue={s.fpe_surcharge_mgdl}
             />
           </Field>
           <Field label={t("settings.model.percentile")} unit="%">
-            <NumberInput name="auto_percentile" min="25" max="50" step="0.5" defaultValue={s.auto_percentile} />
+            <NumberInput
+              name="auto_percentile"
+              {...bounds("auto_percentile")}
+              step="0.5"
+              defaultValue={s.auto_percentile}
+            />
           </Field>
           <Field label={t("settings.model.lookback")}>
             <Choice
@@ -1227,12 +1245,17 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
             />
           </Field>
           <Field label={t("analysis.tuning.half_life")} unit={t("settings.model.daysUnit")}>
-            <NumberInput name="auto_half_life_days" min="1" max="28" step="0.5" defaultValue={s.auto_half_life_days} />
+            <NumberInput
+              name="auto_half_life_days"
+              {...bounds("auto_half_life_days")}
+              step="0.5"
+              defaultValue={s.auto_half_life_days}
+            />
           </Field>
           <Field label={t("settings.model.vacation")}>
             <Choice
               name="auto_vacation"
-              value={s.auto_vacation || "separate"}
+              value={s.auto_vacation}
               options={["separate", "vacation_only", "all"].map(key => [
                 key,
                 t(`settings.model.vacationOptions.${key}`),
@@ -1242,34 +1265,41 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
           <Field label={t("settings.model.basal")} unit={UNIT.insulin}>
             <NumberInput
               name="basal_default_units"
-              min="0"
-              max="100"
+              {...bounds("basal_default_units")}
               step="0.5"
-              defaultValue={s.basal_default_units ?? 0}
+              defaultValue={s.basal_default_units}
             />
           </Field>
           <Field label={t("settings.model.splitFrom")} unit={t("settings.model.gramsCarbs")}>
-            <NumberInput name="split_min_grams" min="0" max="300" step="5" defaultValue={s.split_min_grams ?? 80} />
+            <NumberInput
+              name="split_min_grams"
+              {...bounds("split_min_grams")}
+              step="5"
+              defaultValue={s.split_min_grams}
+            />
           </Field>
           <Field label={t("settings.model.splitUnits")} unit={UNIT.insulin}>
-            <NumberInput name="split_min_units" min="0" max="30" step="0.5" defaultValue={s.split_min_units ?? 6.5} />
+            <NumberInput
+              name="split_min_units"
+              {...bounds("split_min_units")}
+              step="0.5"
+              defaultValue={s.split_min_units}
+            />
           </Field>
           <Field label={t("settings.model.splitFirst")} unit="%">
             <NumberInput
               name="split_first_percent"
-              min="30"
-              max="90"
+              {...bounds("split_first_percent")}
               step="5"
-              defaultValue={s.split_first_percent ?? 60}
+              defaultValue={s.split_first_percent}
             />
           </Field>
           <Field label={t("settings.model.splitDelay")} unit="min">
             <NumberInput
               name="split_delay_minutes"
-              min="30"
-              max="300"
+              {...bounds("split_delay_minutes")}
               step="15"
-              defaultValue={s.split_delay_minutes ?? 120}
+              defaultValue={s.split_delay_minutes}
             />
           </Field>
         </Panel>
@@ -1287,7 +1317,7 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
             <input name="lunch_end" type="time" step="60" required defaultValue={minuteClock(s.lunch_end_minute)} />
           </Field>
           <Field label={t("settings.model.window")} unit="min">
-            <NumberInput name="window_minutes" min="60" max="360" step="1" defaultValue={s.window_minutes} />
+            <NumberInput name="window_minutes" {...bounds("window_minutes")} step="1" defaultValue={s.window_minutes} />
           </Field>
           <label class="check-label">
             <input type="checkbox" name="day_types" defaultChecked={s.day_types === true} />{" "}

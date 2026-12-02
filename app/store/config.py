@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 from datetime import UTC, datetime
 from typing import Any
 
+from app import core
 from app.store.db import connect, inserted_id
 
 # Suggested glucose drop per sport type in mg/dL; negative values raise glucose
@@ -16,65 +18,48 @@ DEFAULT_SPORT_EFFECTS = {"jogging": 40, "gym": 40, "light_cardio": 20, "racing":
 DEFAULT_SPORT_DURATIONS = {"jogging": 300, "gym": 300, "light_cardio": 300, "racing": 300}
 
 
-# Usual daily basal dose offered with breakfast (IE); configurable in the settings.
-DEFAULT_BASAL_UNITS = "0"
-
-
-# Split bolus for large main meals: from this many grams, this share now, the rest this many minutes later.
-DEFAULT_SPLIT: dict[str, Any] = {
-    "split_min_grams": 80,
-    "split_min_units": "6.5",
-    "split_first_percent": 60,
-    "split_delay_minutes": 120,
-}
-
-
 # Display units (web/ui/units.ts; push messages): glucose in mg/dL or mmol/L, the meal factor as IE per KE
 # (10 g), IE per BE (12 g) or g per IE. Everything is stored and calculated in mg/dL and IE per KE.
 GLUCOSE_UNITS = ("mgdl", "mmol")
 CARB_UNITS = ("ke", "be", "g")
 
 
-# Glucose limits: below low is a low, above high a high (colours, chart lines, early warnings, dose help).
-DEFAULT_LIMITS = {"low_limit_mgdl": "70", "high_limit_mgdl": "250"}
-
-
 # Vacation meals in the Automatik:
 # "separate" = during a vacation all meals count, outside one vacation days are skipped (default);
 # "vacation_only" = the same, but during a vacation only vacation meals count; "all" = vacation counts like any day.
 AUTO_VACATION_MODES = ("separate", "vacation_only", "all")
-DEFAULT_AUTO_VACATION = "separate"
+
+# Settings only the server reads. Every setting the core reads takes its default from the core
+# (core.defaults()), so a default is written once.
+OWN_DEFAULTS: dict[str, Any] = {
+    "auto_vacation": "separate",
+    "day_types": False,
+    "glucose_unit": "mgdl",
+    "carb_unit": "ke",
+    "sport_lookback_minutes": 360,
+    "sport_effects_mgdl": DEFAULT_SPORT_EFFECTS,
+    "sport_durations_minutes": DEFAULT_SPORT_DURATIONS,
+    "sport_custom": {},
+    "sport_hidden": [],
+}
+# Read from Nightscout or set per installation, never defaulted from the core.
+_NOT_DEFAULTED = {"timezone", "isf_schedule", "ic_schedule", "target_schedule"}
+
+
+def defaults() -> dict:
+    """Every setting's default: the core's for what it reads, the server's own for the rest."""
+    core_defaults = core.defaults()
+    from_core = {
+        key: value
+        for key, value in core_defaults["settings"].items()
+        if key not in _NOT_DEFAULTED and value is not None and value != {}
+    }
+    limits = {key: core_defaults[key] for key in ("low_limit_mgdl", "high_limit_mgdl")}
+    return copy.deepcopy({**from_core, **limits, **OWN_DEFAULTS})
 
 
 def default_settings() -> dict:
-    return {
-        "timezone": os.environ.get("APP_TIMEZONE", "Europe/Berlin"),
-        "window_minutes": 180,
-        "dose_target_mgdl": 100,
-        "dose_cautious_target_mgdl": 140,
-        "auto_percentile": "37.5",
-        "auto_lookback_days": 30,
-        "auto_half_life_days": "7",
-        "auto_method": "percentile",
-        "auto_surcharge_mgdl": "40",
-        "auto_fat_surcharge_mgdl": "120",
-        "fpe_surcharge_mgdl": "20",
-        "auto_vacation": DEFAULT_AUTO_VACATION,
-        "day_types": False,
-        "glucose_unit": "mgdl",
-        "carb_unit": "ke",
-        "low_limit_mgdl": DEFAULT_LIMITS["low_limit_mgdl"],
-        "high_limit_mgdl": DEFAULT_LIMITS["high_limit_mgdl"],
-        "breakfast_end_minute": 660,
-        "lunch_end_minute": 1020,
-        "sport_lookback_minutes": 360,
-        "sport_effects_mgdl": dict(DEFAULT_SPORT_EFFECTS),
-        "sport_durations_minutes": dict(DEFAULT_SPORT_DURATIONS),
-        "sport_custom": {},
-        "sport_hidden": [],
-        "basal_default_units": DEFAULT_BASAL_UNITS,
-        **DEFAULT_SPLIT,
-    }
+    return {"timezone": os.environ.get("APP_TIMEZONE", "Europe/Berlin"), **defaults()}
 
 
 def day_types_enabled(settings: dict) -> bool:
@@ -110,38 +95,25 @@ def _with_nightscout_profile(settings: dict) -> dict:
     result["isf_schedule"] = profile["isf_schedule"] if profile else []
     result["ic_schedule"] = profile["ic_schedule"] if profile else []
     result["target_schedule"] = profile["target_schedule"] if profile else []
-    result.setdefault("breakfast_end_minute", 660)
-    result.setdefault("dose_target_mgdl", 100)
-    result.setdefault("dose_cautious_target_mgdl", 140)
     # The lower target was removed (2026-11-26).
     result.pop("dose_low_target_mgdl", None)
-    result.setdefault("auto_percentile", "37.5")
     # Older versions stored methods that were removed (day shift, equal weights): back to the percentile.
     if result.get("auto_method") not in ("percentile", "surcharge"):
         result["auto_method"] = "percentile"
     # Lookbacks offered changed from 14/21/28 to 8/15/30 days: an old 14 becomes 15, anything else 30.
     if result.get("auto_lookback_days") not in (8, 15, 30):
         result["auto_lookback_days"] = 15 if result.get("auto_lookback_days") == 14 else 30
-    result.setdefault("auto_half_life_days", "7")
-    result.setdefault("auto_surcharge_mgdl", "40")
-    # Fat surcharge; older versions lack it.
-    result.setdefault("auto_fat_surcharge_mgdl", "120")
-    result.setdefault("fpe_surcharge_mgdl", "20")
     if result.get("auto_vacation") not in AUTO_VACATION_MODES:
-        result["auto_vacation"] = DEFAULT_AUTO_VACATION
-    result.setdefault("lunch_end_minute", 1020)
+        result.pop("auto_vacation", None)
     # Work/free days became optional (2026-11-26, off for new installations): a settings version
     # from before the switch existed used them, so it keeps them on.
     result.setdefault("day_types", True)
-    result.setdefault("basal_default_units", DEFAULT_BASAL_UNITS)
-    for key, value in DEFAULT_SPLIT.items():
-        result.setdefault(key, value)
-    result.setdefault("sport_lookback_minutes", 360)
-    # Older settings versions predate newer sport types such as racing.
-    result["sport_effects_mgdl"] = {**DEFAULT_SPORT_EFFECTS, **result.get("sport_effects_mgdl", {})}
-    result["sport_durations_minutes"] = {**DEFAULT_SPORT_DURATIONS, **result.get("sport_durations_minutes", {})}
-    result.setdefault("sport_custom", {})
-    result.setdefault("sport_hidden", [])
+    for key, value in defaults().items():
+        if isinstance(value, dict):
+            # Older settings versions predate newer sport types such as racing.
+            result[key] = {**value, **(result.get(key) or {})}
+        else:
+            result.setdefault(key, value)
     result["nightscout_profile"] = (
         {
             "start_at": profile["start_at"],

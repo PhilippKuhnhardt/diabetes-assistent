@@ -12,10 +12,11 @@ from typing import ClassVar
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from app import correction_check, glucose_alerts
+from app import glucose_alerts
 from app.ingestion import pushover
 from app.services import background, notifications
 from app.store import db
+from tests.rules import correction_check
 
 SETTINGS = {"timezone": "Europe/Berlin", "breakfast_end_minute": 660, "basal_default_units": "17"}
 ON = {"basal": True, "split": True}
@@ -264,7 +265,7 @@ class GlucoseAlertTests(unittest.TestCase):
         self.assertEqual(self.kinds(falling, found), ["low"])
         warning = glucose_alerts.warnings(falling, found, self.NOW, "Europe/Berlin")[0]
         self.assertGreater(warning["at"], self.NOW)
-        self.assertLessEqual(warning["at"], self.NOW + timedelta(minutes=glucose_alerts.LOW_WITHIN_MINUTES))
+        self.assertLessEqual(warning["at"], self.NOW + timedelta(minutes=45))
         self.assertLess(warning["mgdl"], 70)
         self.assertEqual(self.kinds(falling, self.found()), [])
         # The model alone expects a fall, BG is still flat: no warning yet.

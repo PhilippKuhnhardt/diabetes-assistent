@@ -1,4 +1,4 @@
-//! Normalize Nightscout records and associate app-entered meal episodes (app/episodes.py).
+//! Normalize Nightscout records and associate app-entered meal episodes.
 
 use crate::context::{local_zone, t};
 use crate::model::{
