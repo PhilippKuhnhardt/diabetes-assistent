@@ -27,7 +27,9 @@ class PlaceRuleTests(unittest.TestCase):
 
     def test_overlapping_spots_take_the_nearest(self):
         near = {**RESTAURANT_A, "lat": 49.0012, "lon": 8.4}
-        self.assertEqual(places.match(position(49.001, 8.4), [CANTEEN, near])["id"], near["id"])
+        match = places.match(position(49.001, 8.4), [CANTEEN, near])
+        assert match is not None
+        self.assertEqual(match["id"], near["id"])
 
     def test_position_is_used_only_for_an_entry_timed_now_with_a_precise_fresh_fix(self):
         spots = [CANTEEN]

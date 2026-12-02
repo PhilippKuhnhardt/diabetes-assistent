@@ -1,6 +1,6 @@
 {
-  // Type-checks the page's TypeScript modules (web/**/*.ts, *.tsx). The older .js modules are part of the
-  // program so imports resolve, but are not checked: a module gains checks when it moves to TypeScript.
+  // Type-checks every page module (web/**/*.ts, *.tsx) strictly. web/public/theme.js is a plain script served
+  // as it is (it runs before the first paint, also on the login page) and is not part of the program.
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
@@ -12,8 +12,6 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
-    "allowJs": true,
-    "checkJs": false,
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

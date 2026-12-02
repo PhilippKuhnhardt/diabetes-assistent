@@ -1,5 +1,7 @@
-// UI texts in English (web/ui/i18n.js); a key missing here falls back to German. Grouped by screen; {name} is a placeholder,
+// UI texts in English (web/ui/i18n.ts); a key missing here falls back to German. Grouped by screen; {name} is a placeholder,
 // { one, other } a plural chosen by count.
+import type { Dictionary } from "../ui/i18n.ts";
+
 export default {
   analysis: {
     trend: {
@@ -914,6 +916,7 @@ export default {
     defaultStart: "Default start",
     duration: "Duration",
     end: "End",
+    chart: "Window on the curve: drag the handles or move them with the arrow keys",
     endHandle: "End of the window",
     exclusive: "(excl.)",
     manual: "Manual window",
@@ -934,4 +937,4 @@ export default {
     startHandle: "Start of the window",
     unsaved: "not saved",
   },
-};
+} satisfies Dictionary;

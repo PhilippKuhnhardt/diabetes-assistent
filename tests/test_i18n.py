@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import os
 import re
 import subprocess
@@ -61,10 +62,8 @@ class CoreCatalogueTest(unittest.TestCase):
         found = set()
         for path in self.SOURCES:
             for match in re.finditer(pattern, path.read_text(encoding="utf-8")):
-                try:
+                with contextlib.suppress(ValueError):  # a regex or other Rust escape, not a text
                     found.add(json.loads(f'"{match.group(1)}"'))
-                except ValueError:  # a regex or other Rust escape, not a text
-                    pass
         return found
 
     def test_every_core_text_has_an_english_version(self):

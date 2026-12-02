@@ -31,7 +31,9 @@ class TravelZoneTest(unittest.TestCase):
             instant += timedelta(minutes=30)
 
     def test_day_boundaries(self):
-        start = lambda day: datetime.combine(day, time.min, tzinfo=self.zone).astimezone(UTC)
+        def start(day):
+            return datetime.combine(day, time.min, tzinfo=self.zone).astimezone(UTC)
+
         self.assertEqual(start(date(2026, 11, 8)), datetime(2026, 11, 7, 23, 0, tzinfo=UTC))
         self.assertEqual(start(date(2026, 11, 9)), datetime(2026, 11, 8, 17, 0, tzinfo=UTC))
         self.assertEqual(start(date(2026, 12, 6)), datetime(2026, 12, 5, 17, 0, tzinfo=UTC))

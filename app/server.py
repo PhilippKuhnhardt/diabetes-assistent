@@ -50,6 +50,7 @@ WEB_VERSION = hashlib.sha256(
 PUBLIC_FILES = {
     "/styles.css": "text/css",
     "/theme.js": "text/javascript",
+    "/login.js": "text/javascript",
     "/logo.svg": "image/svg+xml",
     "/apple-touch-icon.png": "image/png",
     "/icon-192.png": "image/png",

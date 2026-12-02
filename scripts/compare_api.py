@@ -56,7 +56,7 @@ def compare(before_path: str, after_path: str) -> int:
             continue
         differences += 1
         print(f"{name}: {len(old)} → {len(new)} Zeilen")
-        for row_number, (left, right) in enumerate(zip(old, new)):
+        for row_number, (left, right) in enumerate(zip(old, new, strict=False)):
             changed = {key for key in set(left) | set(right) if left.get(key) != right.get(key)}
             if changed:
                 print(

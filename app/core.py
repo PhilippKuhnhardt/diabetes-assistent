@@ -124,7 +124,7 @@ def now_or(now: datetime | None) -> datetime:
 
 def update_in_place(items: list[dict], updated: list[dict]) -> None:
     """Functions that change their input in place: write the core's result back into the same dicts."""
-    for item, new in zip(items, updated):
+    for item, new in zip(items, updated, strict=True):
         item.update(new)
 
 

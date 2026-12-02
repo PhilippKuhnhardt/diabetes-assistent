@@ -1,6 +1,7 @@
 import unittest
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from app import glucose
 
@@ -64,18 +65,21 @@ class CurrentGlucoseTests(unittest.TestCase):
     def test_trend_ignores_single_outlier_and_older_values(self):
         start = self.now - timedelta(minutes=15)
         values = [180, 120, 121, 120, 119, 125]  # 180 lies 20 min back, outside the window
-        entries = [{"at": start - timedelta(minutes=5), "sgv": values[0]}] + [
+        entries: list[dict[str, Any]] = [{"at": start - timedelta(minutes=5), "sgv": values[0]}] + [
             {"at": start + timedelta(minutes=5 * index), "sgv": value} for index, value in enumerate(values[2:])
         ]
         entries.insert(1, {"at": start - timedelta(minutes=1), "sgv": values[1]})
         result = glucose.trend(sorted((item["at"], Decimal(item["sgv"])) for item in entries))
+        assert result is not None
         self.assertEqual(result["trend_direction"], "flat")
         self.assertLess(abs(Decimal(result["trend_delta_mgdl"])), Decimal(10))
 
     def test_trend_direction_thresholds(self):
         def direction(change):
             points = [(self.now - timedelta(minutes=15), Decimal(150)), (self.now, Decimal(150) + Decimal(change))]
-            return glucose.trend(points)["trend_direction"]
+            result = glucose.trend(points)
+            assert result is not None
+            return result["trend_direction"]
 
         self.assertEqual(direction("9.9"), "flat")
         self.assertEqual(direction("-9.9"), "flat")

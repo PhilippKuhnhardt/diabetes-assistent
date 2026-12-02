@@ -21,11 +21,10 @@
   "linter": {
     "rules": {
       "preset": "recommended",
-      "style": {
-        "useTemplate": "off"
-      },
-      "complexity": {
-        "useMathMinMax": "off"
+      // role="group" on a div is the ARIA pattern for the button groups; a fieldset would bring form styling
+      // and layout quirks (flex, grid and scrolling rows) on the phones the app is used on.
+      "a11y": {
+        "useSemanticElements": "off"
       }
     }
   },
@@ -38,6 +37,9 @@
   },
   "overrides": [
     {
+      // styles.css (about 5,600 lines) is ordered by screen, not by selector weight, and its !important
+      // rules override the hidden attribute and the dark segmented switches on purpose; reordering or
+      // reweighting it without a visual check of every screen would risk the layout for no gain.
       "includes": ["**/*.css"],
       "linter": {
         "rules": {
@@ -46,20 +48,8 @@
           },
           "complexity": {
             "noImportantStyles": "off"
-          },
-          "suspicious": {
-            "noDuplicateProperties": "off"
           }
         }
-      }
-    },
-    {
-      "includes": ["web/public/login.html", "web/public/theme.js"],
-      "linter": {
-        "enabled": false
-      },
-      "formatter": {
-        "enabled": false
       }
     }
   ]

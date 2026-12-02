@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -91,7 +92,10 @@ def fake_days(**day_payload):
 
 def _within_day(payload: dict, day: str) -> dict:
     start, end = local_day_range(day, "Europe/Berlin")
-    inside = lambda rows: [row for row in rows if start <= parse_instant(row["at"]) < end]
+
+    def inside(rows):
+        return [row for row in rows if start <= parse_instant(row["at"]) < end]
+
     return {**payload, **{key: inside(payload[key]) for key in ("entries", "treatments") if key in payload}}
 
 
@@ -102,8 +106,8 @@ def then_empty(payloads):
 
 
 class FakeNightscout(BaseHTTPRequestHandler):
-    treatments = []
-    profile = {
+    treatments: ClassVar[list] = []
+    profile: ClassVar[dict] = {
         "_id": "current-profile",
         "startDate": "2026-01-01T00:00:00.000Z",
         "defaultProfile": "Default",
@@ -122,7 +126,7 @@ class FakeNightscout(BaseHTTPRequestHandler):
             }
         },
     }
-    entries = [
+    entries: ClassVar[list] = [
         {"_id": "glucose-start", "date": 1790157600000, "type": "sgv", "sgv": 100},
         {"_id": "glucose-end", "date": 1790168400000, "type": "sgv", "sgv": 120},
     ]
@@ -206,7 +210,9 @@ class FakeNightscout(BaseHTTPRequestHandler):
 INITIAL_PROFILE = json.loads(json.dumps(FakeNightscout.profile))
 
 
-class IntegrationTests(unittest.TestCase):
+class ServerTestCase(unittest.TestCase):
+    """Starts the app against the fake Nightscout for each test; `request` calls its API."""
+
     def setUp(self):
         self.old_env = dict(os.environ)
         self.old_db = db.DB_PATH
@@ -273,6 +279,8 @@ class IntegrationTests(unittest.TestCase):
         with urllib.request.urlopen(req) as response:
             return json.loads(response.read())
 
+
+class IntegrationTests(ServerTestCase):
     def test_home_screen_icon_and_manifest_are_public(self):
         os.environ["APP_PASSWORD"] = "secret-test-password"
         for path, kind in (
@@ -294,7 +302,7 @@ class IntegrationTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
         # The page's code (Vite's hashed bundle) needs the login.
         bundle = re.search(r'src="(/assets/[^"]+\.js)"', (DIST / "index.html").read_text())
-        self.assertIsNotNone(bundle)
+        assert bundle is not None
         with urllib.request.urlopen(self.base + bundle.group(1)) as response:
             self.assertTrue(response.url.endswith("/login"))
 
@@ -1023,9 +1031,11 @@ class IntegrationTests(unittest.TestCase):
             ({"sport_effects_mgdl": {"gym": 10}}, "Ungültige Sportarten"),
             ({"auto_method": "raten"}, "Unbekannte Methode der Automatik"),
         ):
-            with self.subTest(change=change):
-                with self.assertRaisesRegex(ValueError, "^" + message.replace("(", r"\(").replace(")", r"\)") + "$"):
-                    settings_service.validate_settings(change)
+            with (
+                self.subTest(change=change),
+                self.assertRaisesRegex(ValueError, "^" + message.replace("(", r"\(").replace(")", r"\)") + "$"),
+            ):
+                settings_service.validate_settings(change)
         self.assertEqual(config.get_settings()[1], current)
 
     def test_former_lookbacks_map_to_the_offered_ones(self):
@@ -1382,7 +1392,8 @@ class IntegrationTests(unittest.TestCase):
             background.interval_minutes()
 
     def test_blocked_calculation_still_exposes_editable_window(self):
-        FakeNightscout.entries = FakeNightscout.entries[:1] + [
+        FakeNightscout.entries = [
+            *FakeNightscout.entries[:1],
             {
                 "_id": "glucose-1405",
                 "date": int(datetime(2026, 9, 23, 14, 5, tzinfo=UTC).timestamp() * 1000),
@@ -1460,16 +1471,18 @@ class IntegrationTests(unittest.TestCase):
         self.request("/api/settings", method="POST", body={"auto_method": "surcharge"})
         now = datetime.now(UTC)
         glucose = [{"at": (now - timedelta(minutes=2)).isoformat(), "sgv": 150}]
-        earlier = lambda minutes, grams: [
-            {
-                "at": (now - timedelta(minutes=minutes)).isoformat(),
-                "eventType": "Meal Bolus",
-                "carbs": grams,
-                "insulin": 2,
-                "notes": "",
-                "id": "m",
-            }
-        ]
+
+        def earlier(minutes, grams):
+            return [
+                {
+                    "at": (now - timedelta(minutes=minutes)).isoformat(),
+                    "eventType": "Meal Bolus",
+                    "carbs": grams,
+                    "insulin": 2,
+                    "notes": "",
+                    "id": "m",
+                }
+            ]
 
         def ask(treatments, body):
             day = {"entries": glucose, "treatments": treatments}
@@ -2099,19 +2112,22 @@ class IntegrationTests(unittest.TestCase):
         today = datetime.now(ZoneInfo("Europe/Berlin")).date()
         monday = (today - timedelta(days=today.weekday())).isoformat()
         saturday = (today - timedelta(days=(today.weekday() - 5) % 7)).isoformat()
-        meal = lambda name, day, factor: {
-            "id": name,
-            "meal": "breakfast",
-            "at": day + "T08:00:00+02:00",
-            "calculation": {
-                "factor_units_per_ke": factor,
-                "ratio_g_per_unit": "10",
-                "carbs_times_isf_total": "500",
-                "insulin_effect_mgdl": "0",
-                "delta_mgdl": "50",
-                "carb_events": [{"at": day + "T08:00:00+02:00", "carbs": "10", "isf": "50"}],
-            },
-        }
+
+        def meal(name, day, factor):
+            return {
+                "id": name,
+                "meal": "breakfast",
+                "at": day + "T08:00:00+02:00",
+                "calculation": {
+                    "factor_units_per_ke": factor,
+                    "ratio_g_per_unit": "10",
+                    "carbs_times_isf_total": "500",
+                    "insulin_effect_mgdl": "0",
+                    "delta_mgdl": "50",
+                    "carb_events": [{"at": day + "T08:00:00+02:00", "carbs": "10", "isf": "50"}],
+                },
+            }
+
         meals_by_day = {
             monday: [meal("work-breakfast", monday, "1")],
             saturday: [meal("free-breakfast", saturday, "2")],
@@ -2181,7 +2197,7 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(changed["count"], 2)
             # Two breakfasts are too few for an Automatik suggestion, so there is no expectation.
             self.assertEqual([item["expected_delta_mgdl"] for item in changed["calculations"]], [None, None])
-            self.assertEqual(marks.analysis_day_types()[monday], "free")
+            self.assertEqual((marks.analysis_day_types() or {})[monday], "free")
             self.request(
                 "/api/analysis/exclusion",
                 method="POST",
@@ -2265,7 +2281,7 @@ class IntegrationTests(unittest.TestCase):
         }
         past = [(local_today - timedelta(days=offset)).isoformat() for offset in range(1, 29)]
         free_days = [day for day in past if marks.day_type_for(day, {}, [])[0] == "free"][:3]
-        factors = dict(zip(free_days, ["2", "3", "4"]))
+        factors = dict(zip(free_days, ["2", "3", "4"], strict=False))
 
         def payload(day, refresh=True):
             if day == local_today.isoformat():
@@ -2326,7 +2342,7 @@ class IntegrationTests(unittest.TestCase):
             "treatments": [],
         }
         past = [(local_today - timedelta(days=offset)).isoformat() for offset in range(1, 6)]
-        factors = dict(zip(past, ["1.5", "0.8", "1.2", "1.0", "1.1"]))
+        factors = dict(zip(past, ["1.5", "0.8", "1.2", "1.0", "1.1"], strict=False))
 
         def payload(day, refresh=True):
             if day == local_today.isoformat():
@@ -2373,7 +2389,7 @@ class IntegrationTests(unittest.TestCase):
         self.request("/api/settings", method="POST", body={"auto_half_life_days": "28"})
         local_today = datetime.now(UTC).astimezone(ZoneInfo("Europe/Berlin")).date()
         past = [(local_today - timedelta(days=offset)).isoformat() for offset in range(1, 6)]
-        factors = dict(zip(past, ["1.5", "0.8", "1.2", "1.0", "1.1"]))
+        factors = dict(zip(past, ["1.5", "0.8", "1.2", "1.0", "1.1"], strict=False))
 
         def payload(day, refresh=True):
             factor = "9" if day == local_today.isoformat() else factors.get(day)
@@ -2822,7 +2838,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(sum(item["eventType"] == "BG Check" for item in FakeNightscout.treatments), 1)
         row = next(item for item in again["day_view"]["timeline"] if item["kind"] == "finger")
         self.assertEqual(Decimal(row["glucose_mgdl"]), Decimal(143))
-        with self.assertRaises(Exception):
+        with self.assertRaises(urllib.error.HTTPError):
             self.request("/api/entry", method="POST", body={**body, "finger_mgdl": "5"})
 
     def test_tapped_suggestion_is_saved_only_while_it_is_still_current(self):
@@ -2926,7 +2942,10 @@ class IntegrationTests(unittest.TestCase):
             "meals": [],
         }
         entry = {"day": today, "at": now.isoformat(), "mode": "meal", "carbs": "", "as": "meal"}
-        variants = lambda dose: [item["variant"] for item in dose["options"]]
+
+        def variants(dose):
+            return [item["variant"] for item in dose["options"]]
+
         with fake_days(return_value=current_day):
             correction = self.request("/api/entry/preview", method="POST", body=entry)["dose"]
             self.assertEqual(variants(correction), ["normal"])
@@ -3047,7 +3066,10 @@ class IntegrationTests(unittest.TestCase):
         # reminders join the days they reach back to instead of reading only today's calendar day.
         self.request("/api/settings")
         now = datetime(2026, 11, 27, 0, 30, tzinfo=ZoneInfo("Europe/Berlin")).astimezone(UTC)
-        at = lambda hours: (now - timedelta(hours=hours)).isoformat()
+
+        def at(hours):
+            return (now - timedelta(hours=hours)).isoformat()
+
         payload = {
             "meals": [],
             "entries": [{"at": at(0.05), "sgv": 120}, {"at": at(13), "sgv": 140}],
@@ -3402,7 +3424,9 @@ class IntegrationTests(unittest.TestCase):
         self.request("/api/treatment", method="POST", body=edit)
         # A snack carries the calculated surcharge like a meal, for half the portion, and keeps the portion.
         self.assertIn(episodes.surcharge_tag("52", 258), FakeNightscout.treatments[-1]["notes"])
-        stored = agent_store.session(session_id)["estimate"]
+        session = agent_store.session(session_id)
+        assert session is not None
+        stored = session["estimate"]
         self.assertEqual(stored["portion"], 0.5)
         self.assertEqual(agent.records([event_id])[event_id]["agent_portion"], 0.5)
         later = self.request("/api/agent/session?event_id=" + event_id)["session"]

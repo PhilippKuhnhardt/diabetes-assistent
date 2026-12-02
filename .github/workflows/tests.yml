@@ -21,8 +21,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Web lints and formatting
         run: pnpm exec biome ci .
-      - name: Web types
-        run: pnpm exec tsc --noEmit
+      - name: Web types (the page, then the Vite config and the click test)
+        run: pnpm exec tsc --noEmit && pnpm exec tsc --noEmit -p tsconfig.node.json
       - name: Build the page
         run: pnpm build
       - name: Install Python and the locked packages
@@ -58,7 +58,7 @@ jobs:
         run: |
           uv run python tests/e2e/server.py > e2e-server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
-          node tests/e2e/smoke.js || (cat e2e-server.log; exit 1)
+          node tests/e2e/smoke.ts || (cat e2e-server.log; exit 1)
 
   image:
     # The server must not compile the Rust core: a build there filled the

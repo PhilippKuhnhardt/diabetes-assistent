@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from typing import Any
 
 from app import dishes
 from app.i18n import pick, tr
@@ -30,7 +31,7 @@ DISH_EXAMPLES = 1
 CERTAINTIES = ("weighed", "known", "unsure")
 MEAL_LABELS = {"breakfast": tr("Frühstück"), "lunch": tr("Mittagessen"), "dinner": tr("Abendessen")}
 
-SCHEMA = {
+SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "items": {
@@ -207,7 +208,7 @@ No text before or after the JSON.""",
 )
 
 MEAL_KINDS = ["breakfast", "lunch", "dinner"]
-TOOLS = [
+TOOLS: list[dict[str, Any]] = [
     {
         "name": "search_meals",
         "description": pick(
@@ -418,7 +419,7 @@ def lookups(calls: list[dict]) -> list[str]:
         args = call.get("args") or {}
         if call.get("name") == "search_meals":
             parts = [tr("„{query}“", query=args["query"]) if args.get("query") else tr("alle Mahlzeiten")]
-            parts += [MEAL_LABELS.get(args.get("meal"), "")] + [args.get("place") or "", args.get("dish") or ""]
+            parts += [MEAL_LABELS.get(args.get("meal"), ""), args.get("place") or "", args.get("dish") or ""]
             lines.append(tr("Frühere Mahlzeiten: {parts}", parts=", ".join(part for part in parts if part)))
         elif call.get("name") == "dish_history":
             lines.append(tr("Verlauf: {dish}", dish=str(args.get("dish") or "")))

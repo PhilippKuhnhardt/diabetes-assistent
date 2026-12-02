@@ -6,10 +6,13 @@ const DB_NAME = "drafts";
 const STORE = "drafts";
 export const MAX_AGE_MS = 6 * 60 * 60000;
 
-let opening = null;
-const memory = new Map();
+/** A stored draft: whatever the form or chat keeps, plus when it was saved. */
+export type Draft = Record<string, unknown> & { saved_at?: number };
 
-function database() {
+let opening: Promise<IDBDatabase | null> | null = null;
+const memory = new Map<string, Draft>();
+
+function database(): Promise<IDBDatabase | null> {
   if (!opening)
     opening = new Promise(resolve => {
       try {
@@ -18,48 +21,48 @@ function database() {
         request.onsuccess = () => resolve(request.result);
         request.onerror = () => resolve(null);
         request.onblocked = () => resolve(null);
-      } catch (_) {
+      } catch {
         resolve(null);
       }
     });
   return opening;
 }
 
-async function run(mode, action) {
+async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
   const db = await database();
   if (!db) return null;
-  return new Promise(resolve => {
+  return new Promise<T | null>(resolve => {
     try {
       const request = action(db.transaction(STORE, mode).objectStore(STORE));
       request.onsuccess = () => resolve(request.result ?? null);
       request.onerror = () => resolve(null);
-    } catch (_) {
+    } catch {
       resolve(null);
     }
   });
 }
 
-export async function loadDraft(key) {
-  const value = memory.get(key) ?? (await run("readonly", store => store.get(key)));
+export async function loadDraft<T extends Draft = Draft>(key: string): Promise<T | null> {
+  const value = memory.get(key) ?? ((await run("readonly", store => store.get(key))) as Draft | null);
   if (!value) return null;
   if (!(Date.now() - (value.saved_at || 0) < MAX_AGE_MS)) {
     dropDraft(key);
     return null;
   }
-  return value;
+  return value as T;
 }
 
-export async function saveDraft(key, value) {
+export async function saveDraft(key: string, value: Record<string, unknown>): Promise<void> {
   const stored = { ...value, saved_at: Date.now() };
   memory.set(key, stored);
   await run("readwrite", store => store.put(stored, key));
 }
 
-export async function dropDraft(key) {
+export async function dropDraft(key: string): Promise<void> {
   memory.delete(key);
   await run("readwrite", store => store.delete(key));
 }
 
 // The keys: the chat opened from the entry form, and the chat of a saved meal's card ("Nachbessern").
 export const CHAT_ENTRY = "chat:entry";
-export const chatForEvent = eventId => "chat:event:" + eventId;
+export const chatForEvent = (eventId: string): string => `chat:event:${eventId}`;

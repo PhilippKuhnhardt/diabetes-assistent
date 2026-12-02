@@ -1,20 +1,20 @@
 // Click test of the app shell in a real browser (CI: .github/workflows/tests.yml).
 // Needs tests/e2e/server.py running (fake Nightscout + app on http://127.0.0.1:8765).
 // Phone and desktop: navigation, "+" with each choice, a saved entry as a card, settings pages.
-import { chromium, devices } from "playwright";
+import { type Browser, type BrowserContextOptions, chromium, devices, type Page } from "playwright";
 
 const BASE = process.env.APP_URL || "http://127.0.0.1:8765";
-const failures = [];
-const check = (ok, what) => {
+const failures: string[] = [];
+const check = (ok: boolean, what: string) => {
   console.log((ok ? "ok   " : "FAIL ") + what);
   if (!ok) failures.push(what);
 };
 
-async function run(browser, name, options) {
+async function run(browser: Browser, name: string, options: BrowserContextOptions) {
   const context = await browser.newContext({ ...options, timezoneId: "Europe/Berlin", locale: "de-DE" });
   const page = await context.newPage();
   page.on("pageerror", error => check(false, `${name}: page error ${error.message}`));
-  await page.goto(BASE + "/?view=diary");
+  await page.goto(`${BASE}/?view=diary`);
   await page.waitForSelector(".appnav-item.active");
   await page.waitForSelector("#record-count:not(:empty)", { state: "attached" });
   const compact = name === "phone";
@@ -30,7 +30,7 @@ async function run(browser, name, options) {
     check((await page.$$(".choice")).length === 4, `${name}: "+" offers 4 choices`);
     await page.click(`.choice[data-choice=${choice}]`);
     check(
-      !(await page.evaluate(() => document.querySelector("#add-dialog").open)),
+      !(await page.evaluate(() => (document.querySelector("#add-dialog") as HTMLDialogElement).open)),
       `${name}: choice ${choice} closes "+"`,
     );
     const kind = await page.inputValue("#entry-kind");
@@ -39,7 +39,8 @@ async function run(browser, name, options) {
       `${name}: choice ${choice} sets kind ${kind}`,
     );
     if (compact) check(await page.isVisible("#entry-drawer"), `${name}: entry sheet open for ${choice}`);
-    if (await page.evaluate(() => document.querySelector("#agent-dialog").open)) await page.keyboard.press("Escape");
+    if (await page.evaluate(() => (document.querySelector("#agent-dialog") as HTMLDialogElement).open))
+      await page.keyboard.press("Escape");
     if (compact) {
       await page.click("#entry-close");
       check(!(await page.isVisible("#entry-drawer")), `${name}: entry sheet closes`);
@@ -48,7 +49,7 @@ async function run(browser, name, options) {
 
   if (compact) await entryDraft(page, name);
 
-  // Heute (web/ui/today.js): the chart span switches; a hint in "Zu erledigen" opens its meal and folds away.
+  // Heute (web/ui/today.tsx): the chart span switches; a hint in "Zu erledigen" opens its meal and folds away.
   await page.click("[data-nav=today]");
   await page.click("[data-overview-hours='6']");
   check(
@@ -59,7 +60,8 @@ async function run(browser, name, options) {
   check((await page.$$(".meal-today")).length > 0, `${name}: Heute lists today's meals`);
   // A long meal row must not widen the page (iPhone report 2026-11-18).
   await page.evaluate(() => {
-    document.querySelector(".meal-today span").textContent = "128 g · 11 IE · + 1 Snack · Abendessen lang";
+    (document.querySelector(".meal-today span") as HTMLElement).textContent =
+      "128 g · 11 IE · + 1 Snack · Abendessen lang";
   });
   check(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -75,20 +77,20 @@ async function run(browser, name, options) {
   // An entry of the last 3 h opens its card from its chip, and a carb entry outside every meal has its own
   // row in today's meals (user report 2026-12-01: a 7 g snack after dinner could not be edited).
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+  await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
   await page.click("#day-overview-recent button.recent-chip >> nth=0");
   await page.waitForSelector("#edit-dialog[open] .entry-sheet");
   check(true, `${name}: a chip of the last 3 h opens its card`);
   if (await page.evaluate(() => Boolean(document.querySelector(".loose-today")))) {
     await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+    await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
     await page.click(".loose-today >> nth=0");
     await page.waitForSelector("#edit-dialog[open] .entry-sheet");
     check(true, `${name}: a carb entry outside every meal opens its card from today's meals`);
   }
   // Insulin on top of a meal of today: the card hands over to the manual entry at now.
   await page.click("#edit-dialog .card-dose button");
-  await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+  await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
   check(
     (await page.getAttribute("#entry-drawer", "data-quick")) === "manual",
     `${name}: "Jetzt spritzen" on a card opens the manual entry`,
@@ -125,14 +127,14 @@ async function run(browser, name, options) {
     check(
       await page.evaluate(() => {
         const [date, time] = ["effective_date", "effective_time"].map(field =>
-          document.querySelector(`[name=${field}]`).getBoundingClientRect(),
+          (document.querySelector(`[name=${field}]`) as HTMLElement).getBoundingClientRect(),
         );
         return date.right <= time.left && Math.abs(date.top - time.top) < 1 && Math.abs(date.height - time.height) < 1;
       }),
       `${name}: Gültig ab and Uhrzeit side by side`,
     );
     // "Abmelden" only on the list of pages (the test server has no login, so the form is unhidden here).
-    await page.evaluate(() => document.querySelector("#logout-form").removeAttribute("hidden"));
+    await page.evaluate(() => (document.querySelector("#logout-form") as HTMLElement).removeAttribute("hidden"));
     check(!(await page.isVisible("#logout-form")), `${name}: no Abmelden on a settings page`);
     await page.click("#settings-back");
     check(await page.isVisible("#settings-index"), `${name}: back to the settings list`);
@@ -159,77 +161,87 @@ async function run(browser, name, options) {
   }
   await reviewDay(page, name);
   await page.click("[data-nav=today]");
-  const active = await page.$$eval(".appnav-item.active", items => items.map(item => item.dataset.nav));
+  const active = await page.$$eval(".appnav-item.active", items =>
+    items.map(item => (item as HTMLElement).dataset.nav),
+  );
   check(active.join() === "today", `${name}: Heute active`);
   await context.close();
 }
 
-// Dose help (web/ui/dose.js): carbs bring the slider with the expected value; moving it fills the insulin
+// Dose help (web/ui/dose.tsx): carbs bring the slider with the expected value; moving it fills the insulin
 // field, an own dose stops it following, and an emptied field hands the dose back.
-async function doseHelp(page, name) {
+async function doseHelp(page: Page, name: string) {
   const form = "#entry-form";
-  await page.fill(form + " [name=carbs]", "60");
+  await page.fill(`${form} [name=carbs]`, "60");
   await page.waitForSelector("#dose-result .ds-range");
   check(await page.isVisible("#dose-result .ds-pill"), `${name}: the slider shows where glucose lands`);
-  const readout = () => page.$eval("#dose-result .ds-dose strong", node => node.firstChild.textContent);
+  const readout = () => page.$eval("#dose-result .ds-dose strong", node => node.firstChild?.textContent);
   const max = await page.getAttribute("#dose-result .ds-range", "max");
   await page.$eval(
     "#dose-result .ds-range",
     (range, value) => {
-      range.value = value;
+      (range as HTMLInputElement).value = String(value);
       range.dispatchEvent(new Event("input", { bubbles: true }));
     },
     max,
   );
-  await page.waitForFunction(value => document.querySelector("#dose-result .ds-range").value === value, max);
-  const units = await page.inputValue(form + " [name=insulin]");
+  await page.waitForFunction(
+    value => (document.querySelector("#dose-result .ds-range") as HTMLInputElement).value === value,
+    max,
+  );
+  const units = await page.inputValue(`${form} [name=insulin]`);
   check(
-    units !== "" && (await readout()).replace(",", ".") === max,
+    units !== "" && ((await readout()) ?? "").replace(",", ".") === max,
     `${name}: moving the slider fills the insulin field`,
   );
   // "0" beside the slider: no insulin with one tap, a second tap goes back to the recommendation.
   await page.click("#dose-result .ds-zero");
   check(
     (await readout()) === "0" &&
-      (await page.inputValue(form + " [name=insulin]")) === "0" &&
+      (await page.inputValue(`${form} [name=insulin]`)) === "0" &&
       (await page.getAttribute("#dose-result .ds-zero", "aria-pressed")) === "true",
     `${name}: "0" chooses no insulin`,
   );
   // Before today's basal is given it rides along on the button ("… + Basal 17 IE"), depending on the hour.
-  const label = (await page.textContent("#entry-submit")).replace(/ \+ Basal [\d,]+ IE/, "");
+  const label = ((await page.textContent("#entry-submit")) ?? "").replace(/ \+ Basal [\d,]+ IE/, "");
   check(label.includes("speichern") && !label.includes("IE"), `${name}: "0" saves without insulin (${label})`);
   await page.click("#dose-result .ds-zero");
   check(
     (await page.getAttribute("#dose-result .ds-zero", "aria-pressed")) === "false" &&
-      (await page.inputValue(form + " [name=insulin]")) !== "0",
+      (await page.inputValue(`${form} [name=insulin]`)) !== "0",
     `${name}: a second tap on "0" goes back`,
   );
-  await page.fill(form + " [name=insulin]", "0.5");
+  await page.fill(`${form} [name=insulin]`, "0.5");
   check(
-    (await readout()) === "0,5" && (await page.inputValue(form + " [name=insulin]")) === "0.5",
+    (await readout()) === "0,5" && (await page.inputValue(`${form} [name=insulin]`)) === "0.5",
     `${name}: an own dose shows on the slider`,
   );
-  await page.fill(form + " [name=insulin]", "");
-  await page.fill(form + " [name=carbs]", "");
+  await page.fill(`${form} [name=insulin]`, "");
+  await page.fill(`${form} [name=carbs]`, "");
   await page.waitForFunction(
-    () => !document.querySelector("#dose-result .dose-heading")?.textContent.includes("Empfehlung"),
+    () => !document.querySelector("#dose-result .dose-heading")?.textContent?.includes("Empfehlung"),
   );
   check(true, `${name}: no carbs, no meal recommendation`);
 }
 
-// The entry form (web/ui/entry.js) saves a meal with its dose and takes it back, and saves basal.
-async function saving(page, name) {
+// The entry form (web/ui/entry.tsx) saves a meal with its dose and takes it back, and saves basal.
+async function saving(page: Page, name: string) {
   await page.click("[data-nav=today]");
   await page.click("[data-entry-mode=meal]");
   await page.fill("#entry-form [name=carbs]", "20");
   await page.fill("#entry-form [name=insulin]", "1");
-  check((await page.textContent("#entry-submit")).includes("20 g + 1 IE"), `${name}: the button names what it saves`);
+  check(
+    ((await page.textContent("#entry-submit")) ?? "").includes("20 g + 1 IE"),
+    `${name}: the button names what it saves`,
+  );
   await page.click("#entry-submit");
   await toastSays(page, "20 g + 1 IE gespeichert");
   check((await page.inputValue("#entry-form [name=carbs]")) === "", `${name}: a saved entry empties the form`);
   await page.click("#toast .toast-action");
   await toastSays(page, "Eintrag aus Nightscout entfernt");
-  await page.waitForFunction(() => document.querySelector("#entry-form [name=carbs]").value === "20");
+  await page.waitForFunction(
+    () => (document.querySelector("#entry-form [name=carbs]") as HTMLInputElement).value === "20",
+  );
   check(
     (await page.inputValue("#entry-form [name=insulin]")) === "1",
     `${name}: undo puts the entry back into the form`,
@@ -262,7 +274,7 @@ async function saving(page, name) {
 }
 
 // An unfinished entry comes back after a reload, and closing it asks first (user report 2026-11-28).
-async function entryDraft(page, name) {
+async function entryDraft(page: Page, name: string) {
   await page.click("#nav-add");
   await page.waitForSelector("#add-dialog[open] .choice");
   await page.click(".choice[data-choice=manual]");
@@ -295,9 +307,9 @@ async function entryDraft(page, name) {
   );
 }
 
-// Without network (web/ui/unsent.js): the page says so, an entry whose save got no answer stays on the
+// Without network (web/ui/unsent.tsx): the page says so, an entry whose save got no answer stays on the
 // device, and sending it once the server answers again stores it once.
-async function offline(page, name) {
+async function offline(page: Page, name: string) {
   await page.click("[data-nav=today]");
   await page.click("[data-entry-mode=meal]");
   await page.fill("#entry-form [name=carbs]", "15");
@@ -307,22 +319,22 @@ async function offline(page, name) {
   await toastSays(page, "bleibt auf dem Gerät");
   check(await page.isVisible("#offline-banner"), `${name}: offline banner shown`);
   check(
-    (await page.textContent("#unsent-host .unsent")).includes("15 g · 1,5 IE"),
+    ((await page.textContent("#unsent-host .unsent")) ?? "").includes("15 g · 1,5 IE"),
     `${name}: the unsent entry is listed`,
   );
   await page.context().setOffline(false);
   await page.click("#unsent-host .banner-action >> text=Senden");
   await toastSays(page, "Eintrag gespeichert");
   check(!(await page.$("#unsent-host .unsent")), `${name}: a sent entry leaves the list`);
-  await page.waitForFunction(() => document.querySelector("#offline-banner").hidden);
+  await page.waitForFunction(() => (document.querySelector("#offline-banner") as HTMLElement).hidden);
   check(true, `${name}: the banner goes once the server answers`);
   // The form still holds it; saving it again finds the same event id and stores nothing twice.
   await page.fill("#entry-form [name=carbs]", "");
   await page.fill("#entry-form [name=insulin]", "");
 }
 
-// The meal card (web/ui/entry-card.js) saves through the server (/api/entry/edit), which checks it.
-async function editMeal(page, name) {
+// The meal card (web/ui/entry-card.tsx) saves through the server (/api/entry/edit), which checks it.
+async function editMeal(page: Page, name: string) {
   const more = page.locator("#timeline .history-more-entries").first();
   if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
   const card = page.locator("#timeline .history-meal .edit-entry").first();
@@ -335,7 +347,7 @@ async function editMeal(page, name) {
   await page.click("#edit-dialog .card-foot .primary");
   await toastSays(page, "Bitte Kohlenhydrate, Insulin oder beides eintragen.");
   check(
-    await page.evaluate(() => document.querySelector("#edit-dialog").open),
+    await page.evaluate(() => (document.querySelector("#edit-dialog") as HTMLDialogElement).open),
     `${name}: the server refuses an empty meal on the card`,
   );
   // Changes not saved yet: closing asks first, and saying no keeps the card.
@@ -347,7 +359,7 @@ async function editMeal(page, name) {
   await page.click("#edit-dialog .card-head .quiet");
   check(
     asked.startsWith("Daten gehen verloren") &&
-      (await page.evaluate(() => document.querySelector("#edit-dialog").open)),
+      (await page.evaluate(() => (document.querySelector("#edit-dialog") as HTMLDialogElement).open)),
     `${name}: closing a changed card asks first`,
   );
   await carbs.fill(String(Number(before) + 5));
@@ -355,25 +367,28 @@ async function editMeal(page, name) {
   await page.click("#edit-dialog .card-foot .primary");
   await toastSays(page, "Änderung in Nightscout gespeichert");
   check(
-    !(await page.evaluate(() => document.querySelector("#edit-dialog").open)),
+    !(await page.evaluate(() => (document.querySelector("#edit-dialog") as HTMLDialogElement).open)),
     `${name}: a changed meal is saved from its card`,
   );
 }
 
-const toastSays = (page, text) =>
-  page.waitForFunction(wanted => document.querySelector("#toast")?.textContent.includes(wanted), text);
+const toastSays = (page: Page, text: string) =>
+  page.waitForFunction(wanted => document.querySelector("#toast")?.textContent?.includes(wanted), text);
 
 // The red dot on "Verlauf": a finished day with unchecked entries shows it, a tap
 // on "Verlauf" opens that day and "Tag als geprüft markieren" checks its meals at once.
-async function reviewDay(page, name) {
+async function reviewDay(page: Page, name: string) {
   await page.click("[data-nav=today]");
   await page.waitForSelector(".appnav-item[data-nav=history].has-pending");
   check(true, `${name}: a red dot on Verlauf marks unchecked days`);
   await page.click("[data-nav=history]");
   await page.waitForSelector("#check-day");
-  const day = await page.$eval(".week-panel.is-current .week-day[aria-current=date]", el => el.dataset.day);
+  const day = await page.$eval(
+    ".week-panel.is-current .week-day[aria-current=date]",
+    el => (el as HTMLElement).dataset.day,
+  );
   check(
-    day < (await page.evaluate(() => new Date().toLocaleDateString("sv-SE"))),
+    (day ?? "") < (await page.evaluate(() => new Date().toLocaleDateString("sv-SE"))),
     `${name}: Verlauf opens an unchecked earlier day`,
   );
   check(!(await page.$("#timeline .entry-check")), `${name}: entries outside the meals need no check`);
@@ -382,10 +397,10 @@ async function reviewDay(page, name) {
   check(!(await page.$("#check-day")), `${name}: "Tag als geprüft markieren" checks the whole day`);
 }
 
-// Verlauf (web/ui/day.js): the week strip picks a day with a task and one with sport, whose card shows
+// Verlauf (web/ui/day.tsx): the week strip picks a day with a task and one with sport, whose card shows
 // where its effect lands; "Passt" checks a meal.
 // A sideways swipe over the week strip: the row scrolls and snaps; dx > 0 goes back a week.
-async function swipeWeek(page, dx) {
+async function swipeWeek(page: Page, dx: number) {
   const before = await page.textContent(".week-head span");
   await page.$eval(
     ".week-track",
@@ -394,12 +409,12 @@ async function swipeWeek(page, dx) {
   );
   await page.waitForFunction(text => document.querySelector(".week-head span")?.textContent !== text, before);
   await page.waitForFunction(() => {
-    const track = document.querySelector(".week-track");
+    const track = document.querySelector(".week-track") as HTMLElement;
     return Math.abs(track.scrollLeft - track.clientWidth) < 2;
   });
 }
 
-async function history(page, name) {
+async function history(page: Page, name: string) {
   await page.waitForSelector(".week-panel.is-current .week-day");
   const shown = await page.getAttribute(".week-day[aria-current=date]", "data-day");
   await swipeWeek(page, 120);
@@ -415,20 +430,21 @@ async function history(page, name) {
   // The fake data has a sport session yesterday and a sensor gap two days ago (days in Berlin, like the app).
   // Verlauf may open an earlier unchecked day (the red dot), and either day can lie in another week than the
   // one shown (on a Monday or Tuesday), so each is picked from its own week.
-  const daysAgo = days =>
+  const daysAgo = (days: number) =>
     page.evaluate(days => {
-      const date = new Date(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }) + "T12:00:00Z");
+      const date = new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" })}T12:00:00Z`);
       date.setUTCDate(date.getUTCDate() - days);
       return date.toISOString().slice(0, 10);
     }, days);
-  const pickDay = async day => {
+  const pickDay = async (day: string) => {
     const button = `.week-panel.is-current .week-day[data-day="${day}"]`;
     // A week still loading shows empty placeholders without days.
     while (!((await page.waitForSelector(".week-panel.is-current .week-day[data-day]")) && (await page.$(button)))) {
       const first = await page.getAttribute(".week-panel.is-current .week-day >> nth=0", "data-day");
-      await page.click(day < first ? ".week-prev" : ".week-next");
+      await page.click(day < (first ?? "") ? ".week-prev" : ".week-next");
       await page.waitForFunction(
-        before => document.querySelector(".week-panel.is-current .week-day")?.dataset.day !== before,
+        before =>
+          (document.querySelector(".week-panel.is-current .week-day") as HTMLElement | null)?.dataset.day !== before,
         first,
       );
     }
@@ -449,7 +465,7 @@ async function history(page, name) {
   await page.waitForSelector("#edit-dialog[open] .sport-shares li");
   check(true, `${name}: a sport session shows where its effect lands`);
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector("#edit-dialog").open);
+  await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
   // A finger-stick reading's delete button sits on the reading's line (bug 2026-11-29: it wrapped below the time).
   const fingerRow = page.locator("#timeline .history-entry-row.with-action").first();
   if (!(await fingerRow.isVisible()))
@@ -459,7 +475,10 @@ async function history(page, name) {
     fingerRow.locator(".delete-treatment").boundingBox(),
   ]);
   check(
-    rowButton.y < rowTime.y + rowTime.height && rowTime.y < rowButton.y + rowButton.height,
+    rowButton != null &&
+      rowTime != null &&
+      rowButton.y < rowTime.y + rowTime.height &&
+      rowTime.y < rowButton.y + rowButton.height,
     `${name}: a finger reading's delete button sits on its line`,
   );
   const check0 = page.locator("#timeline .window-check").first();
@@ -482,7 +501,7 @@ async function history(page, name) {
 }
 
 // The innermost elements reaching past the screen's right edge (a wider page makes a phone zoom out).
-function widerThanScreen(page) {
+function widerThanScreen(page: Page) {
   return page.evaluate(() => {
     const limit = Math.min(screen.width, document.documentElement.clientWidth) + 1;
     return [...document.querySelectorAll("body *")]
@@ -511,14 +530,14 @@ function widerThanScreen(page) {
 }
 
 // Clicks a nav item; on a miss it prints what covers it, since CI fonts differ from a dev machine.
-async function clickNav(page, nav) {
+async function clickNav(page: Page, nav: string) {
   try {
     await page.click(`[data-nav=${nav}]`, { timeout: 10000 });
   } catch (error) {
     console.log(
       "covered nav",
       await page.evaluate(nav => {
-        const link = document.querySelector(`[data-nav=${nav}]`),
+        const link = document.querySelector(`[data-nav=${nav}]`) as HTMLElement,
           box = link.getBoundingClientRect();
         const chain = [];
         for (
@@ -544,7 +563,7 @@ async function clickNav(page, nav) {
           sw: document.documentElement.scrollWidth,
           sy: scrollY,
           body: document.body.className,
-          dialogs: [...document.querySelectorAll("dialog")].map(d => d.id + ":" + d.open),
+          dialogs: [...document.querySelectorAll("dialog")].map(d => `${d.id}:${d.open}`),
           chain,
         });
       }, nav),
@@ -553,9 +572,9 @@ async function clickNav(page, nav) {
   }
 }
 
-// Verlauf's day (web/ui/day.js): no day chart, effects or night any more, a meal excluded and counted again,
+// Verlauf's day (web/ui/day.tsx): no day chart, effects or night any more, a meal excluded and counted again,
 // and the window editor: dragging, nudging, saving and going back to the standard window.
-async function review(page, name) {
+async function review(page: Page, name: string) {
   await page.waitForSelector("#timeline .history-meal");
   check(
     !(await page.$(".history-more, #review-chart, #effects-card, #night-card")),
@@ -569,15 +588,15 @@ async function review(page, name) {
   } else if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
   const exclude = "#timeline .exclude-meal";
   const before = await page.$eval(exclude, button => button.getAttribute("aria-pressed"));
-  await page.click(exclude + " >> nth=0");
+  await page.click(`${exclude} >> nth=0`);
   await page.waitForFunction(
-    ([selector, was]) => document.querySelector(selector)?.getAttribute("aria-pressed") !== was,
-    [exclude, before],
+    was => document.querySelector("#timeline .exclude-meal")?.getAttribute("aria-pressed") !== was,
+    before,
   );
-  await page.click(exclude + " >> nth=0");
+  await page.click(`${exclude} >> nth=0`);
   await page.waitForFunction(
-    ([selector, was]) => document.querySelector(selector)?.getAttribute("aria-pressed") === was,
-    [exclude, before],
+    was => document.querySelector("#timeline .exclude-meal")?.getAttribute("aria-pressed") === was,
+    before,
   );
   check(true, `${name}: a meal in the day is excluded and counted again`);
 
@@ -587,8 +606,8 @@ async function review(page, name) {
   await page.waitForSelector("#window-dialog[open] #window-chart svg");
   const endTime = () => page.$eval("#window-summary .window-facts div:nth-child(2) strong", node => node.textContent);
   const end = await endTime();
-  const handle = await page.$("#window-chart .window-handle[data-handle=end] .handle-line");
-  const box = await handle.boundingBox();
+  const box = await page.locator("#window-chart .window-handle[data-handle=end] .handle-line").boundingBox();
+  if (!box) throw new Error("the end handle has no box");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x - 40, box.y + box.height / 2, { steps: 5 });
@@ -612,16 +631,16 @@ async function review(page, name) {
   await page.click("#save-window");
   await toastSays(page, "Standardzeitraum wiederhergestellt");
   await page.waitForFunction(
-    () => !document.querySelector("#timeline .day-meal-window")?.textContent.includes("manuell"),
+    () => !document.querySelector("#timeline .day-meal-window")?.textContent?.includes("manuell"),
   );
   check(true, `${name}: the standard window comes back`);
   await page.waitForSelector("#timeline .history-meal .window-check[aria-pressed=true]");
   check(true, `${name}: a window saved in the editor counts as checked`);
 }
 
-// Analyse (web/ui/analysis.js): Werte with the summary and every calculation, exclusion and day type,
+// Analyse (web/ui/analysis.tsx): Werte with the summary and every calculation, exclusion and day type,
 // another period, Automatik and Gerichte, and a calculation opening its day (then reviewed there).
-async function analysis(page, name) {
+async function analysis(page: Page, name: string) {
   await page.waitForSelector("#calculations .open-meal-day");
   check((await page.$$("#summary .miss-row")).length === 3, `${name}: Werte shows the miss of three meal kinds`);
   // Read only since 2026-11-26: exclusion, day type and loading from Nightscout are gone from Werte.
@@ -630,7 +649,9 @@ async function analysis(page, name) {
     `${name}: Werte is read only and loads by itself`,
   );
   await page.selectOption("#summary-days", "7");
-  await page.waitForFunction(() => document.querySelector("#summary-days")?.value === "7");
+  await page.waitForFunction(
+    () => (document.querySelector("#summary-days") as HTMLSelectElement | null)?.value === "7",
+  );
   await page.waitForSelector("#calculations .open-meal-day");
   check(true, `${name}: another period loads`);
   for (const section of ["sport", "basal", "meals"]) {
@@ -660,9 +681,9 @@ async function analysis(page, name) {
   await page.waitForSelector("#calculations .open-meal-day");
 }
 
-// Settings (web/ui/settings.js): the model form saves and keeps the value, places can be created,
+// Settings (web/ui/settings.tsx): the model form saves and keeps the value, places can be created,
 // renamed and deleted, a notification kind switches.
-async function settings(page, name) {
+async function settings(page: Page, name: string) {
   // A save reloads the settings and draws the form anew with a new version; the next step waits for that,
   // or a value typed meanwhile is reset by the redrawn form (flaky timeout 2026-11-26).
   const saveSettings = async () => {
@@ -684,26 +705,23 @@ async function settings(page, name) {
   await page.fill(".place-item .place-name", "Testort 2");
   await page.press(".place-item .place-name", "Enter");
   await page.locator(".place-item .place-name").blur();
-  await page.waitForFunction(() => document.querySelector(".place-item .hint")?.textContent.includes("Eintr"));
+  await page.waitForFunction(() => document.querySelector(".place-item .hint")?.textContent?.includes("Eintr"));
   page.once("dialog", dialog => dialog.accept());
   await page.click(".place-item .delete-treatment");
   await page.waitForFunction(() => !document.querySelector(".place-item"));
   check(true, `${name}: a place is deleted`);
   const toggle = ".notify-toggle[data-kind=check]";
-  await page.waitForSelector(toggle + ":not([disabled])");
+  await page.waitForSelector(`${toggle}:not([disabled])`);
   const was = await page.isChecked(toggle);
   await page.click(toggle);
-  await page.waitForFunction(
-    ([selector, before]) => {
-      const input = document.querySelector(selector);
-      return input.checked !== before && !input.disabled;
-    },
-    [toggle, was],
-  );
+  await page.waitForFunction(before => {
+    const input = document.querySelector(".notify-toggle[data-kind=check]") as HTMLInputElement;
+    return input.checked !== before && !input.disabled;
+  }, was);
   await page.click(toggle);
   await page.waitForFunction(
-    ([selector, before]) => document.querySelector(selector).checked === before,
-    [toggle, was],
+    before => (document.querySelector(".notify-toggle[data-kind=check]") as HTMLInputElement).checked === before,
+    was,
   );
   check(true, `${name}: a notification kind switches`);
   const pause = ".notify-pause-input[data-kind=high]";
@@ -711,22 +729,23 @@ async function settings(page, name) {
   await page.fill(pause, "40");
   await page.press(pause, "Enter");
   await page.locator(pause).blur();
-  await page.waitForFunction(selector => !document.querySelector(selector).disabled, pause);
+  await page.waitForFunction(selector => !(document.querySelector(selector) as HTMLInputElement).disabled, pause);
   await page.reload();
-  await page.waitForSelector(pause + ":not([disabled])");
+  await page.waitForSelector(`${pause}:not([disabled])`);
   check((await page.inputValue(pause)) === "40", `${name}: high warning pause is saved`);
   await page.fill(pause, "30");
   await page.locator(pause).blur();
-  await page.waitForFunction(selector => !document.querySelector(selector).disabled, pause);
+  await page.waitForFunction(selector => !(document.querySelector(selector) as HTMLInputElement).disabled, pause);
 }
 
 // "+" from Verlauf (bug 2026-11-24): the entry sheet shows there as well, and Verlauf stays the tab.
-async function addFromHistory(page, name, compact) {
+async function addFromHistory(page: Page, name: string, compact: boolean) {
   for (const choice of ["meal", "manual"]) {
     await page.click("#nav-add");
     await page.waitForSelector("#add-dialog[open] .choice");
     await page.click(`.choice[data-choice=${choice}]`);
-    if (await page.evaluate(() => document.querySelector("#agent-dialog").open)) await page.keyboard.press("Escape");
+    if (await page.evaluate(() => (document.querySelector("#agent-dialog") as HTMLDialogElement).open))
+      await page.keyboard.press("Escape");
     check(await page.isVisible("#entry-drawer"), `${name}: entry form visible after "+" ${choice} from Verlauf`);
     check(
       await page.isVisible("#entry-form-host input[name=carbs]"),
@@ -742,7 +761,7 @@ async function addFromHistory(page, name, compact) {
 
 // English (i18n 2026-11-26): an English browser gets the English page; the switch in the settings
 // overrides the browser and "Automatisch" follows it again.
-async function english(browser) {
+async function english(browser: Browser) {
   const context = await browser.newContext({
     viewport: { width: 1360, height: 900 },
     timezoneId: "Europe/Berlin",
@@ -750,9 +769,9 @@ async function english(browser) {
   });
   const page = await context.newPage();
   page.on("pageerror", error => check(false, `english: page error ${error.message}`));
-  await page.goto(BASE + "/login");
+  await page.goto(`${BASE}/login`);
   check((await page.textContent("h1")) === "Log in", "english: login page in English");
-  await page.goto(BASE + "/?view=settings");
+  await page.goto(`${BASE}/?view=settings`);
   await page.waitForSelector("#language-select");
   check((await page.evaluate(() => document.documentElement.lang)) === "en", "english: page language en");
   check((await page.textContent("[data-nav=today] span")) === "Today", "english: navigation in English");
@@ -760,7 +779,10 @@ async function english(browser) {
     (await page.textContent(".settings-save button[type=submit]")) === "Save settings",
     "english: settings in English",
   );
-  check(!(await page.textContent("body")).includes("Einstellungen speichern"), "english: no German settings text");
+  check(
+    !((await page.textContent("body")) ?? "").includes("Einstellungen speichern"),
+    "english: no German settings text",
+  );
   await Promise.all([page.waitForNavigation(), page.selectOption("#language-select", "de")]);
   await page.waitForSelector("#language-select");
   check(
@@ -770,7 +792,7 @@ async function english(browser) {
   await Promise.all([page.waitForNavigation(), page.selectOption("#language-select", "")]);
   await page.waitForSelector("#language-select");
   check((await page.textContent("[data-nav=today] span")) === "Today", "english: automatic follows the browser again");
-  await page.goto(BASE + "/?view=diary");
+  await page.goto(`${BASE}/?view=diary`);
   await page.waitForSelector("#record-count:not(:empty)", { state: "attached" });
   await page.click("#nav-add");
   await page.waitForSelector("#add-dialog[open] .choice");
@@ -788,7 +810,7 @@ async function english(browser) {
     await browser.close();
   }
   if (failures.length) {
-    console.log(failures.length + " failed");
+    console.log(`${failures.length} failed`);
     process.exit(1);
   }
   console.log("all passed");

@@ -1,3 +1,4 @@
+import email.message
 import io
 import json
 import os
@@ -7,6 +8,7 @@ import urllib.error
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import ClassVar
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -63,13 +65,23 @@ class DueReminderTests(unittest.TestCase):
         )
 
     def test_split_reminder_follows_the_glucose_course_and_names_the_forecast_amount(self):
-        cgm = lambda minutes, values: [
-            {"at": MEAL_AT + timedelta(minutes=minutes - 15 + 5 * step), "sgv": value}
-            for step, value in enumerate(values)
-        ]
-        due = lambda minutes, values, units=None: notifications.due_reminders(
-            MEAL_AT + timedelta(minutes=minutes), SETTINGS, [MEAL], [{"units": "17"}], ON, cgm(minutes, values), units
-        )
+        def cgm(minutes, values):
+            return [
+                {"at": MEAL_AT + timedelta(minutes=minutes - 15 + 5 * step), "sgv": value}
+                for step, value in enumerate(values)
+            ]
+
+        def due(minutes, values, units=None):
+            return notifications.due_reminders(
+                MEAL_AT + timedelta(minutes=minutes),
+                SETTINGS,
+                [MEAL],
+                [{"units": "17"}],
+                ON,
+                cgm(minutes, values),
+                units,
+            )
+
         # 75 min after the meal: high and rising fast means the second part now.
         early = due(75, [170, 180, 190, 200], Decimal("5.5"))
         self.assertEqual([item["title"] for item in early], ["2. Split-Teil jetzt: BZ steigt schnell"])
@@ -140,9 +152,11 @@ class CheckTests(unittest.TestCase):
 
     def test_each_reminder_is_sent_once_and_a_failed_send_is_retried(self):
         now = MEAL_AT + timedelta(minutes=130)
-        with patch.object(pushover, "send", side_effect=pushover.PushoverError("weg")):
-            with self.assertRaises(pushover.PushoverError):
-                notifications.check(now)
+        with (
+            patch.object(pushover, "send", side_effect=pushover.PushoverError("weg")),
+            self.assertRaises(pushover.PushoverError),
+        ):
+            notifications.check(now)
         with patch.object(pushover, "send") as send:
             sent = notifications.check(now)
             self.assertEqual([item["kind"] for item in sent], ["basal", "split"])
@@ -349,7 +363,7 @@ class CorrectionCheckTests(unittest.TestCase):
     """'BZ prüfen' after a meal."""
 
     MEAL = datetime(2026, 11, 14, 11, 0, tzinfo=UTC)
-    MEAL_ROW = {"at": MEAL, "role": "meal", "carbs": "80", "insulin": "6", "eventType": "Meal Bolus"}
+    MEAL_ROW: ClassVar[dict] = {"at": MEAL, "role": "meal", "carbs": "80", "insulin": "6", "eventType": "Meal Bolus"}
 
     def entries(self, now, values):
         return [
@@ -458,7 +472,11 @@ class PushoverTests(unittest.TestCase):
             self.assertIn("retry=60", body)
             self.assertIn("expire=1800", body)
             error = urllib.error.HTTPError(
-                pushover.API_URL, 400, "Bad", {}, io.BytesIO(json.dumps({"errors": ["user key is invalid"]}).encode())
+                pushover.API_URL,
+                400,
+                "Bad",
+                email.message.Message(),
+                io.BytesIO(json.dumps({"errors": ["user key is invalid"]}).encode()),
             )
             urlopen.side_effect = error
             with self.assertRaises(pushover.PushoverError) as raised:

@@ -27,6 +27,7 @@ from datetime import datetime as real_datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 from zoneinfo import ZoneInfo
 
 from app.server import Handler
@@ -201,9 +202,9 @@ PROFILE = {
 
 
 class GoldenNightscout(BaseHTTPRequestHandler):
-    entries: list = []
-    treatments: list = []
-    profile: dict = {}
+    entries: ClassVar[list] = []
+    treatments: ClassVar[list] = []
+    profile: ClassVar[dict] = {}
     counter = 0
 
     def log_message(self, format, *args):
@@ -229,7 +230,10 @@ class GoldenNightscout(BaseHTTPRequestHandler):
         elif parsed.path.endswith("/treatments.json"):
             lo = query.get("find[created_at][$gte]", "")
             hi = query.get("find[created_at][$lt]", "9999")
-            parse = lambda text: real_datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+            def parse(text):
+                return real_datetime.fromisoformat(text.replace("Z", "+00:00"))
+
             self._send(
                 [item for item in self.treatments if parse(lo) <= parse(item["created_at"]) < parse(hi)]
                 if lo

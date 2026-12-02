@@ -16,12 +16,7 @@ from tests.test_integration import FakeNightscout
 KEY = "m" * 40
 
 
-class McpTests(unittest.TestCase):
-    base: str  # set by the borrowed setUp
-    setUp = test_integration.IntegrationTests.setUp
-    tearDown = test_integration.IntegrationTests.tearDown
-    request = test_integration.IntegrationTests.request
-
+class McpTests(test_integration.ServerTestCase):
     def mcp(self, message, token=KEY, headers=None):
         raw = json.dumps(message).encode()
         all_headers = {

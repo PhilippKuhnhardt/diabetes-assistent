@@ -1,16 +1,32 @@
-// The classic page logic, moving screen by screen into Preact components in web/ui/ (AGENTS.md).
-// Shared helpers and the API call live in web/ui/lib.js.
+// The page shell: location and views, the glucose header, loading the day and settings, the saved-entry
+// card's saving, navigation and "+". The screens are Preact components in web/ui/ (AGENTS.md).
+// Shared helpers and the API call live in web/ui/lib.tsx.
 
-import { AnalysisView } from "./ui/analysis.js";
-import { glucosePoints } from "./ui/charts.js";
-import { DayReview, entryLabel } from "./ui/day.js";
-import { CHAT_ENTRY, loadDraft } from "./ui/drafts.js";
-import { deleteBasal, EntryForm } from "./ui/entry.js";
-import { html, render } from "./ui/html.js";
-import { locale, t, translateDocument } from "./ui/i18n.js";
+import { render } from "preact";
+import type {
+  AgentView,
+  CurrentGlucose,
+  DayPayload,
+  EntrySaved,
+  PendingReview,
+  Settings,
+  SettingsView as SettingsData,
+  TimelineItem,
+  Travel,
+} from "./api.ts";
+import type { Num } from "./types.ts";
+import { type AnalysisTab, AnalysisView } from "./ui/analysis.tsx";
+import { glucosePoints } from "./ui/charts.tsx";
+import { DayReview, entryLabel } from "./ui/day.tsx";
+import { CHAT_ENTRY, loadDraft } from "./ui/drafts.ts";
+import { deleteBasal, type EntryControl, EntryForm, type PreviewView } from "./ui/entry.tsx";
+import type { CardSave } from "./ui/entry-card.tsx";
+import { locale, t, translateDocument } from "./ui/i18n.ts";
 import {
+  ApiError,
   api,
   appUpdateWaiting,
+  errorText,
   gl,
   glNum,
   isOnline,
@@ -23,40 +39,89 @@ import {
   toInstant,
   trendSymbol,
   UNIT,
-} from "./ui/lib.js";
-import { entryCard, quickAdd } from "./ui/main.js";
-import { setPrefs } from "./ui/prefs.js";
-import { deviceZone, deviceZoneDiffers, FORM_PAGES, SettingsView, zoneText } from "./ui/settings.js";
-import { ActiveCard, Overview } from "./ui/today.js";
+} from "./ui/lib.tsx";
+import { entryCard, quickAdd } from "./ui/main.tsx";
+import { setPrefs } from "./ui/prefs.ts";
+import type { QuickAddKind } from "./ui/quick-add.tsx";
+import {
+  deviceZone,
+  deviceZoneDiffers,
+  FORM_PAGES,
+  type SettingsPage,
+  SettingsView,
+  type ZoneSwitch,
+  zoneText,
+} from "./ui/settings.tsx";
+import { ActiveCard, Overview, type OverviewHours } from "./ui/today.tsx";
 import { syncUnits } from "./ui/units.ts";
-import { UnsentEntries } from "./ui/unsent.js";
+import { UnsentEntries } from "./ui/unsent.tsx";
 
 // The static texts of index.html follow the language before anything renders.
 translateDocument();
 
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const state = {
+/** An element of index.html's fixed markup, which is always there. */
+const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document): T =>
+  root.querySelector(selector) as T;
+/** An element that may be missing (a host that is not on every page layout). */
+const find = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document): T | null =>
+  root.querySelector<T>(selector);
+const $$ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document): T[] =>
+  Array.from(root.querySelectorAll<T>(selector));
+
+type View = "diary" | "analysis" | "settings";
+type DayStatus = "loading" | "error" | "ready";
+
+interface PageState {
+  day: string;
+  view: View;
+  analysisTab: AnalysisTab;
+  dayChosenAt: number;
+  settings: Settings | null;
+  settingsData: SettingsData | null;
+  settingsPage: SettingsPage | null;
+  travel: Travel | null;
+  dayData: DayPayload | null;
+  dayStatus: DayStatus;
+  dayLoadedAt: number;
+  preview: PreviewView | null;
+  /** The day whose diary mode was set; another day starts again from its default. */
+  modeDay: string | null;
+  diaryMode: "now" | "review";
+  editing: TimelineItem | null;
+  /** The event id of a basal edit until it is saved, so a retry cannot store it twice. */
+  pendingBasal: string | null;
+  updateOffered: boolean;
+}
+
+const state: PageState = {
   day: new Date().toLocaleDateString("sv-SE"),
   view: "diary",
   analysisTab: "werte",
   dayChosenAt: 0,
   settings: null,
+  settingsData: null,
+  settingsPage: null,
+  travel: null,
   dayData: null,
-  pendingMealId: null,
-  pendingSportId: null,
-  entryTimeTouched: false,
+  dayStatus: "loading",
+  dayLoadedAt: 0,
+  preview: null,
+  modeDay: null,
+  diaryMode: "now",
+  editing: null,
+  pendingBasal: null,
+  updateOffered: false,
 };
-const views = new Set(["diary", "analysis", "settings"]);
+const views = new Set<string>(["diary", "analysis", "settings"]);
+const isView = (value: string | null): value is View => value != null && views.has(value);
+const ANALYSIS_TABS = new Set<string>(["werte", "automatik", "gerichte"]);
+const isAnalysisTab = (value: string | null): value is AnalysisTab => value != null && ANALYSIS_TABS.has(value);
 
-const escapeHTML = value =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character],
-  );
+const HTML_ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHTML = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, character => HTML_ESCAPES[character]);
 // Nothing typed and no dialog open: a reload loses nothing (the URL keeps view and tab).
 function entryFormIdle() {
-  return (entry.idle?.() ?? true) && !$$("dialog").some(dialog => dialog.open);
+  return (entry.idle?.() ?? true) && !$$<HTMLDialogElement>("dialog").some(dialog => dialog.open);
 }
 
 // Called when the page comes back to the foreground: a waiting update reloads at once when
@@ -75,16 +140,16 @@ function reloadForUpdate() {
 }
 
 const glucoseStatuses = new Set(["in_range", "outside", "low", "high", "stale", "no_target", "unavailable"]);
-let glucoseRefresh = null;
+let glucoseRefresh: Promise<void> | null = null;
 // The last value the server sent, only to name it while the server cannot be reached; never shown as the value.
-let lastGlucose = null;
+let lastGlucose: { mgdl: string; at: string } | null = null;
 
-function loadCurrentGlucose() {
+function loadCurrentGlucose(): Promise<void> {
   if (glucoseRefresh) return glucoseRefresh;
   glucoseRefresh = (async () => {
     const widget = $("#current-glucose");
     try {
-      const data = await api("/api/glucose/current");
+      const data = await api<CurrentGlucose>("/api/glucose/current");
       const status = glucoseStatuses.has(data.status) ? data.status : "unavailable";
       widget.dataset.status = status;
       $("#glucose-value").textContent = data.glucose_mgdl == null ? "—" : gl(data.glucose_mgdl, 1);
@@ -105,7 +170,7 @@ function loadCurrentGlucose() {
             : t("glucose.trendUnavailable");
       const meta =
         status === "stale"
-          ? t("glucose.stale") + (data.glucose_at ? " · " + t("common.clock", { time: timeOnly(data.glucose_at) }) : "")
+          ? t("glucose.stale") + (data.glucose_at ? ` · ${t("common.clock", { time: timeOnly(data.glucose_at) })}` : "")
           : data.glucose_mgdl == null
             ? t("glucose.noValue")
             : "";
@@ -117,7 +182,8 @@ function loadCurrentGlucose() {
       widget.dataset.status = "unavailable";
       $("#glucose-value").textContent = "—";
       $("#glucose-trend").textContent = t("glucose.trendUnavailable");
-      $("#glucose-meta").textContent = !NO_ANSWER.has(error.code)
+      const code = error instanceof ApiError ? error.code : null;
+      $("#glucose-meta").textContent = !(code != null && NO_ANSWER.has(code))
         ? t("glucose.cgmUnavailable")
         : lastGlucose
           ? t("glucose.offlineLast", { value: gl(lastGlucose.mgdl, 1), time: timeOnly(lastGlucose.at) })
@@ -148,13 +214,13 @@ function publishGlucose() {
 // Full-screen views start below the top bar: its height as --topbar-h.
 function trackTopbarHeight() {
   const bar = $(".topbar");
-  const set = () => document.documentElement.style.setProperty("--topbar-h", bar.getBoundingClientRect().height + "px");
+  const set = () => document.documentElement.style.setProperty("--topbar-h", `${bar.getBoundingClientRect().height}px`);
   set();
   if (window.ResizeObserver) new ResizeObserver(set).observe(bar);
 }
 document.addEventListener("DOMContentLoaded", trackTopbarHeight);
 
-function validDay(value) {
+function validDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
   const [year, month, day] = value.split("-").map(Number);
   const parsed = new Date(Date.UTC(year, month - 1, day));
@@ -169,9 +235,10 @@ const DAY_HOLD_MS = 30 * 60000;
 function locationState() {
   const params = new URLSearchParams(window.location.search);
   const requestedView = params.get("view");
+  const requestedTab = params.get("tab");
   return {
-    view: views.has(requestedView) ? requestedView : "diary",
-    analysisTab: ["automatik", "gerichte"].includes(params.get("tab")) ? params.get("tab") : "werte",
+    view: isView(requestedView) ? requestedView : "diary",
+    analysisTab: isAnalysisTab(requestedTab) ? requestedTab : "werte",
   };
 }
 
@@ -196,12 +263,12 @@ function returnToToday() {
   changeDay(today);
 }
 
-function view(name, options = {}) {
-  if (!views.has(name)) return;
+function view(name: string, options: { updateHistory?: boolean } = {}) {
+  if (!isView(name)) return;
   const changed = state.view !== name;
   state.view = name;
   $$(".view").forEach(section => {
-    section.hidden = section.id !== name + "-view";
+    section.hidden = section.id !== `${name}-view`;
   });
   if (changed && options.updateHistory !== false) updateLocation();
   if (name === "analysis") refreshAnalysis();
@@ -212,18 +279,24 @@ function view(name, options = {}) {
   updateNav();
 }
 
-// Analysis (web/ui/analysis.js): mounted the first time it is opened; every opening, and every change
+// Analysis (web/ui/analysis.tsx): mounted the first time it is opened; every opening, and every change
 // elsewhere that it shows, fetches the summary again.
 let analysisReload = 0;
 
 function renderAnalysis() {
   if (!analysisReload) return;
   render(
-    html`<${AnalysisView} tab=${state.analysisTab} onTab=${analysisTab} reloadKey=${analysisReload}
-    getSettings=${() => state.settings} onSettings=${settings => {
-      state.settings = settings;
-    }}
-    onSettingsChanged=${loadSettings} onOpenMeal=${openMealDay} />`,
+    <AnalysisView
+      tab={state.analysisTab}
+      onTab={analysisTab}
+      reloadKey={analysisReload}
+      getSettings={() => state.settings}
+      onSettings={settings => {
+        state.settings = settings;
+      }}
+      onSettingsChanged={loadSettings}
+      onOpenMeal={openMealDay}
+    />,
     $("#analysis-view"),
   );
 }
@@ -235,7 +308,7 @@ function refreshAnalysis() {
 }
 
 // Analysis sub-pages: values of the chosen period, how the Automatik would have done, the dishes.
-function analysisTab(name, options = {}) {
+function analysisTab(name: AnalysisTab, options: { updateHistory?: boolean } = {}) {
   const changed = state.analysisTab !== name;
   state.analysisTab = name;
   renderAnalysis();
@@ -243,17 +316,17 @@ function analysisTab(name, options = {}) {
 }
 
 // A meal is corrected on its day: the analysis row opens "Tag durchgehen" at that meal.
-async function openMealDay(day, mealId) {
+async function openMealDay(day: string, mealId: string) {
   state.day = day;
   state.dayChosenAt = Date.now();
   state.modeDay = state.day;
   state.diaryMode = "review";
   view("diary");
   await loadDay();
-  $("#meal-" + CSS.escape(mealId))?.scrollIntoView({ block: "start" });
+  $(`#meal-${CSS.escape(mealId)}`)?.scrollIntoView({ block: "start" });
 }
 
-function changeDay(day, options = {}) {
+function changeDay(day: string, options: { load?: boolean } = {}) {
   if (!validDay(day) || day === state.day) return;
   resetEntryForm();
   state.day = day;
@@ -275,8 +348,8 @@ function renderTimezone() {
   const banner = $("#timezone-banner");
   const differs = deviceZoneDiffers(travel);
   banner.hidden = !differs;
-  if (!differs) return;
   const device = deviceZone();
+  if (!differs || !travel || !device) return;
   banner.innerHTML =
     escapeHTML(t("app.tzBanner", { device: zoneText(device), app: zoneText(travel.current) })) +
     " " +
@@ -288,28 +361,29 @@ function renderTimezone() {
 }
 
 // Switches the zone the app calculates with (settings or the banner); true when it worked.
-async function switchTimezone(payload) {
+async function switchTimezone(payload: ZoneSwitch): Promise<boolean> {
   try {
-    state.travel = await api("/api/timezone", { method: "POST", body: JSON.stringify(payload) });
-    if (state.settingsData) state.settingsData = { ...state.settingsData, travel: state.travel };
+    const travel = await api<Travel>("/api/timezone", { method: "POST", body: JSON.stringify(payload) });
+    state.travel = travel;
+    if (state.settingsData) state.settingsData = { ...state.settingsData, travel };
     renderTimezone();
     renderSettings();
-    toast(payload.undo ? t("app.tzUndone") : t("app.tzNow", { zone: state.travel.current }));
+    toast(payload.undo ? t("app.tzUndone") : t("app.tzNow", { zone: travel.current }));
     if (todayDay() !== state.day) changeDay(todayDay());
     else await loadDay();
     return true;
   } catch (error) {
-    toast(error.message, true);
+    toast(errorText(error), true);
     return false;
   }
 }
 
-// Settings (web/ui/settings.js) render from /api/settings; the rest of the page reads state.settings
+// Settings (web/ui/settings.tsx) render from /api/settings; the rest of the page reads state.settings
 // (dose defaults, sport effects) and state.travel (the zone the app calculates with).
 let settingsLoads = 0;
 
 async function loadSettings() {
-  const data = await api("/api/settings");
+  const data = await api<SettingsData>("/api/settings");
   state.settings = data.settings;
   setPrefs(data.settings);
   syncUnits(data.settings);
@@ -326,60 +400,75 @@ async function loadSettings() {
 function renderSettings() {
   if (!state.settingsData) return;
   render(
-    html`<${SettingsView} data=${state.settingsData} loadCount=${settingsLoads} page=${state.settingsPage || null}
-    onPage=${showSettingsPage} today=${todayDay()} agentInfo=${agent.info}
-    onAgentInfo=${info => {
-      agent.info = info;
-      renderSettings();
-      renderEntry();
-    }}
-    onReload=${async ({ day }) => {
-      await loadSettings();
-      if (day) await loadDay();
-    }}
-    onSwitchZone=${switchTimezone}
-    onVacation=${async vacation => {
-      state.settingsData = { ...state.settingsData, vacation };
-      renderSettings();
-      await loadDay();
-    }}
-    onPlacesChanged=${() => {
-      if (state.dayData) loadDay();
-      schedulePreview(0);
-    }}
-    onProfileSaved=${refreshAnalysis} />`,
+    <SettingsView
+      data={state.settingsData}
+      loadCount={settingsLoads}
+      page={state.settingsPage || null}
+      onPage={showSettingsPage}
+      today={todayDay()}
+      agentInfo={agent.info}
+      onAgentInfo={info => {
+        agent.info = info;
+        renderSettings();
+        renderEntry();
+      }}
+      onReload={async ({ day }) => {
+        await loadSettings();
+        if (day) await loadDay();
+      }}
+      onSwitchZone={switchTimezone}
+      onVacation={async vacation => {
+        if (state.settingsData) state.settingsData = { ...state.settingsData, vacation };
+        renderSettings();
+        await loadDay();
+      }}
+      onPlacesChanged={() => {
+        if (state.dayData) loadDay();
+        schedulePreview(0);
+      }}
+      onProfileSaved={refreshAnalysis}
+    />,
     $("#settings-view"),
   );
 }
 
 // Overview above the entry form: today the last hours up to now, other days the whole day.
-function overviewHours() {
+function overviewHours(): OverviewHours {
   try {
-    return Number(localStorage.getItem("overviewHours")) || 3;
+    const hours = Number(localStorage.getItem("overviewHours"));
+    return hours === 6 || hours === 24 ? hours : 3;
   } catch {
     return 3;
   }
 }
 
-// The manual entry on phones covers "Heute", so it shows "Wirkt noch" itself (web/ui/today.js ActiveCard).
+// The manual entry on phones covers "Heute", so it shows "Wirkt noch" itself (web/ui/today.tsx ActiveCard).
 function renderEntryActive() {
-  const host = $("#entry-active-host");
+  const host = find("#entry-active-host");
   if (!host) return;
-  const show = $("#entry-drawer").dataset.quick === "manual" && state.day === todayDay() && state.preview?.on_board;
-  render(show ? html`<${ActiveCard} id=${null} active=${state.preview.on_board} />` : null, host);
+  const active =
+    $("#entry-drawer").dataset.quick === "manual" && state.day === todayDay() ? state.preview?.on_board : null;
+  render(active ? <ActiveCard id={undefined} active={active} /> : null, host);
 }
 
-// "Heute" (web/ui/today.js): chart, "Wirkt noch" from the forecast, the last three hours.
+// "Heute" (web/ui/today.tsx): chart, "Wirkt noch" from the forecast, the last three hours.
 function renderDayOverview() {
   renderEntryActive();
   render(
-    html`<${Overview} data=${state.dayData} day=${state.day} today=${todayDay()} active=${state.preview?.on_board}
-    hours=${overviewHours()} onEdit=${editEntry} onHours=${hours => {
-      try {
-        localStorage.setItem("overviewHours", hours);
-      } catch {}
-      renderDayOverview();
-    }} />`,
+    <Overview
+      data={state.dayData}
+      day={state.day}
+      today={todayDay()}
+      active={state.preview?.on_board ?? null}
+      hours={overviewHours()}
+      onEdit={editEntry}
+      onHours={hours => {
+        try {
+          localStorage.setItem("overviewHours", String(hours));
+        } catch {}
+        renderDayOverview();
+      }}
+    />,
     $("#overview-host"),
   );
 }
@@ -399,7 +488,7 @@ function renderVisibleCharts() {
   renderDayOverview();
 }
 
-function renderDay(data) {
+function renderDay(data: DayPayload) {
   state.dayData = data;
   renderEntry();
   renderUnsent();
@@ -417,14 +506,17 @@ function renderDay(data) {
   renderVisibleCharts();
 }
 
-// Entries whose save got no answer, until they are sent or discarded (web/ui/unsent.js).
+// Entries whose save got no answer, until they are sent or discarded (web/ui/unsent.tsx).
 function renderUnsent() {
   render(
-    html`<${UnsentEntries} onSaved=${async result => {
-      if (result?.day_view && result.day === state.day) renderDay(result.day_view);
-      else if (result?.day === state.day) await loadDay();
-      refreshTodayPreview();
-    }} />`,
+    <UnsentEntries
+      onSaved={async saved => {
+        const result = saved as Partial<EntrySaved> | null;
+        if (result?.day_view && result.day === state.day) renderDay(result.day_view);
+        else if (result?.day === state.day) await loadDay();
+        refreshTodayPreview();
+      }}
+    />,
     $("#unsent-host"),
   );
 }
@@ -434,17 +526,25 @@ function renderConnection() {
   $("#offline-banner").hidden = isOnline();
 }
 
-// Verlauf (web/ui/day.js): week strip, the day's meal and sport cards, the window editor.
+// Verlauf (web/ui/day.tsx): week strip, the day's meal and sport cards, the window editor.
 function renderReview() {
   render(
-    html`<${DayReview} data=${state.dayData} day=${state.day} today=${todayDay()} status=${state.dayStatus} reload=${loadDay}
-    onEdit=${editEntry} onAnalysisChanged=${refreshAnalysis} onDay=${historyDay} />`,
+    <DayReview
+      data={state.dayData}
+      day={state.day}
+      today={todayDay()}
+      status={state.dayStatus}
+      reload={loadDay}
+      onEdit={editEntry}
+      onAnalysisChanged={refreshAnalysis}
+      onDay={historyDay}
+    />,
     $(".review-panel"),
   );
 }
 
 // Verlauf's week strip picks a day and stays in Verlauf, also for today.
-function historyDay(day) {
+function historyDay(day: string) {
   if (day === state.day) return;
   changeDay(day, { load: false });
   state.modeDay = day;
@@ -467,7 +567,7 @@ async function loadDay() {
     renderReview();
   }
   try {
-    const data = await api("/api/day?date=" + encodeURIComponent(state.day));
+    const data = await api<DayPayload>(`/api/day?date=${encodeURIComponent(state.day)}`);
     if (request !== dayRequest) return;
     renderDay(data);
     loadReviewPending();
@@ -476,21 +576,21 @@ async function loadDay() {
     if (request !== dayRequest) return;
     state.dayStatus = "error";
     renderReview();
-    toast(error.message, true);
+    toast(errorText(error), true);
   }
 }
 
 // The red dot on "Verlauf": finished days (from the server's start date up to
 // yesterday) with an entry not yet checked, oldest first; a tap on "Verlauf" opens the first of them.
-let reviewPending = [];
+let reviewPending: string[] = [];
 
 async function loadReviewPending() {
   try {
-    reviewPending = (await api("/api/review/pending")).days || [];
+    reviewPending = (await api<PendingReview>("/api/review/pending")).days || [];
   } catch (_) {
     return;
   }
-  const link = $('.appnav-item[data-nav="history"]');
+  const link = find('.appnav-item[data-nav="history"]');
   if (!link) return;
   const count = reviewPending.length;
   link.classList.toggle("has-pending", count > 0);
@@ -502,9 +602,9 @@ async function loadReviewPending() {
 // stays alive for hours without a reload, so today's day follows on its own once the header is ahead
 // of the chart. The copy catches up with each background round, hence the pause between attempts.
 const DAY_CATCH_UP_MS = 2 * 60000;
-let dayCatchUp = null;
+let dayCatchUp: Promise<void> | null = null;
 
-function catchUpDay(latestAt) {
+function catchUpDay(latestAt: number) {
   const data = state.dayData;
   if (document.hidden || dayCatchUp || !data || state.day !== todayDay() || data.day !== state.day) return;
   if (Date.now() - (state.dayLoadedAt || 0) < DAY_CATCH_UP_MS) return;
@@ -516,7 +616,7 @@ function catchUpDay(latestAt) {
   state.dayLoadedAt = Date.now();
   dayCatchUp = (async () => {
     try {
-      const fresh = await api("/api/day?date=" + encodeURIComponent(day));
+      const fresh = await api<DayPayload>(`/api/day?date=${encodeURIComponent(day)}`);
       if (day !== state.day || $("#timeline").contains(document.activeElement)) return;
       // Folded and unfolded blocks stay as the user left them.
       renderDay(fresh);
@@ -533,9 +633,9 @@ function todayDay() {
   return new Date().toLocaleDateString("sv-SE", { timeZone: appZone() });
 }
 
-// The entry form (web/ui/entry.js). It reaches the server for its preview and saving itself; `entry` is
+// The entry form (web/ui/entry.tsx). It reaches the server for its preview and saving itself; `entry` is
 // how the page talks to it (the minute tick, "+", Ctrl+Enter, a changed day), filled in by the form.
-const entry = {
+const entry: EntryControl = {
   onManualKind: () => {
     // Switching the kind by hand (wide screens) drops the title the "+" choice gave.
     $("#entry-title").textContent = t("entry.addTitle");
@@ -546,21 +646,28 @@ const entry = {
 
 function renderEntry() {
   render(
-    html`<${EntryForm} day=${state.day} today=${todayDay()} settings=${state.settings} agentInfo=${agent.info}
-    connected=${Boolean(state.dayData?.connected)} control=${entry} onGlucose=${loadCurrentGlucose}
-    onPreview=${preview => {
-      state.preview = preview;
-      renderDayOverview();
-    }}
-    onReloadDay=${loadDay}
-    onSaved=${async (result, dayView) => {
-      state.day = result.day;
-      updateLocation(true);
-      closeEntryDrawer();
-      if ($("#edit-dialog").open) closeEditDialog();
-      if (dayView) renderDay(dayView);
-      else await loadDay();
-    }} />`,
+    <EntryForm
+      day={state.day}
+      today={todayDay()}
+      settings={state.settings}
+      agentInfo={agent.info}
+      connected={Boolean(state.dayData?.connected)}
+      control={entry}
+      onGlucose={loadCurrentGlucose}
+      onPreview={preview => {
+        state.preview = preview;
+        renderDayOverview();
+      }}
+      onReloadDay={loadDay}
+      onSaved={async (result, dayView) => {
+        state.day = result.day;
+        updateLocation(true);
+        closeEntryDrawer();
+        if ($<HTMLDialogElement>("#edit-dialog").open) closeEditDialog();
+        if (dayView) renderDay(dayView);
+        else await loadDay();
+      }}
+    />,
     $("#entry-form-host"),
   );
 }
@@ -578,17 +685,18 @@ function closeEditDialog() {
 function resetEntryForm() {
   entry.reset?.();
   closeEntryDrawer();
-  if ($("#edit-dialog").open) closeEditDialog();
+  if ($<HTMLDialogElement>("#edit-dialog").open) closeEditDialog();
 }
 
-// A saved entry opens as a card (web/ui/entry-card.js); here what it needs from the day and how it saves.
-function editEntry(id) {
-  const item = state.dayData?.timeline.find(row => row.id === id);
-  if (!item || item.kind === "other" || item.kind === "finger") return;
+// A saved entry opens as a card (web/ui/entry-card.tsx); here what it needs from the day and how it saves.
+function editEntry(id: string) {
+  const data = state.dayData;
+  const item = data?.timeline.find(row => row.id === id);
+  if (!data || !item || item.kind === "other" || item.kind === "finger") return;
   state.editing = item;
-  const meal = item.kind === "meal" ? state.dayData.meals.find(row => row.source_id === item.id) : null;
+  const meal = item.kind === "meal" ? data.meals.find(row => row.source_id === item.id) : null;
   const factor = meal?.calculation?.factor_units_per_ke;
-  const sportDefaults = Object.fromEntries(
+  const sportDefaults: Record<string, { effect?: Num | null; minutes?: Num | null }> = Object.fromEntries(
     Object.keys(sportNames).map(kind => [
       kind,
       {
@@ -604,9 +712,9 @@ function editEntry(id) {
       minutes: item.sport_minutes_default,
     };
   entryCard.open({
-    item: { ...item, time: timeOnly(item.at), title: entryLabel(item, state.dayData) },
+    item: { ...item, time: timeOnly(item.at), title: entryLabel(item, data) },
     dateLabel:
-      new Date(state.day + "T12:00:00").toLocaleDateString(locale, {
+      new Date(`${state.day}T12:00:00`).toLocaleDateString(locale, {
         weekday: "short",
         day: "numeric",
         month: "long",
@@ -614,11 +722,11 @@ function editEntry(id) {
       " · " +
       timeOnly(item.at),
     factor: factor == null ? null : Number(factor),
-    places: state.dayData.place_options || [],
-    dishes: state.dayData.dish_options || [],
+    places: data.place_options || [],
+    dishes: data.dish_options || [],
     sportDefaults,
     agentInfo: agent.info,
-    instant: time => {
+    instant: (time: string) => {
       try {
         return toInstant(state.day, time);
       } catch (_) {
@@ -637,10 +745,10 @@ function editEntry(id) {
 }
 
 // The card sends what it shows; the server derives the kind and checks everything (diary.edit_entry).
-async function saveEditedEntry(item, values) {
+async function saveEditedEntry(item: TimelineItem, values: CardSave) {
   const basal = item.kind === "basal";
   if (basal) state.pendingBasal = state.pendingBasal || crypto.randomUUID();
-  const result = await post("/api/entry/edit", {
+  const result = await post<{ day: string; day_view: DayPayload | null }>("/api/entry/edit", {
     ...values,
     id: item.id,
     original_day: state.day,
@@ -652,7 +760,7 @@ async function saveEditedEntry(item, values) {
   return finishEdit(result.day, basal ? t("app.basalSaved") : t("app.changeSaved"), result.day_view);
 }
 
-async function finishEdit(day, message, refreshed = null) {
+async function finishEdit(day: string, message: string, refreshed: DayPayload | null = null) {
   state.day = day;
   updateLocation(true);
   if (refreshed) renderDay(refreshed);
@@ -663,7 +771,7 @@ async function finishEdit(day, message, refreshed = null) {
   toast(message);
 }
 
-async function deleteEditedEntry(item) {
+async function deleteEditedEntry(item: TimelineItem) {
   if (item.kind === "basal") {
     await deleteBasal(item.id);
     toast(t("app.basalDeleted"));
@@ -690,7 +798,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (nextLocation.view === "diary") loadDay();
   });
   $("#timezone-banner").addEventListener("click", event => {
-    const button = event.target.closest("[data-timezone-switch]");
+    const button = (event.target as Element | null)?.closest<HTMLElement>("[data-timezone-switch]");
     if (button) switchTimezone({ zone: button.dataset.timezoneSwitch });
   });
   document.addEventListener("keydown", event => {
@@ -705,7 +813,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     await loadSettings();
     await Promise.all([loadDay(), initialGlucose]);
   } catch (error) {
-    toast(error.message, true);
+    toast(errorText(error), true);
   }
   restoreDrafts();
   setInterval(() => {
@@ -738,7 +846,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("visibilitychange", resume);
   window.addEventListener("connection:change", event => {
     renderConnection();
-    if (event.detail.online) resume();
+    if ((event as CustomEvent<{ online: boolean }>).detail.online) resume();
   });
   // The browser's own hint: going offline shows it at once, coming back asks the server.
   window.addEventListener("offline", () => loadCurrentGlucose());
@@ -752,11 +860,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 // ---- Meal agent: photos and a description in, carbs and a dish out. ----
 // The agent only fills the form; the dose help calculates as always. One chat serves the entry form
 // and the edit dialog ("Tag durchgehen", where it continues an earlier estimate: "Nachbessern").
-const agent = { info: null };
+const agent: { info: AgentView | null } = { info: null };
 
 async function loadAgent() {
   try {
-    agent.info = await api("/api/agent");
+    agent.info = await api<AgentView>("/api/agent");
   } catch (_) {
     agent.info = null;
   }
@@ -769,7 +877,7 @@ async function loadAgent() {
 // full-screen sheet opened from "+", settings as one page at a time. Wide screens: a rail on the left,
 // the entry stays in the page. The breakpoint matches the CSS.
 const compactLayout = () => matchMedia("(max-width: 950px)").matches;
-const QUICK_TITLES = {
+const QUICK_TITLES: Record<QuickAddKind, string> = {
   meal: t("quick.meal"),
   manual: t("quick.manual"),
   exercise: t("quick.exercise"),
@@ -786,7 +894,7 @@ function updateNav() {
   });
 }
 
-function navigate(target) {
+function navigate(target: string | undefined) {
   if (target === "today" || target === "history") {
     view("diary");
     if (target === "today" && state.day !== todayDay()) changeDay(todayDay());
@@ -796,9 +904,9 @@ function navigate(target) {
     applyDiaryMode();
     renderVisibleCharts();
     if (target === "history" && !compactLayout())
-      $(".review-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      find(".review-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
     else window.scrollTo({ top: 0 });
-  } else {
+  } else if (target) {
     view(target);
     window.scrollTo({ top: 0 });
   }
@@ -807,16 +915,17 @@ function navigate(target) {
 // Each choice says what it would do: the correction dose now, whether today's basal is still open.
 function quickAddHints() {
   const today = state.day === todayDay();
-  const hints = {
+  const hints: Record<QuickAddKind, string> = {
     meal: agent.info?.available ? t("app.hints.mealAgent") : t("app.hints.meal"),
     manual: t("app.hints.manual"),
     exercise: t("app.hints.exercise"),
     basal: "",
   };
   const preview = state.preview;
+  const dose = preview && "options" in preview.dose ? preview.dose : null;
   const suggested =
-    today && preview && preview.day === state.day && preview.mode === "meal" && !(Number(preview.carbs_g) > 0)
-      ? (preview.options || []).find(option => option.suggested)
+    today && preview && dose && preview.day === state.day && preview.mode === "meal" && !(Number(dose.carbs_g) > 0)
+      ? dose.options.find(option => option.suggested)
       : null;
   if (suggested && Number(suggested.units) > 0)
     hints.manual = t("app.hints.correction", { units: num(suggested.units, 1), unit: UNIT.insulin });
@@ -837,7 +946,7 @@ function openQuickAdd() {
   quickAdd.open({ hints: quickAddHints(), onChoose: chooseEntry });
 }
 
-function chooseEntry(kind, { focus = true } = {}) {
+function chooseEntry(kind: QuickAddKind, { focus = true }: { focus?: boolean } = {}) {
   if (state.view !== "diary") view("diary");
   $("#entry-title").textContent = QUICK_TITLES[kind] || t("entry.addTitle");
   // "KE & IE" is the manual entry: no "Essen einschätzen" there, and it shows what still acts (user feedback 2026-11-18).
@@ -861,9 +970,10 @@ function openEntryDrawer() {
 
 function closeEntryDrawer() {
   document.body.classList.remove("entry-open");
-  const title = $("#entry-title");
+  const title = find("#entry-title");
   if (title) title.textContent = t("entry.addTitle");
-  delete $("#entry-drawer")?.dataset.quick;
+  const drawer = find("#entry-drawer");
+  if (drawer) delete drawer.dataset.quick;
   renderEntryActive();
   renderEntry();
 }
@@ -877,7 +987,7 @@ function discardEntry() {
 }
 
 // After a reload (on the phone also one the system forced, e.g. after taking a photo) an unsent meal
-// chat or a meal entry with carbs comes back where it was (web/ui/drafts.js).
+// chat or a meal entry with carbs comes back where it was (web/ui/drafts.ts).
 async function restoreDrafts() {
   const chatDraft = agent.info?.available ? await loadDraft(CHAT_ENTRY) : null;
   if (!chatDraft && !entry.restored?.()) return;
@@ -893,12 +1003,12 @@ async function restoreDrafts() {
 }
 
 // Settings on phones: a list of pages, one page at a time (the CSS reads data-page and page-in-form).
-function showSettingsPage(id) {
+function showSettingsPage(id: SettingsPage | null) {
   const root = $("#settings-view");
   state.settingsPage = id;
   if (id) root.dataset.page = id;
   else delete root.dataset.page;
-  root.classList.toggle("page-in-form", FORM_PAGES.has(id));
+  root.classList.toggle("page-in-form", id != null && FORM_PAGES.has(id));
   renderSettings();
   window.scrollTo({ top: 0 });
 }
@@ -921,15 +1031,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Tables become cards on phones: every
 // cell carries its column's name, which the phone layout shows above the value (styles.css).
-function labelTables(root) {
+function labelTables(root: Element) {
   // Preact adds rows to a table that is already on the page, so a row counts for its table too.
-  const own = root.closest?.(".analysis-table");
-  const tables = own ? [own] : root.querySelectorAll?.(".analysis-table") || [];
+  const own = root.closest(".analysis-table");
+  const tables = own ? [own] : Array.from(root.querySelectorAll(".analysis-table"));
   for (const table of tables) {
-    const heads = [...table.querySelectorAll("thead th")].map(cell => cell.textContent.replace(/\s+/g, " ").trim());
-    for (const row of table.querySelectorAll("tbody tr")) {
+    const heads = Array.from(table.querySelectorAll("thead th")).map(cell =>
+      (cell.textContent ?? "").replace(/\s+/g, " ").trim(),
+    );
+    for (const row of Array.from(table.querySelectorAll("tbody tr"))) {
       let column = 0;
-      for (const cell of row.children) {
+      for (const cell of Array.from(row.children) as HTMLTableCellElement[]) {
         if (cell.tagName === "TD" && cell.colSpan === 1 && heads[column] && !cell.dataset.label)
           cell.dataset.label = heads[column];
         column += cell.colSpan || 1;
@@ -938,5 +1050,6 @@ function labelTables(root) {
   }
 }
 new MutationObserver(records => {
-  for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) labelTables(node);
+  for (const record of records)
+    for (const node of Array.from(record.addedNodes)) if (node instanceof Element) labelTables(node);
 }).observe(document.documentElement, { childList: true, subtree: true });

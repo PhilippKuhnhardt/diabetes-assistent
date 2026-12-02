@@ -266,7 +266,9 @@ class MealClassificationTests(unittest.TestCase):
         self.assertEqual([(meal["source_id"], meal["meal"]) for meal in meals], [("1", "breakfast"), ("4", "lunch")])
         free = treatments[2]
         self.assertEqual((free["eventType"], "[DA2:snack]" in free["notes"]), ("Snack Bolus", True))
-        self.assertEqual(episodes.taken_meal(at(10, 53), treatments, settings)["id"], "1")
+        taken = episodes.taken_meal(at(10, 53), treatments, settings)
+        assert taken is not None
+        self.assertEqual(taken["id"], "1")
         self.assertEqual(treatments[1]["notes"].count("[DA2:snack]"), 1)  # breakfast snack stays its snack
         self.assertEqual(treatments[1]["eventType"], "Carb Correction")
         self.assertEqual(treatments[4]["eventType"], "Carb Correction")  # lunch is taken at 15:45

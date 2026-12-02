@@ -1,6 +1,7 @@
 import unittest
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from app.calculation import calculate_episode, insulin_remaining, interpolate_glucose, isf_at
 
@@ -11,7 +12,7 @@ def moment(hour, minute=0):
 
 class CalculationTests(unittest.TestCase):
     def setUp(self):
-        self.settings = {
+        self.settings: dict[str, Any] = {
             "timezone": "Europe/Berlin",
             "window_minutes": 180,
             "peak_minutes": 120,
@@ -58,7 +59,7 @@ class CalculationTests(unittest.TestCase):
         self.assertEqual([dose["id"] for dose in result["doses"]], ["first", "split", "correction", "late"])
         self.assertEqual(Decimal(result["rapid_units_in_window"]), Decimal(10))
         # The dose one hour before the meal counts with the share acting inside the window (60 to 417 min).
-        prior = 2 * 50 * (insulin_remaining(60) - insulin_remaining(417))  # KF 50 at 11:00 in Berlin
+        prior = 2 * 50 * (insulin_remaining(Decimal(60)) - insulin_remaining(Decimal(417)))  # KF 50 at 11:00 in Berlin
         self.assertEqual([dose["id"] for dose in result["prior_doses"]], ["prior"])
         self.assertEqual(Decimal(result["prior_insulin_effect_mgdl"]), prior)
         self.assertEqual(Decimal(result["insulin_effect_mgdl"]), 400 + prior)
@@ -82,7 +83,7 @@ class CalculationTests(unittest.TestCase):
         self.assertEqual(Decimal(result["rapid_units_in_window"]), Decimal(0))
         # 2 IE × KF 50 at 9:00 UTC (11:00 in Berlin) × share acting 60 to 240 min after the dose; a dose
         # whose effect ended before the meal and basal insulin stay out.
-        share = insulin_remaining(60) - insulin_remaining(240)
+        share = insulin_remaining(Decimal(60)) - insulin_remaining(Decimal(240))
         self.assertTrue(Decimal("0.6") < share < Decimal("0.75"))
         self.assertEqual([dose["id"] for dose in result["prior_doses"]], ["old"])
         self.assertAlmostEqual(Decimal(result["prior_insulin_effect_mgdl"]), 2 * share * 50, places=20)
@@ -324,7 +325,7 @@ class CalculationTests(unittest.TestCase):
         self.assertEqual(Decimal(result["carbs_total"]), Decimal(50))
         self.assertEqual(Decimal(result["g0"]), Decimal(100))
         # 10 × (ΔG 20 + 4 × 40 + 1 × 40 × share from 10 to 190 min) / (50 × 40)
-        prior = 40 * (insulin_remaining(10) - insulin_remaining(190))
+        prior = 40 * (insulin_remaining(Decimal(10)) - insulin_remaining(Decimal(190)))
         self.assertAlmostEqual(Decimal(result["factor_units_per_ke"]), 10 * (180 + prior) / 2000, places=20)
 
     def test_manual_window_must_end_after_meal_start(self):

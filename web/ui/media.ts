@@ -1,11 +1,11 @@
 // Photos and voice notes for the meal agent, kept apart from the components that show them.
-import { t } from "./i18n.js";
+import { t } from "./i18n.ts";
 
 export const PHOTO_SIDE = 1568;
 export const RECORD_SECONDS = 120;
 
 // A photo as a JPEG data URL, scaled down so the longer side has at most PHOTO_SIDE pixels.
-export function photoDataURL(file) {
+export function photoDataURL(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error(t("chat.photoUnreadable")));
@@ -17,22 +17,28 @@ export function photoDataURL(file) {
         const canvas = document.createElement("canvas");
         canvas.width = Math.round(image.naturalWidth * scale);
         canvas.height = Math.round(image.naturalHeight * scale);
-        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        const context = canvas.getContext("2d");
+        if (!context) {
+          reject(new Error(t("chat.photoUnreadable")));
+          return;
+        }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
         resolve(canvas.toDataURL("image/jpeg", 0.82));
       };
-      image.src = reader.result;
+      image.src = String(reader.result);
     };
     reader.readAsDataURL(file);
   });
 }
 
-export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+export const canRecord = (): boolean =>
+  typeof navigator.mediaDevices?.getUserMedia === "function" && "MediaRecorder" in window;
 
 // 16 kHz mono PCM WAV as base64: every transcription model reads that.
-function wavBase64(samples, rate) {
+function wavBase64(samples: Float32Array, rate: number): string {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
-  const text = (offset, value) => {
+  const text = (offset: number, value: string) => {
     [...value].forEach((char, index) => {
       view.setUint8(offset + index, char.charCodeAt(0));
     });
@@ -56,12 +62,14 @@ function wavBase64(samples, rate) {
   const bytes = new Uint8Array(buffer);
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 0x8000)
-    binary += String.fromCharCode.apply(null, bytes.subarray(offset, offset + 0x8000));
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
   return btoa(binary);
 }
 
-export async function recordingToWav(blob) {
-  const Context = window.AudioContext || window.webkitAudioContext;
+export async function recordingToWav(blob: Blob): Promise<string> {
+  // Older Safari names it webkitAudioContext.
+  const Context =
+    window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const context = new Context();
   const decoded = await context.decodeAudioData(await blob.arrayBuffer());
   context.close();
@@ -77,9 +85,11 @@ export async function recordingToWav(blob) {
 
 // Starts recording; resolves to a handle whose stop(discard) ends it. onDone gets the blob
 // (or nothing when discarded). Stops by itself after RECORD_SECONDS.
-export async function startRecording(onDone) {
+export async function startRecording(
+  onDone: (recording: Blob | null) => void,
+): Promise<{ stop: (drop?: boolean) => void }> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const chunks = [];
+  const chunks: Blob[] = [];
   const recorder = new MediaRecorder(stream);
   let discard = false;
   const timer = setTimeout(() => stop(), RECORD_SECONDS * 1000);

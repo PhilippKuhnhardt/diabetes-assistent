@@ -1202,7 +1202,6 @@ span.range-high {
 /* A saved entry as a card (web/ui/entry-card.js): header, scrolling body, save button at the bottom. */
 #edit-dialog {
   width: min(480px, calc(100vw - 28px));
-  max-height: min(820px, calc(100vh - 32px));
   max-height: min(820px, calc(100dvh - 32px));
   overflow: hidden;
   border: 1px solid var(--line);
@@ -3623,7 +3622,6 @@ label.chip input {
 /* Meal agent: the chat (web/ui/agent-chat.js) with photos, bubbles and, at the end, the carbs to take over. */
 #agent-dialog {
   width: min(520px, calc(100vw - 28px));
-  height: min(760px, calc(100vh - 32px));
   height: min(760px, calc(100dvh - 32px));
   max-height: none;
   overflow: hidden;

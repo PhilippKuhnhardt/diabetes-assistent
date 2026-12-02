@@ -9,7 +9,7 @@ FROM node:22.23.5-bookworm-slim AS web
 WORKDIR /web
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack enable && pnpm install --frozen-lockfile
-COPY vite.config.js tsconfig.json ./
+COPY vite.config.ts tsconfig.json ./
 COPY web ./web
 RUN pnpm build
 
