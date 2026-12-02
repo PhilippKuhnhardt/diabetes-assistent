@@ -17,17 +17,32 @@ from app.store import db
 db.DB_PATH = Path(tempfile.mkdtemp()) / "app.sqlite3"
 now = datetime.now(UTC).replace(second=0, microsecond=0)
 entries = []
+
+
+def reading(t, i):
+    h = t.hour + t.minute / 60
+    v = 120 + 40 * math.sin(h / 3) + 25 * math.sin(h / 1.3)
+    return {"_id": f"g{i}", "date": int(t.timestamp() * 1000), "type": "sgv", "sgv": int(v), "direction": "Flat"}
+
+
 t = now - timedelta(days=3)
 i = 0
 while t <= now:
-    h = t.hour + t.minute / 60
-    v = 120 + 40 * math.sin(h / 3) + 25 * math.sin(h / 1.3)
-    entries.append(
-        {"_id": f"g{i}", "date": int(t.timestamp() * 1000), "type": "sgv", "sgv": int(v), "direction": "Flat"}
-    )
+    entries.append(reading(t, i))
     t += timedelta(minutes=5)
     i += 1
 entries.reverse()
+
+
+def current_entries():
+    """The sensor keeps sending every 5 minutes, so a long run (tests/e2e/screens.ts) still has a fresh reading."""
+    while True:
+        t = datetime.fromtimestamp(entries[0]["date"] / 1000, UTC) + timedelta(minutes=5)
+        if t > datetime.now(UTC):
+            return entries
+        entries.insert(0, reading(t, f"live{int(t.timestamp())}"))
+
+
 # The fake days are days in Berlin, like the app and the test count them: built in UTC, they slid a day
 # against the test's "yesterday" between midnight in Berlin and midnight UTC (flaky runs 2026-11-26).
 from zoneinfo import ZoneInfo
@@ -127,7 +142,7 @@ class NS(BaseHTTPRequestHandler):
     def do_GET(self):
         p = urllib.parse.urlparse(self.path).path
         if p.endswith(("/entries/sgv.json", "/entries.json")):
-            return self._send(entries)
+            return self._send(current_entries())
         if p.endswith("/treatments.json"):
             return self._send(treat)
         if "profile" in p:
