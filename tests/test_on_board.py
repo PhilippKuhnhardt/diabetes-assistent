@@ -4,7 +4,8 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from app import dosing, episodes, forecast, on_board, split
+from app import calculation, episodes, forecast
+from tests.rules import dosing, on_board, split
 
 
 class CurveTests(unittest.TestCase):
@@ -22,7 +23,7 @@ class CurveTests(unittest.TestCase):
         }
         for minutes, share in expected.items():
             with self.subTest(minutes):
-                self.assertAlmostEqual(float(on_board.insulin_remaining(Decimal(minutes))), float(share), places=2)
+                self.assertAlmostEqual(float(calculation.insulin_remaining(Decimal(minutes))), float(share), places=2)
 
     def test_unknown_insulin_profiles_are_refused(self):
         # The curves live in the core (insulin.rs, with its own test for another profile); Python picks one by key.
@@ -31,7 +32,7 @@ class CurveTests(unittest.TestCase):
         self.assertEqual(insulin.ACTIVE, insulin.InsulinProfile("fiasp", "Fiasp"))
         with unittest.mock.patch.dict("os.environ", {"APP_INSULIN": "nope"}), self.assertRaises(SystemExit):
             insulin._configured()
-        self.assertAlmostEqual(float(on_board.insulin_remaining(Decimal(90))), 0.54, places=2)
+        self.assertAlmostEqual(float(calculation.insulin_remaining(Decimal(90))), 0.54, places=2)
 
     def test_stomach_digests_larger_and_consecutive_meals_slower(self):
         at = datetime(2026, 10, 8, 12, tzinfo=UTC)
@@ -59,8 +60,8 @@ class CurveTests(unittest.TestCase):
         self.assertEqual(on_board.surcharge_remaining(Decimal(150)), Decimal("0.5"))
         self.assertEqual(on_board.surcharge_remaining(Decimal(300)), 0)
         # A fat/protein entry's surcharge acts over 6 h.
-        self.assertEqual(on_board.surcharge_remaining(Decimal(180), on_board.SURCHARGE_MINUTES_FAT), Decimal("0.5"))
-        self.assertEqual(on_board.surcharge_remaining(Decimal(360), on_board.SURCHARGE_MINUTES_FAT), 0)
+        self.assertEqual(on_board.surcharge_remaining(Decimal(180), Decimal(360)), Decimal("0.5"))
+        self.assertEqual(on_board.surcharge_remaining(Decimal(360), Decimal(360)), 0)
 
 
 class OnBoardTests(unittest.TestCase):
@@ -178,7 +179,7 @@ class OnBoardTests(unittest.TestCase):
         result = dosing.suggest("0", self.settings, [{"at": self.now, "sgv": 165}], meal, self.now, on_board=active)
         full = 165 - active["lowering_mgdl"] + active["raising_mgdl"]
         self.assertEqual(Decimal(result["forecast_mgdl"]), full)
-        self.assertEqual(Decimal(result["cautious_forecast_mgdl"]), full - on_board.FORECAST_SPREAD_MGDL)
+        self.assertEqual(Decimal(result["cautious_forecast_mgdl"]), full - Decimal(60))
         # Clearly more than the 0.5 IE of rests that only cancel the bolus (shorter carbs since 2026-10-22: 2 IE;
         # fat surcharge from the meal start since 2026-11-14, a quarter of it has acted by now: 1.5 IE).
         self.assertGreaterEqual(Decimal(result["cautious_entry_units"]), Decimal("1.5"))
@@ -208,7 +209,7 @@ class OnBoardTests(unittest.TestCase):
             Decimal(result["cautious_forecast_mgdl"]),
             max(
                 65 - max(Decimal(0), active["lowering_mgdl"] - active["raising_mgdl"]),
-                Decimal(result["forecast_mgdl"]) - on_board.FORECAST_SPREAD_MGDL,
+                Decimal(result["forecast_mgdl"]) - Decimal(60),
             ),
             places=20,
         )
@@ -402,7 +403,7 @@ class TimelineTests(unittest.TestCase):
         before = [row for row in rows if row["at"] < dose]
         self.assertTrue(all(row["lowering_per_hour"] == 0 for row in before))
         acted = sum(row["lowering_per_hour"] for row in rows) / 12
-        self.assertAlmostEqual(float(acted), 60 * (1 - float(on_board.insulin_remaining(Decimal(335)))), places=3)
+        self.assertAlmostEqual(float(acted), 60 * (1 - float(calculation.insulin_remaining(Decimal(335)))), places=3)
         three_hours = next(row for row in rows if row["at"] == dose + timedelta(hours=3))
         self.assertAlmostEqual(float(three_hours["model_mgdl"]), 150 - 60 * (1 - 0.14), delta=1)
         self.assertTrue(all(row["lowering_per_hour"] >= 0 and row["raising_per_hour"] == 0 for row in rows))
@@ -480,7 +481,7 @@ class CalculatedSurchargeTests(unittest.TestCase):
         from datetime import datetime, timedelta
         from decimal import Decimal
 
-        from app import on_board
+        from tests.rules import on_board
 
         now = datetime(2026, 11, 19, 12, tzinfo=UTC)
         settings = {"timezone": "UTC", "isf_schedule": [], "breakfast_end_minute": 600}

@@ -6,9 +6,10 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
-from app import auth, dosing, episodes, server
+from app import auth, episodes, server
 from app.ingestion import nightscout
 from app.store import db
+from tests.rules import dosing
 
 
 class DosingTests(unittest.TestCase):

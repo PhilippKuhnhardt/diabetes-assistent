@@ -1,5 +1,17 @@
-//! The "BZ prüfen" reminder (app/correction_check.py): high glucose hours after a main meal that
-//! what still acts will not bring down.
+//! The "BZ prüfen" reminder: high glucose hours after a main meal that what still acts will not
+//! bring down.
+//!
+//! Goal: keep an eye on glucose less, so a reminder about as good as one's own judgement is enough. Replayed
+//! on 128 main meals (21.09.–07.11.) with the actual doses moved to the reminder: time in range 80.7 → 81.4 %, above
+//! 180 16.4 → 15.5 %, <70 2.8 → 3.1 %, about 2 reminders a day. The app deciding the dose alone was worse
+//! (76.5 %), so the reminder names the dose help's correction as orientation and the user decides.
+//!
+//! From 90 min until 7.5 h after a main meal, with no open split plan and no rapid insulin in the last
+//! 90 min: glucose at least 160 and the "Wirkt noch" end value (glucose − insulin still acting + carbs and
+//! surcharge still to come) at least 160. Before 2 h only from 180 and rising by 10 per 30 min, or from 200
+//! whatever the trend; earlier and lower is mostly fast absorption, not more carbs. From 2 h the trend no
+//! longer counts (replayed: <70 3.1 → 3.5 %, <54 0.6 → 0.9 %, time in range 81.4 → 81.1 %). At most once
+//! per 90 min.
 
 use crate::calculation::Interpolator;
 use crate::model::{Instant, Reading, Treatment};

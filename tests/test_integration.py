@@ -19,13 +19,14 @@ from typing import ClassVar
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from app import auth, dosing, episodes, forecast, fpe, on_board
+from app import auth, episodes, forecast, fpe
 from app.analysis.night import night_analysis
 from app.common import local_day_range, parse_instant, unit_text
 from app.ingestion import nightscout
 from app.server import Handler
 from app.services import day_view
 from app.store import config, db, marks, mirror
+from tests.rules import dosing, on_board
 
 # The page as the server serves it (built by `pnpm build`).
 DIST = Path(__file__).resolve().parent.parent / "dist"

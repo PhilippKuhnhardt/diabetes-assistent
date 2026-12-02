@@ -63,10 +63,10 @@ export const glInput = (mgdl: number | string | null | undefined): number | "" =
 export const toMgdl = <T extends number | string | null | undefined>(value: T): T | number =>
   value === "" || value == null ? value : mmol ? Math.round(Number(value) * MGDL_PER_MMOL) : Number(value);
 // Input attributes for a glucose field whose limits are given in mg/dL.
-export const glField = (min: number, max: number, step = 1) =>
-  mmol
-    ? { min: Math.round((min / MGDL_PER_MMOL) * 10) / 10, max: Math.round((max / MGDL_PER_MMOL) * 10) / 10, step: 0.1 }
-    : { min, max, step };
+const mmolBound = (mgdl: number | undefined) =>
+  mgdl === undefined ? undefined : Math.round((mgdl / MGDL_PER_MMOL) * 10) / 10;
+export const glField = (min: number | undefined, max: number | undefined, step = 1) =>
+  mmol ? { min: mmolBound(min), max: mmolBound(max), step: 0.1 } : { min, max, step };
 
 // The meal factor (IE per KE from the server) in the display unit: IE/KE, IE/BE or g/IE.
 export const gramsPerIe = units.carbs === "g";

@@ -469,6 +469,16 @@ fn dispatch(name: &str, args: &Value) -> Res<Value> {
             a.opt::<String>("tempo")?.as_deref(),
         )),
 
+        // The defaults the core falls back on, for the server's settings defaults (one source).
+        "settings.defaults" => out(json!({
+            "settings": default_settings(),
+            "low_limit_mgdl": glucose::LOW_MGDL,
+            "high_limit_mgdl": glucose::HIGH_MGDL,
+            "warning_pause_minutes": {
+                "low": glucose_alerts::LOW_PAUSE_MINUTES,
+                "high": glucose_alerts::HIGH_PAUSE_MINUTES,
+            },
+        })),
         "glucose.limits" => out(glucose::limits(
             &a.get::<Settings>("settings")
                 .unwrap_or_else(|_| default_settings()),

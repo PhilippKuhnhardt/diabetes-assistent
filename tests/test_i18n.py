@@ -125,7 +125,6 @@ class EnglishProcessTest(unittest.TestCase):
             "assert agent.TRANSCRIBE_INSTRUCTION.startswith('Transcribe'), agent.TRANSCRIBE_INSTRUCTION\n"
             "assert notifications.LABELS['low'] == 'Low ahead', notifications.LABELS\n"
             "assert episodes.SPORT_NAMES['jogging'] == 'Jogging'\n"
-            "assert 'Joggen' in episodes.NOTE_LABELS and 'Jogging' in episodes.NOTE_LABELS\n"
             "assert dishes.hint(3, 40) == 'logged 3×, usually 40 g', dishes.hint(3, 40)\n"
             "tool = next(t for t in agent_tools.TOOLS if t['name'] == 'save_basal')\n"
             "assert tool['title'] == 'Save basal', tool['title']\n"

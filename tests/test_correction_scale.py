@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import ClassVar
 
-from app import correction_scale
+from tests.rules import correction_scale
 
 MEAL_AT = datetime(2026, 11, 14, 11, 0, tzinfo=UTC)
 MEAL = {"at": MEAL_AT, "role": "meal", "carbs": "80", "insulin": "6", "eventType": "Meal Bolus"}
