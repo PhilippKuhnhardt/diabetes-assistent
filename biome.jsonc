@@ -6,12 +6,16 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["web/**", "tests/e2e/**", "*.js", "*.json", "!dist", "!node_modules"]
+    "includes": ["web/**", "tests/e2e/**", "scripts/**", "*.ts", "*.js", "*.json", "!dist", "!node_modules"]
   },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,
     "lineWidth": 120
+  },
+  "css": {
+    // :global() in the CSS Modules (web/ui/*.module.css).
+    "parser": { "cssModules": true }
   },
   "javascript": {
     "formatter": {
@@ -34,23 +38,5 @@
         "organizeImports": "on"
       }
     }
-  },
-  "overrides": [
-    {
-      // styles.css (about 5,600 lines) is ordered by screen, not by selector weight, and its !important
-      // rules override the hidden attribute and the dark segmented switches on purpose; reordering or
-      // reweighting it without a visual check of every screen would risk the layout for no gain.
-      "includes": ["**/*.css"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noDescendingSpecificity": "off"
-          },
-          "complexity": {
-            "noImportantStyles": "off"
-          }
-        }
-      }
-    }
-  ]
+  }
 }

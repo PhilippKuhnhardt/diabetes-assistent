@@ -3,6 +3,7 @@
 // refresh as window.currentGlucose and a "glucose:update" event.
 import { useEffect, useState } from "preact/hooks";
 import type { PublishedGlucose } from "../types.ts";
+import css from "./glucose.module.css";
 import { t } from "./i18n.ts";
 
 export function GlucoseBadge() {
@@ -14,7 +15,7 @@ export function GlucoseBadge() {
   }, []);
   if (!glucose) return null;
   return (
-    <span class="glucose-badge" data-status={glucose.status} role="status" aria-label={t("glucose.current")}>
+    <span class={css.glucoseBadge} data-status={glucose.status} role="status" aria-label={t("glucose.current")}>
       <strong>{glucose.value}</strong>
       {glucose.trend && <small>{glucose.trend}</small>}
     </span>

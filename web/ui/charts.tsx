@@ -13,6 +13,7 @@ import type {
   TargetBand,
   WindowReading,
 } from "../api.ts";
+import css from "./charts.module.css";
 import { t } from "./i18n.ts";
 import { MINUTE, num, sportNames, timeOnly, UNIT } from "./lib.tsx";
 import { prefs } from "./prefs.ts";
@@ -238,12 +239,12 @@ function EventLanes({
     );
   return shown.map(event => {
     const x = scales.x(Math.max(event.t, view.from));
-    const included = windowIncludes(range, event) ? " is-included" : "";
+    const included = windowIncludes(range, event) ? ` ${css.isIncluded}` : "";
     if (event.kind === "sport") {
       const width = Math.max(4, scales.x(Math.min(event.end, view.to)) - x);
       const top = layout.lanes.sport;
       return (
-        <g key={`sport-${event.t}`} class={`chart-event sport${included}`}>
+        <g key={`sport-${event.t}`} class={`${css.chartEvent} ${css.sport}${included}`}>
           <rect x={x.toFixed(1)} y={top} width={width.toFixed(1)} height="14" rx="4" />
           <text x={(x + 4).toFixed(1)} y={top + 11}>
             {event.label}
@@ -264,9 +265,9 @@ function EventLanes({
     return (
       <g
         key={`${event.kind}-${event.id}`}
-        class={`chart-event ${event.kind}${event.rapid === false ? " non-rapid" : ""}${included}`}
+        class={`${css.chartEvent} ${css[event.kind]}${event.rapid === false ? ` ${css.nonRapid}` : ""}${included}`}
       >
-        <line x1={x.toFixed(1)} y1={y + 9} x2={x.toFixed(1)} y2={layout.plotBottom} class="event-guide" />
+        <line x1={x.toFixed(1)} y1={y + 9} x2={x.toFixed(1)} y2={layout.plotBottom} class={css.eventGuide} />
         <g transform={`translate(${x.toFixed(1)} ${y})`}>{ICONS[event.kind]}</g>
         {showLabel && (
           <text x={(flip ? x - 10 : x + 10).toFixed(1)} y={y + 4} text-anchor={flip ? "end" : undefined}>
@@ -306,7 +307,7 @@ function Handle({
   const label = name === "start" ? t("window.startHandle") : t("window.endHandle");
   return (
     <g
-      class={`window-handle${active ? " is-active" : ""}${snapped ? " is-snapped" : ""}`}
+      class={`${css.windowHandle}${active ? ` ${css.isActive}` : ""}${snapped ? ` ${css.isSnapped}` : ""}`}
       data-handle={name}
       transform={`translate(${scales.x(at).toFixed(1)} 0)`}
       // Only the editor's handles are sliders; the meal card's curve only shows them.
@@ -319,9 +320,9 @@ function Handle({
           }
         : {})}
     >
-      <line class="handle-line" x1="0" y1={layout.plotTop - 6} x2="0" y2={interactive ? 290 : layout.plotBottom} />
+      <line class={css.handleLine} x1="0" y1={layout.plotTop - 6} x2="0" y2={interactive ? 290 : layout.plotBottom} />
       <circle
-        class="handle-dot"
+        class={css.handleDot}
         data-tone={reading?.tone || "none"}
         cx="0"
         cy={dotY.toFixed(1)}
@@ -330,8 +331,8 @@ function Handle({
       />
       {interactive && (
         <>
-          <rect class="handle-hit" x="-24" y="62" width="48" height="262" />
-          <g class="handle-knob">
+          <rect class={css.handleHit} x="-24" y="62" width="48" height="262" />
+          <g class={css.handleKnob}>
             <rect x="-21" y="288" width="42" height="30" rx="15" />
             <path d="M-5 297v12M0 297v12M5 297v12" />
           </g>
@@ -414,7 +415,7 @@ export function GlucoseChart({
     return (
       <rect
         key={band.from}
-        class="target-band"
+        class={css.targetBand}
         x={scales.x(from).toFixed(1)}
         y={scales.y(high).toFixed(1)}
         width={(scales.x(to) - scales.x(from)).toFixed(1)}
@@ -430,7 +431,7 @@ export function GlucoseChart({
     editor ? editor.reading(range[name]) : name === "start" ? range.startGlucose : range.endGlucose;
   return (
     <svg
-      class={`window-chart-svg${interactive ? " is-interactive" : ""}`}
+      class={`${css.windowChartSvg}${interactive ? " is-interactive" : ""}`}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label={label}
@@ -440,17 +441,17 @@ export function GlucoseChart({
           <rect x={left} y="0" width={right - left} height={height} />
         </clipPath>
       </defs>
-      <rect class="plot-bg" x={left} y={plotTop} width={right - left} height={plotBottom - plotTop} />
+      <rect class={css.plotBg} x={left} y={plotTop} width={right - left} height={plotBottom - plotTop} />
       <g clip-path={`url(#${clip})`}>
         {bandRects}
         {grid.map(g => (
-          <line key={g} class="grid" x1={left} x2={right} y1={scales.y(g).toFixed(1)} y2={scales.y(g).toFixed(1)} />
+          <line key={g} class={css.grid} x1={left} x2={right} y1={scales.y(g).toFixed(1)} y2={scales.y(g).toFixed(1)} />
         ))}
-        {limit(prefs.highMgdl, "limit-high")}
-        {limit(prefs.lowMgdl, "limit-low")}
+        {limit(prefs.highMgdl, css.limitHigh)}
+        {limit(prefs.lowMgdl, css.limitLow)}
         {!overview && (
           <rect
-            class="window-shade"
+            class={css.windowShade}
             x={scales.x(range.start).toFixed(1)}
             y={plotTop - 6}
             width={(scales.x(range.end) - scales.x(range.start)).toFixed(1)}
@@ -463,7 +464,7 @@ export function GlucoseChart({
           [range.autoStart ?? range.start, range.autoEnd ?? range.end].map(t => (
             <line
               key={t}
-              class="auto-marker"
+              class={css.autoMarker}
               x1={scales.x(t).toFixed(1)}
               x2={scales.x(t).toFixed(1)}
               y1={plotTop}
@@ -477,7 +478,7 @@ export function GlucoseChart({
             inTo = Math.min(to, range.end);
           if (to <= from) return null;
           return (
-            <g key={band.from} class="sport-band">
+            <g key={band.from} class={css.sportBand}>
               <rect
                 x={scales.x(from).toFixed(1)}
                 y={plotBottom - 7}
@@ -486,7 +487,7 @@ export function GlucoseChart({
               />
               {inTo > inFrom && (
                 <rect
-                  class="is-inside"
+                  class={css.isInside}
                   x={scales.x(inFrom).toFixed(1)}
                   y={plotBottom - 7}
                   width={(scales.x(inTo) - scales.x(inFrom)).toFixed(1)}
@@ -500,12 +501,12 @@ export function GlucoseChart({
         {segments
           .filter(item => item.length > 1)
           .map(item => (
-            <polyline key={item[0]} class="curve" points={item.join(" ")} />
+            <polyline key={item[0]} class={css.curve} points={item.join(" ")} />
           ))}
         {overview
           ? last && (
               <circle
-                class="handle-dot"
+                class={css.handleDot}
                 data-tone={last.tone || "none"}
                 cx={scales.x(last.t).toFixed(1)}
                 cy={scales.y(last.g).toFixed(1)}
@@ -530,7 +531,7 @@ export function GlucoseChart({
       {ticks.map(t => (
         <Fragment key={t}>
           <line
-            class="tick"
+            class={css.tick}
             x1={scales.x(t).toFixed(1)}
             x2={scales.x(t).toFixed(1)}
             y1={plotBottom}
@@ -547,7 +548,7 @@ export function GlucoseChart({
         </text>
       ))}
       {!layout.compact && (
-        <text class="y-unit" x="2" y={plotTop - 16}>
+        <text class={css.yUnit} x="2" y={plotTop - 16}>
           {UNIT.glucose}
         </text>
       )}
@@ -560,7 +561,7 @@ export function DayChart({
   data,
   view,
   clipId,
-  className = "day-overview-chart",
+  className,
   id,
 }: {
   data: DayPayload | null | undefined;
@@ -596,7 +597,7 @@ export function MealChart({ meal, data, compact }: { meal: DayMeal; data: DayPay
     .filter(event => event.effect_from && event.effect_until)
     .map(event => ({ from: new Date(event.effect_from).getTime(), until: new Date(event.effect_until).getTime() }));
   return (
-    <div class="meal-chart-plot" data-meal-id={meal.id} ref={ref}>
+    <div data-meal-id={meal.id} ref={ref}>
       {width > 0 && (
         <GlucoseChart
           layout={compact ? compactLayout(width) : chartLayout(width)}

@@ -1,0 +1,207 @@
+.window-chart-svg {
+  --plot: light-dark(#fbfcfa, #202120);
+  --grid: light-dark(#e3ebe5, #2b2f2c);
+  --label: var(--muted);
+  --curve: light-dark(#267855, #66b58f);
+  --band: light-dark(#dff0e5, #252f29);
+  --shade: light-dark(#17674614, #7bc59f14);
+  --handle: light-dark(#0e4b32, #a4dfbf);
+  --event: light-dark(#50645b, #9bb1a7);
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: inherit;
+}
+.window-chart-svg .plot-bg {
+  fill: var(--plot);
+}
+.window-chart-svg .grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.window-chart-svg :global(.axis),
+.window-chart-svg .tick {
+  stroke: var(--label);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.window-chart-svg text {
+  fill: var(--label);
+  font-size: 11px;
+}
+.window-chart-svg .y-unit {
+  font-size: 10px;
+}
+.window-chart-svg .target-band {
+  fill: var(--band);
+}
+.window-chart-svg .limit-high {
+  stroke: light-dark(#d87a2a, #ac5b0b);
+  stroke-width: 1.6;
+  stroke-dasharray: 7 5;
+}
+.window-chart-svg .limit-low {
+  stroke: light-dark(#cf3b32, #ec574b);
+  stroke-width: 1.6;
+  stroke-dasharray: 7 5;
+}
+.window-chart-svg .curve {
+  fill: none;
+  stroke: var(--curve);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.window-chart-svg .window-shade {
+  fill: var(--shade);
+}
+.window-chart-svg .auto-marker {
+  stroke: var(--label);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.8;
+}
+.window-chart-svg .chart-event {
+  opacity: 0.38;
+}
+.window-chart-svg .chart-event.is-included {
+  opacity: 1;
+}
+.window-chart-svg .chart-event path {
+  fill: none;
+  stroke: var(--event);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.window-chart-svg .chart-event.carbs path {
+  stroke: light-dark(#a1600f, #ca8640);
+}
+.window-chart-svg .chart-event.insulin path {
+  stroke: light-dark(#1f6d9a, #62acdc);
+}
+.window-chart-svg .chart-event.non-rapid path {
+  stroke: var(--label);
+}
+.window-chart-svg .chart-event text {
+  font-size: 10px;
+  font-weight: 650;
+  fill: var(--event);
+}
+.window-chart-svg .event-guide {
+  stroke: var(--event);
+  stroke-width: 1;
+  stroke-dasharray: 1 3;
+  opacity: 0.45;
+}
+.window-chart-svg .sport-band rect {
+  fill: light-dark(#6a4bb326, #ac90ff26);
+}
+.window-chart-svg .chart-event.sport rect {
+  fill: light-dark(#7c5cc433, #9d7eea33);
+  stroke: light-dark(#7c5cc4, #9d7eea);
+  stroke-width: 1;
+}
+.window-chart-svg .handle-line {
+  stroke: var(--handle);
+  stroke-width: 2;
+}
+.window-chart-svg .handle-dot {
+  fill: light-dark(#f4c042, #5b4302);
+  stroke: light-dark(#fff, #18211c);
+  stroke-width: 2;
+}
+.window-chart-svg .handle-dot[data-tone="in-range"] {
+  fill: light-dark(#6fbf73, #22752c);
+}
+.window-chart-svg .handle-dot[data-tone="low"] {
+  fill: light-dark(#e2463c, #e0443a);
+}
+.window-chart-svg .handle-dot[data-tone="high"] {
+  fill: light-dark(#f08a2c, #934f07);
+}
+.window-chart-svg .handle-dot[data-tone="neutral"] {
+  fill: light-dark(#c9d3cd, #3d433f);
+}
+:global(.window-chart) .window-chart-svg {
+  --plot: light-dark(#fbfcfa, #202120);
+  --grid: light-dark(#e3ebe5, #2b2f2c);
+  --label: var(--muted);
+  --curve: light-dark(#267855, #66b58f);
+  --band: light-dark(#dff0e5, #252f29);
+  --shade: light-dark(#17674614, #7bc59f14);
+  --handle: light-dark(#0e4b32, #a4dfbf);
+  --event: light-dark(#50645b, #9bb1a7);
+}
+:global(.window-chart) .handle-knob path {
+  stroke: light-dark(#e9efe9, #292c29);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+:global(.window-chart) .handle-knob path {
+  stroke: var(--green-dark);
+}
+:global(.window-chart) .chart-event.carbs path {
+  stroke: light-dark(#f1b04f, #6c4703);
+}
+:global(.window-chart) .chart-event.insulin path {
+  stroke: light-dark(#7cc5f0, #09597d);
+}
+:global(.window-chart) .window-handle {
+  cursor: ew-resize;
+  outline: none;
+}
+:global(.window-chart) .handle-hit {
+  fill: transparent;
+  touch-action: none;
+}
+:global(.window-chart) .handle-line {
+  opacity: 0.7;
+}
+:global(.window-chart) .window-handle.is-active .handle-line {
+  opacity: 1;
+  stroke-width: 2.5;
+}
+:global(.window-chart) .handle-knob rect {
+  fill: light-dark(#3a4540, #c2cfc9);
+  stroke: light-dark(#8b9a93, #697771);
+  stroke-width: 1.5;
+}
+:global(.window-chart) .handle-knob rect {
+  fill: var(--surface);
+  stroke: light-dark(#8fa69a, #5b7065);
+}
+:global(.window-chart) .window-handle.is-active .handle-knob rect {
+  fill: light-dark(#f4c042, #5b4302);
+  stroke: light-dark(#f4c042, #5b4302);
+}
+:global(.window-chart) .chart-event.carbs path {
+  stroke: light-dark(#b7791f, #af7112);
+}
+:global(.window-chart) .chart-event.insulin path {
+  stroke: light-dark(#2f6fa8, #63a3df);
+}
+:global(.window-chart) .window-handle.is-active .handle-knob path {
+  stroke: light-dark(#1d1708, #faf1dd);
+}
+:global(.window-chart) .window-handle.is-snapped .handle-line {
+  stroke: light-dark(#f4c042, #5b4302);
+}
+:global(.window-chart) .window-handle:focus-visible .handle-knob rect {
+  stroke: light-dark(#7bb995, #337050);
+  stroke-width: 3;
+}
+.window-chart-svg .sport-band rect.is-inside {
+  fill: light-dark(#6a4bb399, #ac90ff99);
+}
+:global(.window-chart) .window-handle.is-active .handle-knob rect {
+  fill: var(--green);
+  stroke: var(--green);
+}
+:global(.window-chart) .window-handle.is-active .handle-knob path {
+  stroke: light-dark(#fff, #18211c);
+}
+:global(.window-chart) .window-handle.is-snapped .handle-line {
+  stroke: light-dark(#d9a441, #79560b);
+}

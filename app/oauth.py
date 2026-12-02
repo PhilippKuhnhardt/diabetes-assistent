@@ -167,7 +167,9 @@ def authorize_page(request: dict, error: str | None = None) -> str:
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="apple-mobile-web-app-title" content="{tr("Tagebuch")}">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/base.css">
+  <link rel="stylesheet" href="/login.css">
 </head>
 <body class="login-page">
   <main class="login-card panel">

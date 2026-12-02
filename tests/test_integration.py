@@ -308,20 +308,20 @@ class IntegrationTests(ServerTestCase):
 
     def test_static_files_revalidate_and_compress(self):
         # Code is cached by the browser and revalidated (ETag, 304); data is never cached.
-        req = urllib.request.Request(self.base + "/styles.css", headers={"Accept-Encoding": "gzip"})
+        req = urllib.request.Request(self.base + "/base.css", headers={"Accept-Encoding": "gzip"})
         with urllib.request.urlopen(req) as response:
             self.assertEqual(response.headers["Cache-Control"], "no-cache")
             self.assertEqual(response.headers["Content-Encoding"], "gzip")
             etag = response.headers["ETag"]
             body = gzip.decompress(response.read())
-        self.assertEqual(body, (DIST / "styles.css").read_bytes())
+        self.assertEqual(body, (DIST / "base.css").read_bytes())
         req = urllib.request.Request(
-            self.base + "/styles.css", headers={"Accept-Encoding": "gzip", "If-None-Match": etag}
+            self.base + "/base.css", headers={"Accept-Encoding": "gzip", "If-None-Match": etag}
         )
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(req)
         self.assertEqual(caught.exception.code, 304)
-        with urllib.request.urlopen(self.base + "/styles.css") as response:
+        with urllib.request.urlopen(self.base + "/base.css") as response:
             self.assertIsNone(response.headers["Content-Encoding"])
             self.assertNotEqual(response.headers["ETag"], etag)
         with urllib.request.urlopen(

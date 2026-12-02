@@ -2,6 +2,7 @@
 // basal is still open today). Choosing hands over to app.tsx, which opens the entry in that mode.
 
 import { t } from "./i18n.ts";
+import css from "./quick-add.module.css";
 
 // Four tiles: the agent, one full manual entry for carbs and insulin (also a
 // correction alone), sport and basal.
@@ -24,20 +25,20 @@ export function QuickAdd({
   onClose: () => void;
 }) {
   return (
-    <div class="quick-add">
-      <div class="quick-add-head">
-        <span class="grab" aria-hidden="true" />
+    <div class={css.quickAdd}>
+      <div class={css.quickAddHead}>
+        <span class={css.grab} aria-hidden="true" />
         <h2>{t("quick.title")}</h2>
         <button type="button" class="quiet" aria-label={t("common.close")} onClick={onClose}>
           ×
         </button>
       </div>
-      <div class="choices">
+      <div class={css.choices}>
         {CHOICES.map(choice => (
           <button
             key={choice.key}
             type="button"
-            class={`choice${choice.main ? " main" : ""}`}
+            class={`${css.choice}${choice.main ? ` ${css.main}` : ""}`}
             data-choice={choice.key}
             onClick={() => onChoose(choice.key)}
           >

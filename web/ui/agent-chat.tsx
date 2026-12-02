@@ -7,6 +7,7 @@ import { Fragment, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AgentJob, AgentSession, AgentView, ConversationRow, Estimate, EstimateResult } from "../api.ts";
 import type { Certainty, Num } from "../types.ts";
+import css from "./agent-chat.module.css";
 import { type Draft, dropDraft, loadDraft, saveDraft } from "./drafts.ts";
 import { GlucoseBadge } from "./glucose.tsx";
 import { t } from "./i18n.ts";
@@ -95,12 +96,12 @@ export function PortionPick({
   ].filter(Boolean);
   return (
     <div class="carb-pick">
-      <div class="carb-pick-value">
+      <div class={css.carbPickValue}>
         <strong>{values.carbs} g</strong>
-        <span class="carb-note">{note.join(" · ")}</span>
+        <span class={css.carbNote}>{note.join(" · ")}</span>
         {children}
       </div>
-      <p class="portion-values">
+      <p class={css.portionValues}>
         {[
           values.fat != null ? t("chat.fat", { grams: values.fat }) : "",
           values.protein != null ? t("chat.protein", { grams: values.protein }) : "",
@@ -109,7 +110,7 @@ export function PortionPick({
           .filter(Boolean)
           .join(" · ")}
       </p>
-      <div class="carb-range">
+      <div class={css.carbRange}>
         <input
           type="range"
           min={low}
@@ -130,7 +131,7 @@ export function PortionPick({
           <button
             key={align}
             type="button"
-            class={`carb-tick ${align}`}
+            class={align === "mid" ? css.carbTick : `${css.carbTick} ${css[align]}`}
             style={align === "mid" ? { left: at(value) } : undefined}
             onClick={() => onChange(value)}
           >
@@ -147,7 +148,7 @@ function EstimateDetails({ estimate }: { estimate: Estimate }) {
   return (
     <>
       {estimate.dish && (
-        <p class="chat-dish">
+        <p class={css.chatDish}>
           {t("common.dish")}: <strong>{estimate.dish.name}</strong>
           {estimate.dish.new && (
             <>
@@ -164,7 +165,7 @@ function EstimateDetails({ estimate }: { estimate: Estimate }) {
         </p>
       )}
       {estimate.history_adjustment_g ? (
-        <p class="chat-note">
+        <p class={css.chatNote}>
           {t("chat.historyAdjustment", {
             grams: (estimate.history_adjustment_g > 0 ? "+" : "−") + Math.abs(estimate.history_adjustment_g),
           })}
@@ -181,7 +182,7 @@ function EstimateDetails({ estimate }: { estimate: Estimate }) {
               .join(" · ") || t("chat.sources")}
           </summary>
           {estimate.items.length > 0 && (
-            <ul class="chat-items">
+            <ul class={css.chatItems}>
               {estimate.items.map(item => (
                 <li key={item.name + item.amount}>
                   <span>
@@ -199,14 +200,14 @@ function EstimateDetails({ estimate }: { estimate: Estimate }) {
             </ul>
           )}
           {estimate.lookups?.length ? (
-            <ul class="chat-lookups">
+            <ul class={css.chatLookups}>
               {estimate.lookups.map(line => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           ) : null}
           {estimate.sources?.length ? (
-            <p class="chat-note">
+            <p class={css.chatNote}>
               {t("chat.sources")}:{" "}
               {estimate.sources.map((source, index) => (
                 <Fragment key={source.url}>
@@ -275,38 +276,38 @@ function Bubbles({
 }) {
   const lastAnswer = conversation.map(row => row.role).lastIndexOf("assistant");
   return (
-    <div class="chat-bubbles" aria-live="polite">
-      {!conversation.length && !busy && <p class="chat-empty">{t("chat.empty")}</p>}
+    <div class={css.chatBubbles} aria-live="polite">
+      {!conversation.length && !busy && <p class={css.chatEmpty}>{t("chat.empty")}</p>}
       {conversation.map((row, index) =>
         row.role === "user" ? (
-          <div key={`me-${index}`} class={`chat-turn me${row.pending ? " pending" : ""}`}>
+          <div key={`me-${index}`} class={`${css.chatTurn} ${css.me}${row.pending ? ` ${css.pending}` : ""}`}>
             {row.photos.length > 0 && (
-              <div class="chat-turn-photos">
+              <div class={css.chatTurnPhotos}>
                 {row.photos.map((photo, n) => (
                   <img key={n} src={photoSrc(session, photo)} alt={t("chat.photo", { n: n + 1 })} />
                 ))}
               </div>
             )}
-            {row.text && <div class="bubble me">{row.text}</div>}
+            {row.text && <div class={`${css.bubble} ${css.me}`}>{row.text}</div>}
           </div>
         ) : index === lastAnswer ? (
-          <div key={`ai-${index}`} class="bubble ai latest">
+          <div key={`ai-${index}`} class={`${css.bubble} ${css.ai} ${css.latest}`}>
             <b>{row.carbs_g} g</b>
             {row.carbs_low_g != null && (
-              <span class="muted">
+              <span class={css.muted}>
                 {" "}
                 · {row.carbs_low_g}–{row.carbs_high_g} g
               </span>
             )}
             {row.reasoning && <p>{row.reasoning}</p>}
-            {row.question && <p class="chat-question">{row.question}</p>}
+            {row.question && <p class={css.chatQuestion}>{row.question}</p>}
             {estimate && <EstimateDetails estimate={estimate} />}
           </div>
         ) : (
-          <div key={`ai-${index}`} class="bubble ai earlier">
+          <div key={`ai-${index}`} class={`${css.bubble} ${css.ai} ${css.earlier}`}>
             <b>{row.carbs_g} g</b>
             {row.carbs_low_g != null && (
-              <span class="muted">
+              <span class={css.muted}>
                 {" "}
                 · {row.carbs_low_g}–{row.carbs_high_g} g
               </span>
@@ -314,7 +315,7 @@ function Bubbles({
           </div>
         ),
       )}
-      {busy && <div class="chat-typing">{t("chat.estimating")}</div>}
+      {busy && <div class={css.chatTyping}>{t("chat.estimating")}</div>}
     </div>
   );
 }
@@ -664,19 +665,19 @@ export function MealChat({
   };
 
   return (
-    <div class="meal-chat">
-      <div class="section-head chat-head">
-        <div class="chat-title">
+    <div class={css.mealChat}>
+      <div class={`section-head ${css.chatHead}`}>
+        <div class={css.chatTitle}>
           <h2 id="agent-dialog-title">{t("entry.food")}</h2>
           <GlucoseBadge />
         </div>
-        <button type="button" class="quiet chat-close" aria-label={t("common.close")} onClick={close}>
+        <button type="button" class={`quiet ${css.chatClose}`} aria-label={t("common.close")} onClick={close}>
           ×
         </button>
       </div>
-      <div class="chat-body" ref={scroller}>
+      <div class={css.chatBody} ref={scroller}>
         {loading ? (
-          <p class="chat-typing">{t("common.loading")}</p>
+          <p class={css.chatTyping}>{t("common.loading")}</p>
         ) : (
           <Bubbles
             conversation={
@@ -690,9 +691,9 @@ export function MealChat({
           />
         )}
       </div>
-      <div class="chat-foot">
+      <div class={css.chatFoot}>
         {picked && estimate && portion != null && (
-          <div class="chat-pick">
+          <div class={css.chatPick}>
             <PortionPick estimate={estimate} portion={portion} previous={previousCarbs} onChange={setPortion}>
               <span class="entry-chips">
                 <FactorChips fast={fast} onFast={setFast} />
@@ -702,7 +703,7 @@ export function MealChat({
           </div>
         )}
         {photos.length > 0 && (
-          <div class="chat-photos" role="group" aria-label={t("chat.nextPhotos")}>
+          <div class={css.chatPhotos} role="group" aria-label={t("chat.nextPhotos")}>
             {photos.map((photo, index) => (
               <figure key={photo.slice(-24) + index}>
                 <img src={photo} alt={t("chat.newPhoto", { n: index + 1 })} />
@@ -718,9 +719,9 @@ export function MealChat({
             ))}
           </div>
         )}
-        <div class="chat-input">
+        <div class={css.chatInput}>
           {photoRoom > 0 && (
-            <label class="round-button" aria-label={t("chat.addPhoto")} title={t("chat.photoTitle")}>
+            <label class={css.roundButton} aria-label={t("chat.addPhoto")} title={t("chat.photoTitle")}>
               <Icon name="camera" />
               <input type="file" accept="image/*" multiple hidden onChange={addPhotos} />
             </label>
@@ -736,14 +737,20 @@ export function MealChat({
             onKeyDown={onKey}
           />
           {estimate && ready ? (
-            <button type="button" class="round-button send" aria-label={t("chat.send")} disabled={busy} onClick={send}>
+            <button
+              type="button"
+              class={`${css.roundButton} ${css.send}`}
+              aria-label={t("chat.send")}
+              disabled={busy}
+              onClick={send}
+            >
               <Icon name="send" />
             </button>
           ) : (
             voice && (
               <button
                 type="button"
-                class="round-button"
+                class={css.roundButton}
                 aria-label={recording ? t("chat.stopRecording") : t("chat.speak")}
                 aria-pressed={Boolean(recording)}
                 onClick={toggleVoice}
@@ -754,22 +761,22 @@ export function MealChat({
           )}
         </div>
         {voiceStatus && (
-          <p class="hint chat-voice" role="status">
+          <p class={`hint ${css.chatVoice}`} role="status">
             {voiceStatus}
           </p>
         )}
         {estimate && ready ? (
           // Words or photos not sent yet: the big button sends them, so a tap on it cannot take the older
           // estimate over and close the chat without them (user request 2026-11-30).
-          <button type="button" class="primary chat-apply" disabled={busy} onClick={send}>
+          <button type="button" class={`primary ${css.chatApply}`} disabled={busy} onClick={send}>
             {t("chat.sendFollowUp")}
           </button>
         ) : estimate ? (
-          <button type="button" class="primary chat-apply" disabled={busy} onClick={apply}>
+          <button type="button" class={`primary ${css.chatApply}`} disabled={busy} onClick={apply}>
             {t("chat.apply", { grams: picked?.carbs })}
           </button>
         ) : (
-          <button type="button" class="primary chat-apply" disabled={busy || loading} onClick={send}>
+          <button type="button" class={`primary ${css.chatApply}`} disabled={busy || loading} onClick={send}>
             {busy ? t("chat.estimating") : t("chat.estimateButton")}
           </button>
         )}

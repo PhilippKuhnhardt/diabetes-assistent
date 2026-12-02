@@ -9,6 +9,7 @@ import type { Num } from "../types.ts";
 import { t } from "./i18n.ts";
 import { glNum, names, num, sportNames, timeOnly, UNIT } from "./lib.tsx";
 import { Segments } from "./meal-fields.tsx";
+import css from "./sport.module.css";
 import { glInput, mmol, toMgdl } from "./units.ts";
 
 /** What the sport parts read from a session (a timeline item or a saved entry). */
@@ -126,7 +127,7 @@ export function SportEffectFields({
         ]}
       />
       {fields.effectMode === "own" && (
-        <span class="card-number wide">
+        <span class={`card-number ${css.wide}`}>
           <input
             name="sport_effect_mgdl"
             inputmode={mmol ? "decimal" : "numeric"}
@@ -160,7 +161,7 @@ export function SportEffectFields({
             ]}
           />
           {fields.minutesMode === "own" && (
-            <span class="card-number wide">
+            <span class={`card-number ${css.wide}`}>
               <input
                 name="sport_hours"
                 inputmode="decimal"
@@ -185,7 +186,7 @@ export function SportShares({ item }: { item: SportItem }) {
   if (!total) return <p class="hint sport-shares-none">{t("sport.sharesNone")}</p>;
   const rest = change(item.sport_rest_mgdl);
   return (
-    <div class="card-group sport-shares">
+    <div class={`card-group ${css.sportShares}`}>
       <div class="card-group-head">
         <b>{t("sport.sharesTitle")}</b>
         {item.sport_effect_until && <small>{t("sport.untilClock", { time: timeOnly(item.sport_effect_until) })}</small>}
@@ -203,7 +204,7 @@ export function SportShares({ item }: { item: SportItem }) {
             <b>{signedMgdl(rest)}</b>
           </li>
         )}
-        <li class="is-total">
+        <li class={css.isTotal}>
           <span>{t("sport.total")}</span>
           <b>
             {signedMgdl(total)} {UNIT.glucose}

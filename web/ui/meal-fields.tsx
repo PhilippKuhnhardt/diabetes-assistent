@@ -8,6 +8,7 @@ import type { ComponentChildren } from "preact";
 import type { Certainty, Num } from "../types.ts";
 import { t } from "./i18n.ts";
 import { gl, glNum, num } from "./lib.tsx";
+import css from "./meal-fields.module.css";
 
 // KH-Sicherheit is a three-stop slider (unsure, roughly known, weighed) that starts in the middle.
 export const CERTAINTY_LEVELS: Certainty[] = ["unsure", "known", "weighed"];
@@ -28,7 +29,7 @@ export function CertaintySlider({
   onCommit?: () => void;
 }) {
   return (
-    <span class="certainty-slider" data-level={CERTAINTY_LEVELS[level]}>
+    <span class={css.certaintySlider} data-level={CERTAINTY_LEVELS[level]}>
       <input
         type="range"
         name="certainty_level"
@@ -40,7 +41,7 @@ export function CertaintySlider({
         onInput={event => onChange(Number(event.currentTarget.value))}
         onChange={() => onCommit?.()}
       />
-      <output class="certainty-label">{CERTAINTY_SLIDER_LABELS[level]}</output>
+      <output class={css.certaintyLabel}>{CERTAINTY_SLIDER_LABELS[level]}</output>
     </span>
   );
 }
@@ -58,7 +59,7 @@ const FactorChip = ({
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) => (
-  <label class="chip chip-toggle factor-chip" title={title}>
+  <label class={`chip chip-toggle ${css.factorChip}`} title={title}>
     <input
       type="checkbox"
       name={name}
@@ -95,7 +96,7 @@ export function Segments<K extends string>({
   disabled?: boolean;
 }) {
   return (
-    <div class="segments" role="group" aria-label={label}>
+    <div class={css.segments} role="group" aria-label={label}>
       {options.map(([key, text]) => (
         <button
           key={key}
@@ -167,7 +168,7 @@ export function SurchargeChoice({
   onChange: (mode: SurchargeMode) => void;
 }) {
   return (
-    <div class="card-group meal-surcharge">
+    <div class={`card-group ${css.mealSurcharge}`}>
       <div class="card-group-head">
         <b>{t("surcharge.title")}</b>
         <small>

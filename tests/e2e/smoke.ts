@@ -1,6 +1,7 @@
 // Click test of the app shell in a real browser (CI: .github/workflows/tests.yml).
 // Needs tests/e2e/server.py running (fake Nightscout + app on http://127.0.0.1:8765).
 // Phone and desktop: navigation, "+" with each choice, a saved entry as a card, settings pages.
+// Classes of the components' CSS Modules read <module>_<class> in the page (vite.config.ts), e.g. .day_history-meal.
 import { type Browser, type BrowserContextOptions, chromium, devices, type Page } from "playwright";
 
 const BASE = process.env.APP_URL || "http://127.0.0.1:8765";
@@ -20,15 +21,14 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
   const compact = name === "phone";
 
   check(await page.isVisible(".appnav"), `${name}: navigation visible`);
-  check(!(await page.isVisible(".tabs")), `${name}: old tabs hidden`);
 
   if (!compact) await doseHelp(page, name);
 
   for (const choice of ["meal", "manual", "exercise", "basal"]) {
     await page.click("#nav-add");
-    await page.waitForSelector("#add-dialog[open] .choice");
-    check((await page.$$(".choice")).length === 4, `${name}: "+" offers 4 choices`);
-    await page.click(`.choice[data-choice=${choice}]`);
+    await page.waitForSelector("#add-dialog[open] .quick-add_choice");
+    check((await page.$$(".quick-add_choice")).length === 4, `${name}: "+" offers 4 choices`);
+    await page.click(`.quick-add_choice[data-choice=${choice}]`);
     check(
       !(await page.evaluate(() => (document.querySelector("#add-dialog") as HTMLDialogElement).open)),
       `${name}: choice ${choice} closes "+"`,
@@ -57,10 +57,10 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
     `${name}: the chart shows 6 h`,
   );
   await page.click("[data-overview-hours='3']");
-  check((await page.$$(".meal-today")).length > 0, `${name}: Heute lists today's meals`);
+  check((await page.$$(".today_meal-today")).length > 0, `${name}: Heute lists today's meals`);
   // A long meal row must not widen the page (iPhone report 2026-11-18).
   await page.evaluate(() => {
-    (document.querySelector(".meal-today span") as HTMLElement).textContent =
+    (document.querySelector(".today_meal-today span") as HTMLElement).textContent =
       "128 g · 11 IE · + 1 Snack · Abendessen lang";
   });
   check(
@@ -68,28 +68,28 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
     `${name}: Heute fits the screen width`,
   );
   // A meal row unfolds to its single entries; each opens its card.
-  const head = page.locator(".meal-today").first();
+  const head = page.locator(".today_meal-today").first();
   if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
-  check(await page.isVisible(".meal-today-entry >> nth=0"), `${name}: a meal of Heute unfolds to its entries`);
-  await page.click(".meal-today-entry:not([disabled]) >> nth=0");
-  await page.waitForSelector("#edit-dialog[open] .entry-sheet");
+  check(await page.isVisible(".today_meal-today-entry >> nth=0"), `${name}: a meal of Heute unfolds to its entries`);
+  await page.click(".today_meal-today-entry:not([disabled]) >> nth=0");
+  await page.waitForSelector("#edit-dialog[open] .entry-card_entry-sheet");
   check(true, `${name}: an entry of a meal in Heute opens its card`);
   // An entry of the last 3 h opens its card from its chip, and a carb entry outside every meal has its own
   // row in today's meals (user report 2026-12-01: a 7 g snack after dinner could not be edited).
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
-  await page.click("#day-overview-recent button.recent-chip >> nth=0");
-  await page.waitForSelector("#edit-dialog[open] .entry-sheet");
+  await page.click("#day-overview-recent button.today_recent-chip >> nth=0");
+  await page.waitForSelector("#edit-dialog[open] .entry-card_entry-sheet");
   check(true, `${name}: a chip of the last 3 h opens its card`);
   if (await page.evaluate(() => Boolean(document.querySelector(".loose-today")))) {
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
     await page.click(".loose-today >> nth=0");
-    await page.waitForSelector("#edit-dialog[open] .entry-sheet");
+    await page.waitForSelector("#edit-dialog[open] .entry-card_entry-sheet");
     check(true, `${name}: a carb entry outside every meal opens its card from today's meals`);
   }
   // Insulin on top of a meal of today: the card hands over to the manual entry at now.
-  await page.click("#edit-dialog .card-dose button");
+  await page.click("#edit-dialog .entry-card_card-dose button");
   await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
   check(
     (await page.getAttribute("#entry-drawer", "data-quick")) === "manual",
@@ -101,12 +101,12 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
   await page.click("[data-nav=history]");
   check(await page.isVisible(".review-panel"), `${name}: Verlauf shows the day`);
   await history(page, name);
-  await page.click("#timeline .history-more-entries >> nth=0");
-  const card = await page.$("#timeline .history-meal .edit-entry:visible");
+  await page.click("#timeline .day_history-more-entries >> nth=0");
+  const card = await page.$("#timeline .day_history-meal .edit-entry:visible");
   check(Boolean(card), `${name}: a saved entry has a card button`);
   if (card) {
     await card.click();
-    await page.waitForSelector("#edit-dialog[open] .entry-sheet");
+    await page.waitForSelector("#edit-dialog[open] .entry-card_entry-sheet");
     check(true, `${name}: entry card opens`);
     await page.keyboard.press("Escape");
   }
@@ -122,7 +122,7 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
     check(await page.isVisible("#settings-index"), `${name}: settings list visible`);
     await page.click("[data-settings-open] >> text=Spritzhilfe");
     check(await page.isVisible("[name=dose_target_mgdl]"), `${name}: settings page Spritzhilfe`);
-    check(await page.isVisible(".settings-save"), `${name}: save button on a model page`);
+    check(await page.isVisible(".settings_settings-save"), `${name}: save button on a model page`);
     // "Gültig ab" and "Uhrzeit" sit side by side without overlapping (iPhone report 2026-11-26).
     check(
       await page.evaluate(() => {
@@ -141,7 +141,7 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
     check(await page.isVisible("#logout-form"), `${name}: Abmelden on the settings list`);
     // "Darstellung": dark holds over a reload, "System" removes the choice again.
     await page.click("[data-settings-open=theme]");
-    await page.click(".theme-switch button >> text=Dunkel");
+    await page.click(".theme_theme-switch button >> text=Dunkel");
     await page.reload();
     await page.waitForSelector(".appnav-item.active");
     check(
@@ -150,7 +150,7 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
     );
     await page.click("[data-nav=settings]");
     await page.click("[data-settings-open=theme]");
-    await page.click(".theme-switch button >> text=System");
+    await page.click(".theme_theme-switch button >> text=System");
     check(await page.evaluate(() => !document.documentElement.dataset.theme), `${name}: System follows the device`);
     await page.click("#settings-back");
   } else {
@@ -173,12 +173,12 @@ async function run(browser: Browser, name: string, options: BrowserContextOption
 async function doseHelp(page: Page, name: string) {
   const form = "#entry-form";
   await page.fill(`${form} [name=carbs]`, "60");
-  await page.waitForSelector("#dose-result .ds-range");
-  check(await page.isVisible("#dose-result .ds-pill"), `${name}: the slider shows where glucose lands`);
-  const readout = () => page.$eval("#dose-result .ds-dose strong", node => node.firstChild?.textContent);
-  const max = await page.getAttribute("#dose-result .ds-range", "max");
+  await page.waitForSelector("#dose-result .dose_ds-range");
+  check(await page.isVisible("#dose-result .dose_ds-pill"), `${name}: the slider shows where glucose lands`);
+  const readout = () => page.$eval("#dose-result .dose_ds-dose strong", node => node.firstChild?.textContent);
+  const max = await page.getAttribute("#dose-result .dose_ds-range", "max");
   await page.$eval(
-    "#dose-result .ds-range",
+    "#dose-result .dose_ds-range",
     (range, value) => {
       (range as HTMLInputElement).value = String(value);
       range.dispatchEvent(new Event("input", { bubbles: true }));
@@ -186,7 +186,7 @@ async function doseHelp(page: Page, name: string) {
     max,
   );
   await page.waitForFunction(
-    value => (document.querySelector("#dose-result .ds-range") as HTMLInputElement).value === value,
+    value => (document.querySelector("#dose-result .dose_ds-range") as HTMLInputElement).value === value,
     max,
   );
   const units = await page.inputValue(`${form} [name=insulin]`);
@@ -195,19 +195,19 @@ async function doseHelp(page: Page, name: string) {
     `${name}: moving the slider fills the insulin field`,
   );
   // "0" beside the slider: no insulin with one tap, a second tap goes back to the recommendation.
-  await page.click("#dose-result .ds-zero");
+  await page.click("#dose-result .dose_ds-zero");
   check(
     (await readout()) === "0" &&
       (await page.inputValue(`${form} [name=insulin]`)) === "0" &&
-      (await page.getAttribute("#dose-result .ds-zero", "aria-pressed")) === "true",
+      (await page.getAttribute("#dose-result .dose_ds-zero", "aria-pressed")) === "true",
     `${name}: "0" chooses no insulin`,
   );
   // Before today's basal is given it rides along on the button ("… + Basal 17 IE"), depending on the hour.
   const label = ((await page.textContent("#entry-submit")) ?? "").replace(/ \+ Basal [\d,]+ IE/, "");
   check(label.includes("speichern") && !label.includes("IE"), `${name}: "0" saves without insulin (${label})`);
-  await page.click("#dose-result .ds-zero");
+  await page.click("#dose-result .dose_ds-zero");
   check(
-    (await page.getAttribute("#dose-result .ds-zero", "aria-pressed")) === "false" &&
+    (await page.getAttribute("#dose-result .dose_ds-zero", "aria-pressed")) === "false" &&
       (await page.inputValue(`${form} [name=insulin]`)) !== "0",
     `${name}: a second tap on "0" goes back`,
   );
@@ -219,7 +219,7 @@ async function doseHelp(page: Page, name: string) {
   await page.fill(`${form} [name=insulin]`, "");
   await page.fill(`${form} [name=carbs]`, "");
   await page.waitForFunction(
-    () => !document.querySelector("#dose-result .dose-heading")?.textContent?.includes("Empfehlung"),
+    () => !document.querySelector("#dose-result .dose_dose-heading")?.textContent?.includes("Empfehlung"),
   );
   check(true, `${name}: no carbs, no meal recommendation`);
 }
@@ -276,8 +276,8 @@ async function saving(page: Page, name: string) {
 // An unfinished entry comes back after a reload, and closing it asks first (user report 2026-11-28).
 async function entryDraft(page: Page, name: string) {
   await page.click("#nav-add");
-  await page.waitForSelector("#add-dialog[open] .choice");
-  await page.click(".choice[data-choice=manual]");
+  await page.waitForSelector("#add-dialog[open] .quick-add_choice");
+  await page.click(".quick-add_choice[data-choice=manual]");
   await page.fill("#entry-form [name=carbs]", "42");
   await page.reload();
   await page.waitForFunction(() => document.body.classList.contains("entry-open"));
@@ -319,13 +319,13 @@ async function offline(page: Page, name: string) {
   await toastSays(page, "bleibt auf dem Gerät");
   check(await page.isVisible("#offline-banner"), `${name}: offline banner shown`);
   check(
-    ((await page.textContent("#unsent-host .unsent")) ?? "").includes("15 g · 1,5 IE"),
+    ((await page.textContent("#unsent-host .unsent_unsent")) ?? "").includes("15 g · 1,5 IE"),
     `${name}: the unsent entry is listed`,
   );
   await page.context().setOffline(false);
   await page.click("#unsent-host .banner-action >> text=Senden");
   await toastSays(page, "Eintrag gespeichert");
-  check(!(await page.$("#unsent-host .unsent")), `${name}: a sent entry leaves the list`);
+  check(!(await page.$("#unsent-host .unsent_unsent")), `${name}: a sent entry leaves the list`);
   await page.waitForFunction(() => (document.querySelector("#offline-banner") as HTMLElement).hidden);
   check(true, `${name}: the banner goes once the server answers`);
   // The form still holds it; saving it again finds the same event id and stores nothing twice.
@@ -335,16 +335,16 @@ async function offline(page: Page, name: string) {
 
 // The meal card (web/ui/entry-card.tsx) saves through the server (/api/entry/edit), which checks it.
 async function editMeal(page: Page, name: string) {
-  const more = page.locator("#timeline .history-more-entries").first();
+  const more = page.locator("#timeline .day_history-more-entries").first();
   if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
-  const card = page.locator("#timeline .history-meal .edit-entry").first();
+  const card = page.locator("#timeline .day_history-meal .edit-entry").first();
   await card.click();
-  await page.waitForSelector("#edit-dialog[open] .entry-sheet");
+  await page.waitForSelector("#edit-dialog[open] .entry-card_entry-sheet");
   const carbs = page.locator("#edit-dialog [aria-label='Kohlenhydrate in g']");
   const before = await carbs.inputValue();
   await carbs.fill("0");
   await page.fill("#edit-dialog [aria-label='Insulin in IE']", "0");
-  await page.click("#edit-dialog .card-foot .primary");
+  await page.click("#edit-dialog .entry-card_card-foot .primary");
   await toastSays(page, "Bitte Kohlenhydrate, Insulin oder beides eintragen.");
   check(
     await page.evaluate(() => (document.querySelector("#edit-dialog") as HTMLDialogElement).open),
@@ -356,7 +356,7 @@ async function editMeal(page: Page, name: string) {
     asked = dialog.message();
     dialog.dismiss();
   });
-  await page.click("#edit-dialog .card-head .quiet");
+  await page.click("#edit-dialog .entry-card_card-head .quiet");
   check(
     asked.startsWith("Daten gehen verloren") &&
       (await page.evaluate(() => (document.querySelector("#edit-dialog") as HTMLDialogElement).open)),
@@ -364,7 +364,7 @@ async function editMeal(page: Page, name: string) {
   );
   await carbs.fill(String(Number(before) + 5));
   await page.fill("#edit-dialog [aria-label='Insulin in IE']", "2");
-  await page.click("#edit-dialog .card-foot .primary");
+  await page.click("#edit-dialog .entry-card_card-foot .primary");
   await toastSays(page, "Änderung in Nightscout gespeichert");
   check(
     !(await page.evaluate(() => (document.querySelector("#edit-dialog") as HTMLDialogElement).open)),
@@ -384,7 +384,7 @@ async function reviewDay(page: Page, name: string) {
   await page.click("[data-nav=history]");
   await page.waitForSelector("#check-day");
   const day = await page.$eval(
-    ".week-panel.is-current .week-day[aria-current=date]",
+    ".day_week-panel.is-current .day_week-day[aria-current=date]",
     el => (el as HTMLElement).dataset.day,
   );
   check(
@@ -393,7 +393,7 @@ async function reviewDay(page: Page, name: string) {
   );
   check(!(await page.$("#timeline .entry-check")), `${name}: entries outside the meals need no check`);
   await page.click("#check-day");
-  await page.waitForSelector("#review-summary.is-ok");
+  await page.waitForSelector("#review-summary.day_is-ok");
   check(!(await page.$("#check-day")), `${name}: "Tag als geprüft markieren" checks the whole day`);
 }
 
@@ -401,30 +401,30 @@ async function reviewDay(page: Page, name: string) {
 // where its effect lands; "Passt" checks a meal.
 // A sideways swipe over the week strip: the row scrolls and snaps; dx > 0 goes back a week.
 async function swipeWeek(page: Page, dx: number) {
-  const before = await page.textContent(".week-head span");
+  const before = await page.textContent(".day_week-head span");
   await page.$eval(
-    ".week-track",
+    ".day_week-track",
     (track, dx) => track.scrollTo({ left: track.scrollLeft - Math.sign(dx) * track.clientWidth }),
     dx,
   );
-  await page.waitForFunction(text => document.querySelector(".week-head span")?.textContent !== text, before);
+  await page.waitForFunction(text => document.querySelector(".day_week-head span")?.textContent !== text, before);
   await page.waitForFunction(() => {
-    const track = document.querySelector(".week-track") as HTMLElement;
+    const track = document.querySelector(".day_week-track") as HTMLElement;
     return Math.abs(track.scrollLeft - track.clientWidth) < 2;
   });
 }
 
 async function history(page: Page, name: string) {
-  await page.waitForSelector(".week-panel.is-current .week-day");
-  const shown = await page.getAttribute(".week-day[aria-current=date]", "data-day");
+  await page.waitForSelector(".day_week-panel.is-current .day_week-day");
+  const shown = await page.getAttribute(".day_week-day[aria-current=date]", "data-day");
   await swipeWeek(page, 120);
   check(
-    !(await page.$(`.week-panel.is-current .week-day[data-day="${shown}"]`)),
+    !(await page.$(`.day_week-panel.is-current .day_week-day[data-day="${shown}"]`)),
     `${name}: a swipe to the right shows the week before`,
   );
   await swipeWeek(page, -120);
   check(
-    !!(await page.$(`.week-panel.is-current .week-day[data-day="${shown}"]`)),
+    !!(await page.$(`.day_week-panel.is-current .day_week-day[data-day="${shown}"]`)),
     `${name}: a swipe to the left comes back`,
   );
   // The fake data has a sport session yesterday and a sensor gap two days ago (days in Berlin, like the app).
@@ -437,39 +437,43 @@ async function history(page: Page, name: string) {
       return date.toISOString().slice(0, 10);
     }, days);
   const pickDay = async (day: string) => {
-    const button = `.week-panel.is-current .week-day[data-day="${day}"]`;
+    const button = `.day_week-panel.is-current .day_week-day[data-day="${day}"]`;
     // A week still loading shows empty placeholders without days.
-    while (!((await page.waitForSelector(".week-panel.is-current .week-day[data-day]")) && (await page.$(button)))) {
-      const first = await page.getAttribute(".week-panel.is-current .week-day >> nth=0", "data-day");
+    while (
+      !((await page.waitForSelector(".day_week-panel.is-current .day_week-day[data-day]")) && (await page.$(button)))
+    ) {
+      const first = await page.getAttribute(".day_week-panel.is-current .day_week-day >> nth=0", "data-day");
       await page.click(day < (first ?? "") ? ".week-prev" : ".week-next");
       await page.waitForFunction(
         before =>
-          (document.querySelector(".week-panel.is-current .week-day") as HTMLElement | null)?.dataset.day !== before,
+          (document.querySelector(".day_week-panel.is-current .day_week-day") as HTMLElement | null)?.dataset.day !==
+          before,
         first,
       );
     }
     await page.click(button);
-    await page.waitForSelector(`.week-panel.is-current .week-day[data-day="${day}"][aria-current=date]`);
+    await page.waitForSelector(`.day_week-panel.is-current .day_week-day[data-day="${day}"][aria-current=date]`);
   };
   const gapDay = await daysAgo(2);
   await pickDay(gapDay);
   check(
-    (await page.getAttribute(`.week-panel.is-current .week-day[data-day="${gapDay}"]`, "data-state")) === "open",
+    (await page.getAttribute(`.day_week-panel.is-current .day_week-day[data-day="${gapDay}"]`, "data-state")) ===
+      "open",
     `${name}: the day with the sensor gap has an open task`,
   );
-  await page.waitForSelector(".history-tasks a");
+  await page.waitForSelector(".day_history-tasks a");
   check(true, `${name}: a day with an open task lists it`);
   await pickDay(await daysAgo(1));
-  await page.waitForSelector("#timeline .history-sport");
-  await page.click("#timeline .history-sport");
-  await page.waitForSelector("#edit-dialog[open] .sport-shares li");
+  await page.waitForSelector("#timeline .day_history-sport");
+  await page.click("#timeline .day_history-sport");
+  await page.waitForSelector("#edit-dialog[open] .sport_sport-shares li");
   check(true, `${name}: a sport session shows where its effect lands`);
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !(document.querySelector("#edit-dialog") as HTMLDialogElement).open);
   // A finger-stick reading's delete button sits on the reading's line (bug 2026-11-29: it wrapped below the time).
-  const fingerRow = page.locator("#timeline .history-entry-row.with-action").first();
+  const fingerRow = page.locator("#timeline .day_history-entry-row.day_with-action").first();
   if (!(await fingerRow.isVisible()))
-    await page.locator("#timeline .history-meal:has(.with-action) .history-more-entries").first().click();
+    await page.locator("#timeline .day_history-meal:has(.day_with-action) .day_history-more-entries").first().click();
   const [rowTime, rowButton] = await Promise.all([
     fingerRow.locator("time").boundingBox(),
     fingerRow.locator(".delete-treatment").boundingBox(),
@@ -481,16 +485,16 @@ async function history(page: Page, name: string) {
       rowTime.y < rowButton.y + rowButton.height,
     `${name}: a finger reading's delete button sits on its line`,
   );
-  const check0 = page.locator("#timeline .window-check").first();
+  const check0 = page.locator("#timeline .day_window-check").first();
   const was = await check0.getAttribute("aria-pressed");
   await check0.click();
   await page.waitForFunction(
-    before => document.querySelector("#timeline .window-check")?.getAttribute("aria-pressed") !== before,
+    before => document.querySelector("#timeline .day_window-check")?.getAttribute("aria-pressed") !== before,
     was,
   );
-  await page.locator("#timeline .window-check").first().click();
+  await page.locator("#timeline .day_window-check").first().click();
   await page.waitForFunction(
-    before => document.querySelector("#timeline .window-check")?.getAttribute("aria-pressed") === before,
+    before => document.querySelector("#timeline .day_window-check")?.getAttribute("aria-pressed") === before,
     was,
   );
   check(true, `${name}: "Passt" checks a meal and takes it back`);
@@ -511,7 +515,7 @@ function widerThanScreen(page: Page) {
         return (
           box.width &&
           box.right > limit &&
-          !el.closest(".week-track") &&
+          !el.closest(".day_week-track") &&
           ![...el.children].some(child => child.getBoundingClientRect().right > limit)
         );
       })
@@ -575,38 +579,41 @@ async function clickNav(page: Page, nav: string) {
 // Verlauf's day (web/ui/day.tsx): no day chart, effects or night any more, a meal excluded and counted again,
 // and the window editor: dragging, nudging, saving and going back to the standard window.
 async function review(page: Page, name: string) {
-  await page.waitForSelector("#timeline .history-meal");
+  await page.waitForSelector("#timeline .day_history-meal");
   check(
     !(await page.$(".history-more, #review-chart, #effects-card, #night-card")),
     `${name}: Verlauf has no day chart, effects or night`,
   );
-  const more = page.locator("#timeline .history-meal:has(.exclude-meal) .history-more-entries").first();
+  const more = page.locator("#timeline .day_history-meal:has(.lib_exclude-meal) .day_history-more-entries").first();
   if (!(await more.count())) {
-    const all = page.locator("#timeline .history-more-entries");
+    const all = page.locator("#timeline .day_history-more-entries");
     for (let i = 0; i < (await all.count()); i++)
       if ((await all.nth(i).getAttribute("aria-expanded")) !== "true") await all.nth(i).click();
   } else if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
-  const exclude = "#timeline .exclude-meal";
+  const exclude = "#timeline .lib_exclude-meal";
   const before = await page.$eval(exclude, button => button.getAttribute("aria-pressed"));
   await page.click(`${exclude} >> nth=0`);
   await page.waitForFunction(
-    was => document.querySelector("#timeline .exclude-meal")?.getAttribute("aria-pressed") !== was,
+    was => document.querySelector("#timeline .lib_exclude-meal")?.getAttribute("aria-pressed") !== was,
     before,
   );
   await page.click(`${exclude} >> nth=0`);
   await page.waitForFunction(
-    was => document.querySelector("#timeline .exclude-meal")?.getAttribute("aria-pressed") === was,
+    was => document.querySelector("#timeline .lib_exclude-meal")?.getAttribute("aria-pressed") === was,
     before,
   );
   check(true, `${name}: a meal in the day is excluded and counted again`);
 
-  await page.waitForSelector("#timeline .meal-chart-plot svg");
+  await page.waitForSelector("#timeline [data-meal-id] svg");
   check(true, `${name}: a meal shows its curve`);
   await page.click("#timeline .open-window-editor >> nth=0");
   await page.waitForSelector("#window-dialog[open] #window-chart svg");
-  const endTime = () => page.$eval("#window-summary .window-facts div:nth-child(2) strong", node => node.textContent);
+  const endTime = () =>
+    page.$eval("#window-summary .day_window-facts div:nth-child(2) strong", node => node.textContent);
   const end = await endTime();
-  const box = await page.locator("#window-chart .window-handle[data-handle=end] .handle-line").boundingBox();
+  const box = await page
+    .locator("#window-chart .charts_window-handle[data-handle=end] .charts_handle-line")
+    .boundingBox();
   if (!box) throw new Error("the end handle has no box");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -615,7 +622,7 @@ async function review(page: Page, name: string) {
   check((await endTime()) !== end, `${name}: dragging moves the window end`);
   await page.click("[data-window-handle=start]");
   await page.click("[data-nudge='5']");
-  await page.waitForSelector("#window-summary .window-state b");
+  await page.waitForSelector("#window-summary .day_window-state b");
   check(
     (await page.getAttribute("[data-window-handle=start]", "aria-pressed")) === "true",
     `${name}: the start handle is selected`,
@@ -623,7 +630,7 @@ async function review(page: Page, name: string) {
   await page.click("#save-window");
   await toastSays(page, "Zeitraum gespeichert");
   await page.waitForSelector("#window-dialog", { state: "detached" });
-  await page.waitForSelector("#timeline .day-meal-window:has-text('manuell')");
+  await page.waitForSelector("#timeline .day_day-meal-window:has-text('manuell')");
   check(true, `${name}: a saved window shows as manual`);
   await page.click("#timeline .open-window-editor >> nth=0");
   await page.waitForSelector("#window-dialog[open] #window-chart svg");
@@ -631,10 +638,10 @@ async function review(page: Page, name: string) {
   await page.click("#save-window");
   await toastSays(page, "Standardzeitraum wiederhergestellt");
   await page.waitForFunction(
-    () => !document.querySelector("#timeline .day-meal-window")?.textContent?.includes("manuell"),
+    () => !document.querySelector("#timeline .day_day-meal-window")?.textContent?.includes("manuell"),
   );
   check(true, `${name}: the standard window comes back`);
-  await page.waitForSelector("#timeline .history-meal .window-check[aria-pressed=true]");
+  await page.waitForSelector("#timeline .day_history-meal .day_window-check[aria-pressed=true]");
   check(true, `${name}: a window saved in the editor counts as checked`);
 }
 
@@ -642,10 +649,13 @@ async function review(page: Page, name: string) {
 // another period, Automatik and Gerichte, and a calculation opening its day (then reviewed there).
 async function analysis(page: Page, name: string) {
   await page.waitForSelector("#calculations .open-meal-day");
-  check((await page.$$("#summary .miss-row")).length === 3, `${name}: Werte shows the miss of three meal kinds`);
+  check(
+    (await page.$$("#summary .analysis_miss-row")).length === 3,
+    `${name}: Werte shows the miss of three meal kinds`,
+  );
   // Read only since 2026-11-26: exclusion, day type and loading from Nightscout are gone from Werte.
   check(
-    !(await page.$("#calculations .exclude-meal, #calculations select.day-type, #sync-range")),
+    !(await page.$("#calculations .lib_exclude-meal, #calculations select.day-type, #sync-range")),
     `${name}: Werte is read only and loads by itself`,
   );
   await page.selectOption("#summary-days", "7");
@@ -657,22 +667,22 @@ async function analysis(page: Page, name: string) {
   for (const section of ["sport", "basal", "meals"]) {
     await page.click(`#werte-sections [data-section=${section}]`);
     await page.waitForSelector(
-      section === "meals" ? "#calculations" : section === "sport" ? "#analysis-werte .werte-card" : "#quiet",
+      section === "meals" ? "#calculations" : section === "sport" ? "#analysis-werte .analysis_werte-card" : "#quiet",
     );
   }
   check(true, `${name}: Werte switches between meals, sport and basal`);
   const tight = await widerThanScreen(page);
   check(!tight.length, `${name}: Werte fits the screen ${tight.join(" | ")}`);
   await page.click("[data-analysis-tab=automatik]");
-  await page.waitForSelector("#automatik-explain .automatik-chips");
+  await page.waitForSelector("#automatik-explain .analysis_automatik-chips");
   check(page.url().includes("tab=automatik"), `${name}: Automatik tab in the URL`);
   await page.click("[data-analysis-tab=gerichte]");
-  await page.waitForSelector("#dishes-list .hint, #dishes-list .dish-item");
+  await page.waitForSelector("#dishes-list .hint, #dishes-list .analysis_dish-item");
   check(true, `${name}: Gerichte lists the dishes`);
   await page.click("[data-analysis-tab=werte]");
   await page.waitForSelector("#calculations .open-meal-day");
-  await page.click("#calculations .open-meal-day:not(.is-muted) >> nth=0");
-  await page.waitForSelector("#timeline .history-meal");
+  await page.click("#calculations .open-meal-day:not(.analysis_is-muted) >> nth=0");
+  await page.waitForSelector("#timeline .day_history-meal");
   check(await page.isVisible("#diary-view"), `${name}: a calculation opens its day`);
   await review(page, name);
   const wide = await widerThanScreen(page);
@@ -700,15 +710,20 @@ async function settings(page: Page, name: string) {
   check((await page.inputValue("[name=dose_target_mgdl]")) === target, `${name}: a setting saved back stays`);
   await page.fill("#place-new input[name=name]", "Testort");
   await page.click("#place-new button[type=submit]");
-  await page.waitForSelector(".place-item .place-name");
-  check((await page.inputValue(".place-item .place-name")) === "Testort", `${name}: a place is created`);
-  await page.fill(".place-item .place-name", "Testort 2");
-  await page.press(".place-item .place-name", "Enter");
-  await page.locator(".place-item .place-name").blur();
-  await page.waitForFunction(() => document.querySelector(".place-item .hint")?.textContent?.includes("Eintr"));
+  await page.waitForSelector(".settings_place-item .settings_place-name");
+  check(
+    (await page.inputValue(".settings_place-item .settings_place-name")) === "Testort",
+    `${name}: a place is created`,
+  );
+  await page.fill(".settings_place-item .settings_place-name", "Testort 2");
+  await page.press(".settings_place-item .settings_place-name", "Enter");
+  await page.locator(".settings_place-item .settings_place-name").blur();
+  await page.waitForFunction(() =>
+    document.querySelector(".settings_place-item .hint")?.textContent?.includes("Eintr"),
+  );
   page.once("dialog", dialog => dialog.accept());
-  await page.click(".place-item .delete-treatment");
-  await page.waitForFunction(() => !document.querySelector(".place-item"));
+  await page.click(".settings_place-item .delete-treatment");
+  await page.waitForFunction(() => !document.querySelector(".settings_place-item"));
   check(true, `${name}: a place is deleted`);
   const toggle = ".notify-toggle[data-kind=check]";
   await page.waitForSelector(`${toggle}:not([disabled])`);
@@ -742,8 +757,8 @@ async function settings(page: Page, name: string) {
 async function addFromHistory(page: Page, name: string, compact: boolean) {
   for (const choice of ["meal", "manual"]) {
     await page.click("#nav-add");
-    await page.waitForSelector("#add-dialog[open] .choice");
-    await page.click(`.choice[data-choice=${choice}]`);
+    await page.waitForSelector("#add-dialog[open] .quick-add_choice");
+    await page.click(`.quick-add_choice[data-choice=${choice}]`);
     if (await page.evaluate(() => (document.querySelector("#agent-dialog") as HTMLDialogElement).open))
       await page.keyboard.press("Escape");
     check(await page.isVisible("#entry-drawer"), `${name}: entry form visible after "+" ${choice} from Verlauf`);
@@ -776,7 +791,7 @@ async function english(browser: Browser) {
   check((await page.evaluate(() => document.documentElement.lang)) === "en", "english: page language en");
   check((await page.textContent("[data-nav=today] span")) === "Today", "english: navigation in English");
   check(
-    (await page.textContent(".settings-save button[type=submit]")) === "Save settings",
+    (await page.textContent(".settings_settings-save button[type=submit]")) === "Save settings",
     "english: settings in English",
   );
   check(
@@ -795,7 +810,7 @@ async function english(browser: Browser) {
   await page.goto(`${BASE}/?view=diary`);
   await page.waitForSelector("#record-count:not(:empty)", { state: "attached" });
   await page.click("#nav-add");
-  await page.waitForSelector("#add-dialog[open] .choice");
+  await page.waitForSelector("#add-dialog[open] .quick-add_choice");
   check((await page.textContent("#add-dialog h2")) === "Add entry", 'english: "+" in English');
   await context.close();
 }

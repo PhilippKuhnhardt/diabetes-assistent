@@ -8,6 +8,7 @@
 import type { ComponentChildren } from "preact";
 import type { DoseView, DoseOption as Option, Slider } from "../api.ts";
 import type { Num } from "../types.ts";
+import css from "./dose.module.css";
 import { t, tx } from "./i18n.ts";
 import { gl, glNum, Icon, num, SPLIT_TIMING, signedChange, timeOnly, UNIT } from "./lib.tsx";
 import { prefs } from "./prefs.ts";
@@ -15,7 +16,7 @@ import { prefs } from "./prefs.ts";
 const LAND_AXIS = [40, 280];
 const landX = (value: number) =>
   Math.max(0, Math.min(100, ((value - LAND_AXIS[0]) / (LAND_AXIS[1] - LAND_AXIS[0])) * 100));
-const landClass = (value: number) => (value < 90 ? "is-low" : value > 160 ? "is-high" : "is-ok");
+const landClass = (value: number) => (value < 90 ? css.isLow : value > 160 ? css.isHigh : css.isOk);
 const landColor = (value: number) =>
   value < prefs.lowMgdl
     ? "#d9534f"
@@ -114,14 +115,14 @@ function DoseSlider({
   const flagShift = pos(rec) < 15 ? -12 : pos(rec) > 85 ? -88 : -50;
   const span = (from: number, to: number) => ({ left: `${landX(from)}%`, width: `${landX(to) - landX(from)}%` });
   return (
-    <div class="ds">
-      <div class="ds-read">
-        <div class="ds-dose">
+    <div class={css.ds}>
+      <div class={css.dsRead}>
+        <div class={css.dsDose}>
           <strong>
             {num(units, 1)}
             <small>{UNIT.insulin}</small>
           </strong>
-          <span class="ds-split">
+          <span class={css.dsSplit}>
             {zero
               ? t("dose.noInsulinShort")
               : first != null
@@ -134,26 +135,26 @@ function DoseSlider({
           </span>
         </div>
         {land && (
-          <div class="ds-land">
+          <div class={css.dsLand}>
             <span>{t("dose.expectedIn4h")}</span>
-            <b class={`ds-pill ${landClass(land[2])}`}>
+            <b class={`${css.dsPill} ${landClass(land[2])}`}>
               {glNum(land[2])}
               <small>{UNIT.glucose}</small>
             </b>
-            <small class="ds-iqr">{t("dose.mostly", { low: glNum(land[1]), high: glNum(land[3]) })}</small>
+            <small class={css.dsIqr}>{t("dose.mostly", { low: glNum(land[1]), high: glNum(land[3]) })}</small>
           </div>
         )}
       </div>
       {land && (
-        <div class="ds-cor" aria-hidden="true">
-          <div class="ds-cor-axis">
-            <div class="ds-cor-low" style={{ width: `${landX(prefs.lowMgdl)}%` }} />
-            <div class="ds-cor-zone" style={span(90, 160)} />
-            <div class="ds-cor-w" style={span(land[0], land[4])} />
-            <div class="ds-cor-iqr" style={span(land[1], land[3])} />
-            <div class="ds-cor-med" style={{ left: `${landX(land[2])}%` }} />
+        <div class={css.dsCor} aria-hidden="true">
+          <div class={css.dsCorAxis}>
+            <div class={css.dsCorLow} style={{ width: `${landX(prefs.lowMgdl)}%` }} />
+            <div class={css.dsCorZone} style={span(90, 160)} />
+            <div class={css.dsCorW} style={span(land[0], land[4])} />
+            <div class={css.dsCorIqr} style={span(land[1], land[3])} />
+            <div class={css.dsCorMed} style={{ left: `${landX(land[2])}%` }} />
           </div>
-          <div class="ds-cor-scale">
+          <div class={css.dsCorScale}>
             {[prefs.lowMgdl, 90, 160, prefs.highMgdl].map(value => (
               <span key={value} style={{ left: `${landX(value)}%` }}>
                 {glNum(value)}
@@ -162,10 +163,10 @@ function DoseSlider({
           </div>
         </div>
       )}
-      <div class={`ds-rail${zero ? " is-zero" : ""}`}>
+      <div class={`${css.dsRail}${zero ? ` ${css.isZero}` : ""}`}>
         <button
           type="button"
-          class="ds-zero"
+          class={css.dsZero}
           aria-pressed={zero}
           aria-label={t("dose.noInsulin")}
           title={t("dose.noInsulinTitle", { unit: UNIT.insulin })}
@@ -173,14 +174,14 @@ function DoseSlider({
         >
           0<small>{UNIT.insulin}</small>
         </button>
-        <div class="ds-slide">
-          <div class="ds-flag" style={{ left: `${pos(rec)}%`, transform: `translateX(${flagShift}%)` }}>
+        <div class={css.dsSlide}>
+          <div class={css.dsFlag} style={{ left: `${pos(rec)}%`, transform: `translateX(${flagShift}%)` }}>
             <b>{t("dose.recommended", { units: num(rec, 1) })}</b>
           </div>
-          <i class="ds-stem" style={{ left: `calc(14px + (100% - 28px) * ${pos(rec) / 100})` }} />
+          <i class={css.dsStem} style={{ left: `calc(14px + (100% - 28px) * ${pos(rec) / 100})` }} />
           <input
             type="range"
-            class="ds-range"
+            class={css.dsRange}
             min={lo}
             max={hi}
             step="0.5"
@@ -191,7 +192,7 @@ function DoseSlider({
           />
         </div>
       </div>
-      <div class="ds-ends">
+      <div class={css.dsEnds}>
         <span>
           {num(lo, 1)} {UNIT.insulin}
           {ends[0] ? ` · ${glNum(ends[0][2])}` : ""}
@@ -226,22 +227,22 @@ function DoseOption({
   return (
     <button
       type="button"
-      class={`dose-option apply-dose${before ? " is-changed" : ""}${option.suggested ? " is-suggested" : ""}`}
+      class={`${css.doseOption} apply-dose${before ? ` ${css.isChanged}` : ""}${option.suggested ? ` ${css.isSuggested}` : ""}`}
       data-variant={option.variant}
       aria-pressed={chosen}
       title={t("dose.optionTitle", { label, units: num(option.units, 2), unit: UNIT.insulin })}
       disabled={!option.savable}
       onClick={() => onChoose(option.variant)}
     >
-      <span class="dose-label">{label}</span>
+      <span class={css.doseLabel}>{label}</span>
       <strong>
         {num(option.units, 2)} <small>{UNIT.insulin}</small>
       </strong>
-      <span class="dose-expected">
+      <span class={css.doseExpected}>
         {option.expected_mgdl != null ? `→ ${gl(option.expected_mgdl, 0)}` : t("dose.noCorrection")}
       </span>
       {option.later_units != null && (
-        <span class="dose-expected">
+        <span class={css.doseExpected}>
           {t("dose.later", {
             units: num(option.later_units, 1),
             unit: UNIT.insulin,
@@ -249,9 +250,9 @@ function DoseOption({
           })}
         </span>
       )}
-      {option.variant === "split" && <span class="dose-expected">{splitOptionNote(option)}</span>}
+      {option.variant === "split" && <span class={css.doseExpected}>{splitOptionNote(option)}</span>}
       {before && (
-        <span class="dose-was">
+        <span class={css.doseWas}>
           {t("dose.before", { units: num(before.units, 2), unit: UNIT.insulin })}
           {before.later_units != null && Number(before.later_units) !== Number(option.later_units)
             ? ` + ${num(before.later_units, 1)}`
@@ -290,17 +291,17 @@ export function DoseHelp({
   const board = help.on_board;
   return (
     <>
-      <div class="dose-head">
-        <span class="dose-heading">{withCarbs ? t("dose.recommendation") : t("dose.correctionOnly")}</span>
+      <div class={css.doseHead}>
+        <span class={css.doseHeading}>{withCarbs ? t("dose.recommendation") : t("dose.correctionOnly")}</span>
       </div>
       {anyChanged && (
-        <p class="dose-changed" role="status">
+        <p class={css.doseChanged} role="status">
           <Icon name="alert" />{" "}
           {t("dose.changed", { cgm: help.glucose_at ? ` (CGM ${timeOnly(help.glucose_at)})` : "" })}
         </p>
       )}
       {help.glucose_source === "finger" && help.glucose_fresh && (
-        <p class="dose-factor">
+        <p class={css.doseFactor}>
           {tx("dose.fingerStart", {
             value: <strong>{gl(help.glucose_mgdl, 0)}</strong>,
             time: timeOnly(help.glucose_at ?? ""),
@@ -308,7 +309,7 @@ export function DoseHelp({
         </p>
       )}
       {!help.slider && (
-        <div class="dose-options">
+        <div class={css.doseOptions}>
           {help.options.map(option => (
             <DoseOption
               key={option.variant}
@@ -322,10 +323,10 @@ export function DoseHelp({
       )}
       {help.slider && <DoseSlider slider={help.slider} chosen={chosen} onSlide={onSlide} onZero={onZero} />}
       {help.slider && splitPart && (
-        <p class="dose-factor">{t("dose.secondPart", { note: splitOptionNote(splitPart) })}</p>
+        <p class={css.doseFactor}>{t("dose.secondPart", { note: splitOptionNote(splitPart) })}</p>
       )}
       {withCarbs && help.split_plan && (
-        <p class="dose-factor">
+        <p class={css.doseFactor}>
           {t("dose.openPart", {
             units: num(help.split_plan.units, 1),
             unit: UNIT.insulin,
@@ -334,13 +335,13 @@ export function DoseHelp({
         </p>
       )}
       {Number(help.activity_change_mgdl) !== 0 && help.activity_units != null && (
-        <p class="dose-factor">
+        <p class={css.doseFactor}>
           {t("sport.sport")} <strong>{signedChange(help.activity_change_mgdl, 0)}</strong> ·{" "}
           {(Number(help.activity_units) > 0 ? "+" : "") + num(help.activity_units, 2)} {UNIT.insulin}
         </p>
       )}
       {board && (board.lowering_until || board.raising_until) && (
-        <p class="dose-factor">
+        <p class={css.doseFactor}>
           {tx("dose.onBoard", {
             value: (
               <strong>

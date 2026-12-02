@@ -30,6 +30,7 @@ import {
   useWidth,
   windowLimits,
 } from "./charts.tsx";
+import css from "./day.module.css";
 import { t } from "./i18n.ts";
 import {
   api,
@@ -146,7 +147,7 @@ function EntryRow({ item, data, ctx }: { item: TimelineItem; data: DayPayload; c
     };
     return (
       <li class="history-entry">
-        <div class="history-entry-row with-action">
+        <div class={`${css.historyEntryRow} ${css.withAction}`}>
           <time>{timeOnly(item.at)}</time>
           <b>{label}</b>
           <span>{amounts}</span>
@@ -167,7 +168,7 @@ function EntryRow({ item, data, ctx }: { item: TimelineItem; data: DayPayload; c
     <li class="history-entry">
       <button
         type="button"
-        class="history-entry-row edit-entry"
+        class={`${css.historyEntryRow} edit-entry`}
         data-id={item.id}
         disabled={!editable}
         aria-label={t(editable ? "common.editAt" : "common.itemAt", { label, time: timeOnly(item.at) })}
@@ -199,7 +200,7 @@ function Calculation({ result }: { result: MealCalculation | undefined }) {
       : "",
   ].filter(Boolean);
   return (
-    <p class="history-calc">
+    <p class={css.historyCalc}>
       {parts.join(" · ")}
       {result.reason && (
         <>
@@ -223,11 +224,11 @@ function SportChip({ event, ctx }: { event: SportEvent; ctx: DayContext }) {
     (event.previous_day ? t("history.previousDay") : timeOnly(event.at));
   const own = ctx.sessions.has(event.id);
   return own ? (
-    <button type="button" class="chip sport-chip" onClick={() => ctx.onEdit(event.id)}>
+    <button type="button" class={`chip ${css.sportChip}`} onClick={() => ctx.onEdit(event.id)}>
       {text}
     </button>
   ) : (
-    <span class="chip sport-chip">{text}</span>
+    <span class={`chip ${css.sportChip}`}>{text}</span>
   );
 }
 
@@ -271,20 +272,20 @@ function MealCard({
   return (
     <article
       class={
-        "history-meal" +
-        (task ? " needs-check" : "") +
-        (review.checked ? " is-checked" : "") +
-        (meal.excluded ? " is-excluded" : "")
+        css.historyMeal +
+        (task ? ` ${css.needsCheck}` : "") +
+        (review.checked ? ` ${css.isChecked}` : "") +
+        (meal.excluded ? ` ${css.isExcluded}` : "")
       }
       id={`meal-${meal.id}`}
     >
-      <div class="history-meal-head">
+      <div class={css.historyMealHead}>
         <div class="history-meal-title">
-          <b class="meal-type">{names[meal.meal]}</b>
+          <b class={css.mealType}>{names[meal.meal]}</b>
           <time>{timeOnly(meal.at)}</time>
           <FactorIcons marks={meal.quality} />
         </div>
-        <span class={`history-factor${factor == null ? " is-missing" : ""}`}>
+        <span class={`${css.historyFactor}${factor == null ? ` ${css.isMissing}` : ""}`}>
           {factor != null ? (
             <>
               {factorNum(factor)} <small>{UNIT.factor}</small>
@@ -296,12 +297,12 @@ function MealCard({
           )}
         </span>
         {name && (
-          <p class="history-meal-name" title={name}>
+          <p class={css.historyMealName} title={name}>
             {name}
           </p>
         )}
       </div>
-      <div class="history-meal-meta">
+      <div class={css.historyMealMeta}>
         <span>
           {t("history.mealTotals", {
             grams: num(sumOf(entries, "carbs"), 0),
@@ -309,32 +310,32 @@ function MealCard({
             unit: UNIT.insulin,
           })}
         </span>
-        <span class="day-meal-window">
+        <span class={css.dayMealWindow}>
           {`${timeOnly(range.start)}–${timeOnly(range.end)}${range.manual ? ` · ${t("history.manual")}` : ""}`}
         </span>
         {meal.sport.events.map(event => (
           <SportChip key={event.id} event={event} ctx={ctx} />
         ))}
         {meal.vacation && (
-          <span class="history-meal-flag" title={t("history.vacationTitle")}>
+          <span class={css.historyMealFlag} title={t("history.vacationTitle")}>
             {t("history.vacation")}
           </span>
         )}
-        {meal.excluded && <span class="history-meal-flag">{t("history.excluded")}</span>}
+        {meal.excluded && <span class={css.historyMealFlag}>{t("history.excluded")}</span>}
       </div>
-      {task && <p class="history-task">{t("history.task", { reason: calc.reason || t("history.noFactor") })}</p>}
+      {task && <p class={css.historyTask}>{t("history.task", { reason: calc.reason || t("history.noFactor") })}</p>}
       {hasCurve ? (
-        <div class="meal-chart history-chart">
+        <div class={`${css.mealChart} ${css.historyChart}`}>
           <MealChart meal={meal} data={data} compact />
         </div>
       ) : (
         <p class="hint">{t("history.noCurve")}</p>
       )}
-      <div class="history-actions">
+      <div class={css.historyActions}>
         {review.checkable && (
           <button
             type="button"
-            class={`window-check${review.checked ? " is-checked" : " primary"}`}
+            class={`${css.windowCheck}${review.checked ? ` ${css.isChecked}` : " primary"}`}
             aria-pressed={Boolean(review.checked)}
             disabled={saving}
             onClick={check}
@@ -356,12 +357,12 @@ function MealCard({
             onClick={() => ctx.openEditor(meal)}
           >
             {t("window.short")}
-            <span class="wide-only">{t("window.shortRest")}</span>
+            <span class={css.wideOnly}>{t("window.shortRest")}</span>
           </button>
         )}
         <button
           type="button"
-          class="history-more-entries"
+          class={css.historyMoreEntries}
           aria-expanded={open}
           aria-controls={listId}
           onClick={() => setOpen(!open)}
@@ -369,14 +370,14 @@ function MealCard({
           {t("history.entriesCount", { count: entries.length })}
         </button>
       </div>
-      <div id={listId} class="history-meal-details" hidden={!open}>
-        <ul class="history-entries">
+      <div id={listId} class={css.historyMealDetails} hidden={!open}>
+        <ul class={css.historyEntries}>
           {entries.map(item => (
             <EntryRow key={item.id} item={item} data={data} ctx={ctx} />
           ))}
         </ul>
         <Calculation result={calc} />
-        {meal.notes && <p class="meal-note">{meal.notes}</p>}
+        {meal.notes && <p class={css.mealNote}>{meal.notes}</p>}
         {review.excludable && (
           <div class="history-exclude">
             <ExcludeButton mealId={meal.id} day={ctx.day} excluded={meal.excluded} onDone={ctx.reload} />
@@ -394,16 +395,16 @@ function SportCard({ item, ctx }: { item: TimelineItem; ctx: DayContext }) {
   return (
     <button
       type="button"
-      class="history-sport edit-entry"
+      class={`${css.historySport} edit-entry`}
       data-id={item.id}
       onClick={() => ctx.onEdit(item.id)}
       aria-label={t("common.openAt", { label: summary.title, time: timeOnly(item.at) })}
     >
       <time>{timeOnly(item.at)}</time>
       <b>{summary.title}</b>
-      <span class="history-sport-effect">{summary.effect}</span>
+      <span class={css.historySportEffect}>{summary.effect}</span>
       {summary.parts.length > 0 && (
-        <span class="history-sport-parts">
+        <span class={css.historySportParts}>
           {summary.parts.map(part => (
             <span key={part.key} class={part.rest ? "is-rest" : ""}>
               {part.text}
@@ -467,7 +468,7 @@ function DayList({ data, ctx }: { data: DayPayload; ctx: DayContext }) {
     ) : row.sport ? (
       <SportCard key={row.sport.id} item={row.sport} ctx={ctx} />
     ) : (
-      <ul key={`loose-${row.items[0].id}`} class="history-loose history-entries">
+      <ul key={`loose-${row.items[0].id}`} class={`${css.historyLoose} ${css.historyEntries}`}>
         {row.items.map(item => (
           <EntryRow key={item.id} item={item} data={data} ctx={ctx} />
         ))}
@@ -511,7 +512,7 @@ export function DayTypeSwitch({
           <button
             key={key}
             type="button"
-            class="day-type-option"
+            class={css.dayTypeOption}
             {...{ [`data-${data}`]: key }}
             aria-pressed={value === key}
             disabled={disabled}
@@ -550,7 +551,7 @@ function HistoryDayType({ data, day, reload }: { data: DayPayload; day: string; 
     (dayTypeSources[data.day_type_source] || "") +
     (data.vacation && data.day_type_source !== "vacation" ? ` · ${t("dayType.vacationDay")}` : "");
   return (
-    <div id="review-day-type" class="history-day-type" role="group" aria-label={t("dayType.label")} title={title}>
+    <div id="review-day-type" class={css.historyDayType} role="group" aria-label={t("dayType.label")} title={title}>
       {(
         [
           ["work", t("dayType.work")],
@@ -560,7 +561,7 @@ function HistoryDayType({ data, day, reload }: { data: DayPayload; day: string; 
         <button
           key={key}
           type="button"
-          class="day-type-option"
+          class={css.dayTypeOption}
           data-review-day-type={key}
           aria-pressed={data.day_type === key}
           disabled={saving}
@@ -583,14 +584,14 @@ const weekOf = (date: string): string => plusDays(date, -((new Date(`${date}T12:
 function WeekDays({ rows, day, onDay }: { rows: WeekDay[] | undefined; day: string; onDay: (day: string) => void }) {
   if (!rows)
     return (
-      <div class="week-days" aria-hidden="true">
+      <div class={css.weekDays} aria-hidden="true">
         {Array.from({ length: 7 }, (_, i) => (
-          <span key={i} class="week-day is-empty" />
+          <span key={i} class={`${css.weekDay} ${css.isEmpty}`} />
         ))}
       </div>
     );
   return (
-    <div class="week-days" role="group" aria-label={t("week.pickDay")}>
+    <div class={css.weekDays} role="group" aria-label={t("week.pickDay")}>
       {rows.map(row => {
         const state = row.future || !row.meals ? "none" : row.done ? "done" : row.tasks ? "open" : "todo";
         const label =
@@ -600,7 +601,7 @@ function WeekDays({ rows, day, onDay }: { rows: WeekDay[] | undefined; day: stri
           <button
             type="button"
             key={row.day}
-            class="week-day"
+            class={css.weekDay}
             data-day={row.day}
             data-state={state}
             aria-current={row.day === day ? "date" : undefined}
@@ -610,7 +611,7 @@ function WeekDays({ rows, day, onDay }: { rows: WeekDay[] | undefined; day: stri
           >
             <span>{dayDate(row.day, { weekday: "short" }).replace(".", "")}</span>
             <b>{Number(row.day.slice(8))}</b>
-            <i class="week-dot" aria-hidden="true" />
+            <i class={css.weekDot} aria-hidden="true" />
             <em>
               {row.future || !row.day_type ? "" : row.day_type === "free" ? t("dayType.free") : t("week.workShort")}
             </em>
@@ -676,8 +677,8 @@ function WeekStrip({
     }, 120);
   };
   return (
-    <div class="week-strip">
-      <div class="week-head">
+    <div class={css.weekStrip}>
+      <div class={css.weekHead}>
         <button type="button" class="quiet week-prev" aria-label={t("week.previous")} onClick={() => shift(-7)}>
           ‹
         </button>
@@ -692,11 +693,11 @@ function WeekStrip({
           ›
         </button>
       </div>
-      <div class="week-track" ref={track} onScroll={onScroll}>
+      <div class={css.weekTrack} ref={track} onScroll={onScroll}>
         {keys.map(key => (
           <div
             key={key}
-            class={`week-panel${key === current ? " is-current" : ""}`}
+            class={`${css.weekPanel}${key === current ? " is-current" : ""}`}
             inert={key !== current}
             aria-hidden={key === current ? undefined : true}
           >
@@ -849,7 +850,7 @@ function WindowEditor({
     return { t: view.from + (x - layout.left) * msPerUnit, msPerPixel: msPerUnit * unitsPerPixel };
   }
   const handleOf = (target: EventTarget | null): Handle | undefined => {
-    const name = target instanceof Element ? target.closest<SVGElement>(".window-handle")?.dataset.handle : undefined;
+    const name = target instanceof Element ? target.closest<SVGElement>("[data-handle]")?.dataset.handle : undefined;
     return name === "start" || name === "end" ? name : undefined;
   };
   function onPointerDown(event: JSX.TargetedPointerEvent<HTMLDivElement>) {
@@ -946,7 +947,7 @@ function WindowEditor({
     <dialog id="window-dialog" ref={dialog} aria-labelledby="window-dialog-title" onClose={onClose}>
       <div class="section-head">
         <div>
-          <span id="window-meal-type" class="meal-type">
+          <span id="window-meal-type" class={css.mealType}>
             {names[meal.meal] +
               " · " +
               t("common.clock", { time: timeOnly(meal.at) }) +
@@ -965,20 +966,20 @@ function WindowEditor({
           ×
         </button>
       </div>
-      <div id="window-readout" class="window-readout" data-tone={active?.tone || "none"} aria-live="polite">
-        <span class="readout-label">
+      <div id="window-readout" class={css.windowReadout} data-tone={active?.tone || "none"} aria-live="polite">
+        <span class={css.readoutLabel}>
           {(ed.active === "start" ? t("window.start") : t("window.end")) +
             " · " +
             t("common.clock", { time: timeOnly(ed[ed.active]) })}
           {ed.snapped[ed.active] && ` · ${t("window.snapped", { label: ed.snapped[ed.active]?.label })}`}
         </span>
-        <span class="readout-value">
+        <span class={css.readoutValue}>
           <strong>{activeValue == null ? "—" : glNum(activeValue, 0)}</strong>
-          <span class="readout-trend">{activeValue == null ? "" : trendSymbol(active?.trend)}</span>
+          <span class={css.readoutTrend}>{activeValue == null ? "" : trendSymbol(active?.trend)}</span>
           <small>{UNIT.glucose}</small>
         </span>
       </div>
-      <div class="window-handle-switch" role="group" aria-label={t("window.pickHandle")}>
+      <div class={css.windowHandleSwitch} role="group" aria-label={t("window.pickHandle")}>
         {(
           [
             ["start", t("window.start")],
@@ -1024,7 +1025,7 @@ function WindowEditor({
           />
         )}
       </div>
-      <div class="window-nudge" role="group" aria-label={t("window.nudge")}>
+      <div class={css.windowNudge} role="group" aria-label={t("window.nudge")}>
         {[-5, -1, 1, 5].map(minutes => (
           <button key={minutes} type="button" data-nudge={minutes} onClick={() => nudge(ed.active, minutes)}>
             {minutes > 0 ? `+${minutes}` : `−${-minutes}`} min
@@ -1032,7 +1033,7 @@ function WindowEditor({
         ))}
       </div>
       <div id="window-summary" class="window-summary" aria-live="polite">
-        <div class="window-facts">
+        <div class={css.windowFacts}>
           <Cell
             label={t("window.start")}
             value={timeOnly(ed.start)}
@@ -1058,7 +1059,7 @@ function WindowEditor({
             value={summary ? `${num(summary.rapid_units, 1)} ${UNIT.insulin}` : "…"}
           />
         </div>
-        <p class="window-state">
+        <p class={css.windowState}>
           {isDefault ? t("window.automatic") : t("window.manual")}
           {changed && (
             <>
@@ -1069,7 +1070,7 @@ function WindowEditor({
           {(g0 == null || g1 == null) && (
             <>
               {" "}
-              · <span class="window-warning">{t("window.needsCgm")}</span>
+              · <span class={css.windowWarning}>{t("window.needsCgm")}</span>
             </>
           )}
         </p>
@@ -1117,7 +1118,7 @@ export function DayReview({
   const [editor, setEditor] = useState<{ meal: DayMeal; readings: Map<number, EditorReading> } | null>(null);
   const head = (
     <>
-      <div class="section-head history-head">
+      <div class={`section-head ${css.historyHead}`}>
         <h2>{t("nav.history")}</h2>
       </div>
       <WeekStrip day={day} today={today} data={data} onDay={onDay} />
@@ -1125,9 +1126,9 @@ export function DayReview({
   );
   if (!data || (data.day !== day && status !== "ready"))
     return (
-      <section class="panel history">
+      <section class={`panel ${css.history}`}>
         {head}
-        <div id="timeline" class="day-list" aria-live="polite">
+        <div id="timeline" class={css.dayList} aria-live="polite">
           <span id="record-count" class="hint" hidden />
           <div class="empty">{status === "error" ? t("history.loadFailed") : t("history.loading")}</div>
         </div>
@@ -1149,12 +1150,12 @@ export function DayReview({
   const total = review.total ?? data.meals.length;
   const tasks = data.meals.filter(meal => meal.review.open.length && !meal.review.checked && !meal.excluded);
   return (
-    <section class="panel history">
+    <section class={`panel ${css.history}`}>
       {head}
-      <div class="history-day-head">
+      <div class={css.historyDayHead}>
         <h3>{dayDate(day, { weekday: "short", day: "numeric", month: "numeric" })}</h3>
         {total > 0 && (
-          <span id="review-summary" class={`chip${review.done ? " is-ok" : ""}`}>
+          <span id="review-summary" class={`chip${review.done ? ` ${css.isOk}` : ""}`}>
             {review.done ? (
               <>
                 <Icon name="check" /> {t("history.dayChecked")}
@@ -1170,7 +1171,7 @@ export function DayReview({
         <HistoryDayType data={data} day={day} reload={reload} />
       </div>
       {tasks.length > 0 && (
-        <ul class="history-tasks">
+        <ul class={css.historyTasks}>
           {tasks.map(meal => (
             <li key={meal.id}>
               <a href={`#meal-${meal.id}`}>
@@ -1186,21 +1187,21 @@ export function DayReview({
         .filter(event => event.previous_day)
         .filter((event, index, all) => all.findIndex(other => other.id === event.id) === index)
         .map(event => (
-          <p key={event.id} class="history-previous-sport">
+          <p key={event.id} class={css.historyPreviousSport}>
             {t("history.previousSport", {
               sport: (event.kind && sportNames[event.kind]) || t("sport.sport"),
               time: timeOnly(event.at),
             })}
           </p>
         ))}
-      <div id="timeline" class="day-list history-list" aria-live="polite">
+      <div id="timeline" class={`${css.dayList} ${css.historyList}`} aria-live="polite">
         {status === "error" ? <div class="empty">{t("history.loadFailed")}</div> : <DayList data={data} ctx={ctx} />}
       </div>
       {!review.done && (review.unchecked ?? 0) > 0 && review.checkable && (
         <button
           id="check-day"
           type="button"
-          class="primary check-day"
+          class={`primary ${css.checkDay}`}
           onClick={event =>
             act(event, async () => {
               await post("/api/review/day", { day, checked: true });

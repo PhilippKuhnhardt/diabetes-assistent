@@ -1,0 +1,186 @@
+/* Element defaults and the few shared pieces the login page also uses (panel, primary button). Served as it is. */
+* {
+  box-sizing: border-box;
+}
+/* viewport-fit=cover makes env(safe-area-inset-*) real on iPhone (home-screen app): keep content off notch and home indicator. */
+body {
+  margin: 0;
+  color: var(--ink);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid light-dark(#7bb995, #337050);
+  outline-offset: 2px;
+}
+main {
+  min-height: 70vh;
+}
+[hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: the hidden attribute must win over every display a component sets */
+  display: none !important;
+}
+/* Dialogs never fall back to the browser's own Canvas colors (black with a light border in dark mode). */
+dialog {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+h1 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 680;
+  letter-spacing: -0.045em;
+}
+input,
+select {
+  width: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid light-dark(#cddbd2, #363e39);
+  border-radius: 8px;
+  min-height: 42px;
+  padding: 9px 11px;
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: 0 5px 20px light-dark(rgba(27, 64, 41, 0.035), #00000010);
+  padding: 24px;
+}
+h2 {
+  font-size: 17px;
+  margin: 0 0 18px;
+  letter-spacing: -0.02em;
+}
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 16px;
+}
+label span {
+  color: var(--muted);
+  font-weight: 450;
+}
+label input,
+label select {
+  display: block;
+  margin-top: 7px;
+}
+/* iOS Safari renders native date and time fields with their own height (none when empty), a minimum
+   width wider than a half-width grid column and a centred value; this keeps them like any other input. */
+input[type="time"],
+input[type="date"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  text-align: left;
+}
+input[type="time"]::-webkit-date-and-time-value,
+input[type="date"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.2em;
+}
+.primary {
+  background: var(--green);
+  border: 1px solid var(--green);
+  color: var(--on-accent);
+  border-radius: 9px;
+  min-height: 43px;
+  padding: 10px 15px;
+  font-weight: 650;
+}
+.primary:hover {
+  background: var(--green-dark);
+}
+.primary span {
+  font-size: 11px;
+  opacity: 0.7;
+  margin-left: 12px;
+}
+h3 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  letter-spacing: -0.035em;
+}
+h3 small {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+th {
+  color: var(--muted);
+  font-weight: 600;
+  text-align: left;
+}
+td,
+th {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .panel {
+    padding: 18px;
+  }
+}
+@supports (-webkit-touch-callout: none) {
+  /* iOS Safari zooms into any focused field below 16px and stays zoomed. Only iOS matches this @supports, so Android and desktop keep the compact sizes; pinch zoom stays available. */
+  input,
+  select,
+  textarea {
+    /* biome-ignore lint/complexity/noImportantStyles: no component's smaller font size may bring the zoom back */
+    font-size: 16px !important;
+  }
+}
+/* The description is the entry's content: room for several lines, growing with the text where the browser can. */
+label textarea {
+  display: block;
+  margin-top: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid light-dark(#cddbd2, #363e39);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+@media (max-width: 950px) {
+  body {
+    padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (min-width: 951px) {
+  body {
+    padding-left: calc(88px + env(safe-area-inset-left, 0px));
+  }
+}

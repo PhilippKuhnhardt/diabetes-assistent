@@ -1,0 +1,93 @@
+.glucose-change {
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.glucose-change.rising {
+  color: light-dark(#8a3b16, #f49b76);
+  background: light-dark(#fff0e5, #2d251f);
+}
+.glucose-change.falling {
+  color: light-dark(#145c78, #7fc1e0);
+  background: light-dark(#e5f3f9, #222a2d);
+}
+.glucose-change.steady {
+  color: light-dark(#4f625b, #9db2aa);
+  background: light-dark(#eaf0ec, #282b29);
+}
+:global(.analysis-table) .exclude-meal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-color: light-dark(#bdd8c5, #35463a);
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-size: 11px;
+  white-space: nowrap;
+}
+:global(.analysis-table) .exclude-meal.is-excluded {
+  background: light-dark(#f3f4f1, #262625);
+  border-color: var(--line);
+  color: var(--muted);
+}
+.factor-icons {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.factor-icons :global(.factor-alcohol) {
+  color: light-dark(#7a3b8f, #d491eb);
+}
+.factor-icons :global(.factor-fat_protein) {
+  color: var(--amber);
+}
+.factor-icons :global(.factor-fast) {
+  color: light-dark(#1f5f9e, #72b1f6);
+}
+:global(.analysis-table) .exclude-meal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 8px;
+  border-color: light-dark(#bdd8c5, #35463a);
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.dish-badge::before {
+  content: "◍ ";
+}
+@media (max-width: 650px) {
+  :global(.analysis-table) .glucose-change {
+    padding: 2px 5px;
+    font-size: 12px;
+  }
+}
+/* Fett/Schnell sit centred on the title line right after the time, not on the text baseline. */
+:global(.history-meal-title) .factor-icons {
+  align-self: center;
+  margin: 0;
+}
+:global(.history-exclude) .exclude-meal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-color: light-dark(#bdd8c5, #35463a);
+  background: var(--green-light);
+  color: var(--green-dark);
+  font-size: 12px;
+}
+:global(.history-exclude) .exclude-meal.is-excluded {
+  background: light-dark(#f3f4f1, #262625);
+  border-color: var(--line);
+  color: var(--muted);
+}

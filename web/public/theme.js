@@ -1,6 +1,6 @@
 // Light or dark look (2026-11-26). Loaded as a plain script in <head>, before the stylesheet paints, so a
 // chosen theme never flashes. "system" (default) follows the device; "light"/"dark" are kept per device
-// in localStorage and set as data-theme on <html>, which styles.css reads (color-scheme + light-dark()).
+// in localStorage and set as data-theme on <html>, which tokens.css reads (color-scheme + light-dark()).
 (() => {
   let choice = "system";
   try {

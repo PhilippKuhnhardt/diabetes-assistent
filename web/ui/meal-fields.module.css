@@ -1,0 +1,152 @@
+:global(#entry-dose) .meal-surcharge {
+  margin-bottom: 12px;
+}
+.meal-surcharge :global(.hint) {
+  margin: 0;
+}
+.segments {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  background: light-dark(#edf2ee, #262927);
+}
+/* :not(.primary) gives the weight of the button default in base.css, which this later rule then overrides. */
+.segments button:not(:global(.primary)) {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+.segments button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px light-dark(#18322922, #0000003d);
+}
+/* KH-Sicherheit: three-stop slider with its current label, on one line with the fat mark. */
+.certainty-slider {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  --certainty: light-dark(#b98a00, #966f00);
+  --certainty-text: light-dark(#8a6700, #ba9643);
+}
+/* Colour-coded scale: red unsure, yellow roughly known, green weighed; thumb and label take the chosen colour. */
+.certainty-slider[data-level="unsure"] {
+  --certainty: light-dark(#c0392b, #f16755);
+  --certainty-text: light-dark(#a8322a, #fa7d6f);
+}
+.certainty-slider[data-level="weighed"] {
+  --certainty: var(--green);
+  --certainty-text: var(--green);
+}
+.certainty-slider input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 60px;
+  min-height: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.certainty-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    light-dark(#e5786d, #af473f) 0 33.3%,
+    light-dark(#ecc94b, #534301) 33.3% 66.6%,
+    light-dark(#4fa36f, #388d5b) 66.6%
+  );
+}
+.certainty-slider input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    light-dark(#e5786d, #af473f) 0 33.3%,
+    light-dark(#ecc94b, #534301) 33.3% 66.6%,
+    light-dark(#4fa36f, #388d5b) 66.6%
+  );
+}
+.certainty-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 3px solid light-dark(#fff, #18211c);
+  border-radius: 50%;
+  background: var(--certainty);
+  box-shadow:
+    0 0 0 1px light-dark(rgba(24, 50, 41, 0.25), #00000073),
+    0 1px 3px light-dark(rgba(24, 50, 41, 0.2), #0000005c);
+}
+.certainty-slider input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 3px solid light-dark(#fff, #18211c);
+  border-radius: 50%;
+  background: var(--certainty);
+  box-shadow:
+    0 0 0 1px light-dark(rgba(24, 50, 41, 0.25), #00000073),
+    0 1px 3px light-dark(rgba(24, 50, 41, 0.2), #0000005c);
+}
+.certainty-label {
+  min-width: 82px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--certainty-text);
+  white-space: nowrap;
+}
+:global(.entry-chips) label.factor-chip:has(input[name="alcohol"]:checked) {
+  color: light-dark(#7a3b8f, #d491eb);
+  background: light-dark(#f4eaf7, #2d282f);
+  border-color: light-dark(#d4b3df, #5d4167);
+}
+:global(.entry-chips) label.factor-chip:has(input[name="fast"]:checked) {
+  color: light-dark(#1f5f9e, #72b1f6);
+  background: light-dark(#e8f0f9, #252a2f);
+  border-color: light-dark(#b3c9e3, #384a60);
+}
+:global(.entry-chips) label.factor-chip {
+  position: relative;
+  gap: 5px;
+}
+:global(.entry-chips) label.factor-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+:global(.entry-chips) label.factor-chip:has(input:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+:global(.entry-chips) label.factor-chip:not(:has(input:checked)) :global(.factor-icon) {
+  opacity: 0.55;
+}
+:global(.entry-carbs-row) .factor-chip {
+  min-height: 42px;
+  padding: 5px 9px;
+}
+@media (max-width: 359px) {
+  /* On the narrowest phones the factor chips show their icon only; the title still names them. */
+  :global(.entry-carbs-row) .factor-chip > span:last-child {
+    display: none;
+  }
+}
+:global(.carb-pick) .factor-chip {
+  background: var(--surface);
+}
+@media (max-width: 400px) {
+  :global(.carb-pick) .factor-chip > span:last-child {
+    display: none;
+  }
+}

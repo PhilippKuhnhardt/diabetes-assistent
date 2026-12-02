@@ -21,6 +21,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Web lints and formatting
         run: pnpm exec biome ci .
+      - name: CSS Module types up to date
+        run: node scripts/css-module-types.ts --check
       - name: Web types (the page, then the Vite config and the click test)
         run: pnpm exec tsc --noEmit && pnpm exec tsc --noEmit -p tsconfig.node.json
       - name: Build the page

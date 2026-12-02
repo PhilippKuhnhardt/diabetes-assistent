@@ -29,6 +29,7 @@ import type {
   VariantStats,
 } from "../api.ts";
 import type { MealKind, Num } from "../types.ts";
+import css from "./analysis.module.css";
 import { locale, t } from "./i18n.ts";
 import {
   api,
@@ -58,6 +59,8 @@ const TABS: [AnalysisTab, string][] = [
   ["gerichte", t("analysis.tabs.gerichte")],
 ];
 const PERIODS = [1, 3, 7, 14, 30].map(count => [count, t("common.days", { count })] as const);
+/** The color of a tuning row's verdict ("none" stays plain). */
+const VERDICT: Record<string, string> = { better: css.verdictBetter, shift: css.verdictShift };
 const mealsText = (count: number) => t("common.meals", { count });
 
 const Empty = ({ children }: { children: ComponentChildren }) => <div class="empty">{children}</div>;
@@ -65,7 +68,7 @@ const Section = ({
   title,
   hint,
   children,
-  className = "analysis-list panel",
+  className = `${css.analysisList} panel`,
 }: {
   title: string;
   hint: string | { text: string; role: JSX.AriaRole };
@@ -91,8 +94,8 @@ const Table = ({
   children: ComponentChildren;
   compact?: boolean;
 }) => (
-  <div class="table-wrap">
-    <table class={`analysis-table${compact ? " compact" : ""}`}>
+  <div class={css.tableWrap}>
+    <table class={`analysis-table${compact ? ` ${css.compact}` : ""}`}>
       <thead>
         <tr>{head}</tr>
       </thead>
@@ -121,11 +124,12 @@ const signedNum = (value: Value) => {
   return rounded == null ? "—" : (rounded > 0 ? "+" : "") + glNum(rounded, 0);
 };
 const shortDay = (day: string) => dayDate(day, { weekday: "short", day: "numeric", month: "numeric" });
-const tone = (value: Value) => (value == null || whole(value) === 0 ? "" : Number(value) > 0 ? " is-up" : " is-down");
+const tone = (value: Value) =>
+  value == null || whole(value) === 0 ? "" : Number(value) > 0 ? ` ${css.isUp}` : ` ${css.isDown}`;
 
 // A signed glucose change as plain coloured text (no pill), whole mg/dL: amber higher, blue lower.
 const Change = ({ value }: { value: Value }) =>
-  value == null ? "—" : <span class={`change${tone(value)}`}>{signedNum(value)}</span>;
+  value == null ? "—" : <span class={`${css.change}${tone(value)}`}>{signedNum(value)}</span>;
 
 // The newest entries first; the rest behind one button.
 function ShowMore<T>({
@@ -143,8 +147,8 @@ function ShowMore<T>({
     <>
       {shown.map(render)}
       {items.length > limit && !all && (
-        <li class="show-more-row">
-          <button type="button" class="quiet show-more" onClick={() => setAll(true)}>
+        <li class={css.showMoreRow}>
+          <button type="button" class={`quiet ${css.showMore}`} onClick={() => setAll(true)}>
             {t("analysis.showAll", { count: items.length })}
           </button>
         </li>
@@ -164,7 +168,7 @@ const Card = ({
   id?: string;
   children: ComponentChildren;
 }) => (
-  <section class="werte-card" id={id}>
+  <section class={css.werteCard} id={id}>
     <header>
       <h2>{title}</h2>
       {hint && <p class="hint">{hint}</p>}
@@ -175,7 +179,7 @@ const Card = ({
 
 // Two key numbers side by side.
 const Pair = ({ items }: { items: [string, ComponentChildren, ComponentChildren?][] }) => (
-  <div class="werte-pair">
+  <div class={css.wertePair}>
     {items.map(([label, value, note]) => (
       <div key={label}>
         <span>{label}</span>
@@ -190,9 +194,9 @@ const Pair = ({ items }: { items: [string, ComponentChildren, ComponentChildren?
 function Tendency({ value }: { value: Value }) {
   const rounded = whole(value);
   if (rounded == null) return null;
-  if (Math.abs(rounded) < 5) return <small class="tendency">{t("analysis.miss.even")}</small>;
+  if (Math.abs(rounded) < 5) return <small class={css.tendency}>{t("analysis.miss.even")}</small>;
   return (
-    <small class={`tendency${tone(rounded)}`}>
+    <small class={`${css.tendency}${tone(rounded)}`}>
       {t(rounded > 0 ? "analysis.miss.higher" : "analysis.miss.lower", { value: gl(Math.abs(rounded), 0) })}
     </small>
   );
@@ -200,18 +204,18 @@ function Tendency({ value }: { value: Value }) {
 
 // One line of the typical miss: label and count, a bar for the size with its direction, the value.
 const MissRow = ({ label, row }: { label: string; row: MissCell }) => (
-  <li class="miss-row">
-    <span class="miss-label">
+  <li class={css.missRow}>
+    <span class={css.missLabel}>
       <b>{label}</b>
       <small>{mealsText(row.count)}</small>
     </span>
-    <span class="miss-bar">
+    <span class={css.missBar}>
       <span class="meter">
         <span style={{ width: `${Math.min(100, (Number(row.median_abs_deviation_mgdl ?? 0) / MISS_SCALE) * 100)}%` }} />
       </span>
       <Tendency value={row.median_deviation_mgdl} />
     </span>
-    <span class="miss-value">
+    <span class={css.missValue}>
       <strong>{miss(row.median_abs_deviation_mgdl)}</strong>
       <small>{row.median_abs_deviation_mgdl == null ? "" : UNIT.glucose}</small>
     </span>
@@ -231,7 +235,7 @@ function MealMisses({ groups }: { groups: Record<MealKind, MealGroup> }) {
   const total = rows.reduce((sum, [, row]) => sum + row.count, 0);
   return (
     <Card id="summary" title={t("analysis.miss.title")} hint={t("analysis.miss.hint", { meals: mealsText(total) })}>
-      <ul class="miss-list">
+      <ul class={css.missList}>
         {rows.map(([label, row]) => (
           <MissRow key={label} label={label} row={row} />
         ))}
@@ -252,33 +256,39 @@ function Trend({ trend }: { trend: TrendData | undefined }) {
     return (
       <span
         key={index}
-        class="trend-week"
+        class={css.trendWeek}
         title={value == null ? "—" : `${signedChange(whole(value), 0)} · ${mealsText(cell.count)}`}
       >
-        <span class="trend-up">
-          {value != null && value > 0 && <i class="is-up" style={{ height: `${height}%` }} />}
+        <span class={css.trendUp}>
+          {value != null && value > 0 && <i class={css.isUp} style={{ height: `${height}%` }} />}
         </span>
-        <span class="trend-down">
-          {value != null && value <= 0 && <i class="is-down" style={{ height: `${height}%` }} />}
+        <span class={css.trendDown}>
+          {value != null && value <= 0 && <i class={css.isDown} style={{ height: `${height}%` }} />}
         </span>
       </span>
     );
   };
   return (
     <Card id="trend" title={t("analysis.trend.title")} hint={t("analysis.trend.hint", { weeks: weeks.length })}>
-      <ul class="trend-list">
+      <ul class={css.trendList}>
         {MEALS.map(kind => {
           const row = trend.kinds[kind];
           return (
-            <li class="trend-row" key={kind}>
-              <span class="miss-label">
+            <li class={css.trendRow} key={kind}>
+              <span class={css.missLabel}>
                 <b>{names[kind]}</b>
-                <small class={row.drift ? `tendency${row.drift === "up" ? " is-up" : " is-down"}` : "tendency"}>
+                <small
+                  class={
+                    row.drift
+                      ? `${css.tendency}${row.drift === "up" ? ` ${css.isUp}` : ` ${css.isDown}`}`
+                      : css.tendency
+                  }
+                >
                   {row.drift ? t(`analysis.trend.${row.drift}`) : t("analysis.trend.none")}
                 </small>
               </span>
               <span
-                class="trend-weeks"
+                class={css.trendWeeks}
                 role="img"
                 aria-label={row.weeks
                   .map(
@@ -295,7 +305,7 @@ function Trend({ trend }: { trend: TrendData | undefined }) {
           );
         })}
       </ul>
-      <div class="trend-axis">
+      <div class={css.trendAxis}>
         <span>{label(weeks[0])}</span>
         <span>{t("analysis.trend.lastWeek")}</span>
       </div>
@@ -321,8 +331,8 @@ function Misses({ misses }: { misses: Partial<MissesData> }) {
     <Card id="misses" title={t("analysis.misses.title")}>
       {certainty.length > 0 && (
         <>
-          <h3 class="werte-sub">{t("analysis.misses.certainty")}</h3>
-          <ul class="miss-list">
+          <h3 class={css.werteSub}>{t("analysis.misses.certainty")}</h3>
+          <ul class={css.missList}>
             {certainty.map(([label, row]) => (
               <MissRow key={label} label={label} row={row} />
             ))}
@@ -331,7 +341,7 @@ function Misses({ misses }: { misses: Partial<MissesData> }) {
       )}
       {fast.length > 0 && (
         <>
-          <h3 class="werte-sub">{MEAL_FACTORS.fast}</h3>
+          <h3 class={css.werteSub}>{MEAL_FACTORS.fast}</h3>
           <Pair
             items={fast.map(([label, row]): [string, ComponentChildren, ComponentChildren] => [
               `${label} · ${row.count}`,
@@ -379,18 +389,18 @@ function Calculations({ groups, onOpenMeal }: { groups: Record<MealKind, MealGro
       <li key={item.id}>
         <button
           type="button"
-          class={`meal-miss open-meal-day${blocked || item.excluded ? " is-muted" : ""}`}
+          class={`${css.mealMiss} open-meal-day${blocked || item.excluded ? ` ${css.isMuted}` : ""}`}
           title={t("analysis.openDay")}
           onClick={() => onOpenMeal(item.day, item.id)}
         >
-          <span class="meal-miss-text">
+          <span class={css.mealMissText}>
             <small>
               {shortDay(item.day)} · {names[item.kind]} · {item.at ? timeOnly(item.at) : ""}
             </small>
             <b>{item.dish || names[item.kind]}</b>
             <small>{[...facts, ...marks].filter(Boolean).join(" · ")}</small>
           </span>
-          <span class="miss-value">
+          <span class={css.missValue}>
             <strong>
               <Change value={item.deviation_mgdl} />
             </strong>
@@ -404,7 +414,7 @@ function Calculations({ groups, onOpenMeal }: { groups: Record<MealKind, MealGro
   return (
     <Card title={t("analysis.meals.title")} hint={t("analysis.meals.hint")}>
       {rows.length ? (
-        <ul class="werte-list" id="calculations">
+        <ul class={css.werteList} id="calculations">
           <ShowMore items={rows} render={row} />
         </ul>
       ) : (
@@ -438,7 +448,7 @@ function SportAnalysis({ analysis, apply }: { analysis: SportAnalysisData | unde
       .flatMap(value => (value == null ? [] : [Math.abs(Number(value))])),
   );
   const bar = (label: string, value: Value) => (
-    <div class="sport-bar">
+    <div class={css.sportBar}>
       <span>{label}</span>
       <span class="meter">
         <span
@@ -464,7 +474,7 @@ function SportAnalysis({ analysis, apply }: { analysis: SportAnalysisData | unde
   const alone = sessions.filter(session => !session.meals.length).length;
   return (
     <Card id="sport-kinds" title={t("analysis.sportTitle")} hint={t("analysis.sport.note")}>
-      <div class="sport-kinds">
+      <div class={css.sportKinds}>
         {kinds.map(group => (
           <article class="sport-kind" key={group.kind}>
             <header>
@@ -479,7 +489,7 @@ function SportAnalysis({ analysis, apply }: { analysis: SportAnalysisData | unde
             {group.apply ? (
               <button
                 type="button"
-                class="primary apply-button sport-apply"
+                class={`primary ${css.applyButton} ${css.sportApply}`}
                 onClick={event => group.apply && apply(event, group.apply)}
               >
                 {t("analysis.sport.suggest", {
@@ -496,17 +506,17 @@ function SportAnalysis({ analysis, apply }: { analysis: SportAnalysisData | unde
         ))}
       </div>
       {rows.length > 0 && (
-        <details class="analysis-fold">
+        <details class={css.analysisFold}>
           <summary>{t("analysis.sport.details", { count: rows.length })}</summary>
-          <div class="werte-cols">
+          <div class={css.werteCols}>
             <span>{UNIT.glucose}</span>
             <span>{t("analysis.sport.applied")}</span>
             <span>{t("analysis.sport.measured")}</span>
           </div>
-          <ul class="werte-list">
+          <ul class={css.werteList}>
             {rows.map(({ session, meal }) => (
-              <li class="value-row" key={`${session.id}-${meal.id}`}>
-                <span class="value-text">
+              <li class={css.valueRow} key={`${session.id}-${meal.id}`}>
+                <span class={css.valueText}>
                   <b>{session.label}</b>
                   <small>
                     {session.end ? `${dateTime(session.start)} · ${session.duration_minutes} min` : ""} ·{" "}
@@ -551,17 +561,17 @@ function QuietPeriods({ quiet }: { quiet: QuietOverview }) {
       />
       {periods.length ? (
         <>
-          <div class="werte-cols">
+          <div class={css.werteCols}>
             <span>{UNIT.glucose}</span>
             <span>{t("analysis.quiet.change")}</span>
             <span>{t("analysis.quiet.rateShort")}</span>
           </div>
-          <ul class="werte-list" id="quiet-periods">
+          <ul class={css.werteList} id="quiet-periods">
             <ShowMore
               items={periods}
               render={item => (
-                <li class="value-row" key={item.start}>
-                  <span class="value-text">
+                <li class={css.valueRow} key={item.start}>
+                  <span class={css.valueText}>
                     <b>
                       {shortDay(item.day)} · {timeOnly(item.start)}–{timeOnly(item.end)}
                     </b>
@@ -616,17 +626,17 @@ function NightSummary({ night }: { night: NightOverview }) {
       />
       {complete.length ? (
         <>
-          <div class="werte-cols">
+          <div class={css.werteCols}>
             <span>{UNIT.glucose}</span>
             <span>{t("analysis.night.dropShort")}</span>
             <span>{t("analysis.night.riseShort")}</span>
           </div>
-          <ul class="werte-list" id="nights">
+          <ul class={css.werteList} id="nights">
             <ShowMore
               items={complete}
               render={item => (
-                <li class={`value-row${Number(item.carbs_g) > 0 ? " is-muted" : ""}`} key={item.day}>
-                  <span class="value-text">
+                <li class={`${css.valueRow}${Number(item.carbs_g) > 0 ? ` ${css.isMuted}` : ""}`} key={item.day}>
+                  <span class={css.valueText}>
                     <b>{shortDay(item.day)}</b>
                     <small>
                       {[
@@ -659,9 +669,9 @@ function NightSummary({ night }: { night: NightOverview }) {
         <Empty>{t("analysis.night.none")}</Empty>
       )}
       {missing.length > 0 && (
-        <details class="analysis-fold">
+        <details class={css.analysisFold}>
           <summary>{t("analysis.night.missing", { count: missing.length })}</summary>
-          <ul class="night-missing">
+          <ul class={css.nightMissing}>
             {missing.map(item => (
               <li key={item.day}>
                 <b>{shortDay(item.day)}</b> {item.reason || "—"}
@@ -757,9 +767,9 @@ function Werte({
       </>
     );
   return (
-    <div id="analysis-werte" class="analysis-pane werte" inert={applying}>
-      <div class="werte-head">
-        <div class="section-tabs" role="tablist" id="werte-sections" aria-label={t("analysis.tabs.werte")}>
+    <div id="analysis-werte" class={`analysis-pane ${css.werte}`} inert={applying}>
+      <div class={css.werteHead}>
+        <div class={css.sectionTabs} role="tablist" id="werte-sections" aria-label={t("analysis.tabs.werte")}>
           {SECTIONS.map(key => (
             <button
               key={key}
@@ -773,7 +783,7 @@ function Werte({
             </button>
           ))}
         </div>
-        <label class="period-select">
+        <label class={css.periodSelect}>
           <select
             id="summary-days"
             aria-label={t("analysis.period")}
@@ -831,16 +841,16 @@ function RangeBar({ below, inRange, above }: { below: number; inRange: number; a
     pct = (value: number) => ((value * 100) / total).toFixed(2);
   return (
     <svg
-      class="range-bar"
+      class={css.rangeBar}
       viewBox="0 0 100 8"
       preserveAspectRatio="none"
       role="img"
       aria-label={t("analysis.rangeLabel", { below, inRange, above })}
     >
-      <rect class="range-low" x="0" width={pct(below)} height="8" />
-      <rect class="range-ok" x={pct(below)} width={pct(inRange)} height="8" />
+      <rect class={css.rangeLow} x="0" width={pct(below)} height="8" />
+      <rect class={css.rangeOk} x={pct(below)} width={pct(inRange)} height="8" />
       <rect
-        class="range-high"
+        class={css.rangeHigh}
         x={(Number(pct(below)) + Number(pct(inRange))).toFixed(2)}
         width={pct(above)}
         height="8"
@@ -849,18 +859,18 @@ function RangeBar({ below, inRange, above }: { below: number; inRange: number; a
   );
 }
 const RangeCounts = ({ o }: { o: Pick<VariantStats, "below" | "in_range" | "above" | "median_glucose"> }) => (
-  <span class="range-nums">
-    <span class="range-low">{o.below}</span> · <b class="range-ok">{o.in_range}</b> ·{" "}
-    <span class="range-high">{o.above}</span>
+  <span class={css.rangeNums}>
+    <span class={css.rangeLow}>{o.below}</span> · <b class={css.rangeOk}>{o.in_range}</b> ·{" "}
+    <span class={css.rangeHigh}>{o.above}</span>
     {o.median_glucose != null && (
-      <small class="range-median">
+      <small class={css.rangeMedian}>
         {t("analysis.median")} {gl(o.median_glucose, 0)}
       </small>
     )}
   </span>
 );
 const Delta = ({ value, label }: { value: Value; label: string }) => (
-  <span class={Number(value) < 0 ? "delta-good" : Number(value) > 0 ? "delta-bad" : ""}>
+  <span class={Number(value) < 0 ? css.deltaGood : Number(value) > 0 ? css.deltaBad : ""}>
     {`${(Number(value) > 0 ? "+" : Number(value) < 0 ? "−" : "±") + Math.abs(Number(value))} ${label}`}
   </span>
 );
@@ -882,7 +892,7 @@ function Explain({ d }: { d: DerivationData }) {
   const surchargeNote = surcharge > 0 ? ` + ${t("analysis.explain.doseSurcharge", { mgdl: glNum(surcharge, 0) })}` : "";
   return (
     <>
-      <div class="automatik-chips">
+      <div class={css.automatikChips}>
         {[
           [tuningNames.percentile, `${num(d.percentile, 1)} %`],
           [tuningNames.surcharge, surcharge ? gl(surcharge, 0) : t("analysis.off")],
@@ -894,7 +904,7 @@ function Explain({ d }: { d: DerivationData }) {
           </span>
         ))}
       </div>
-      <ol class="automatik-steps">
+      <ol class={css.automatikSteps}>
         <li>{t("analysis.explain.meals", { days: d.lookback_days, weights })}</li>
         {surcharge > 0 && <li>{t("analysis.explain.subtract", { mgdl: glNum(surcharge, 0), factor: UNIT.factor })}</li>}
         <li>{t("analysis.explain.percentile", { percentile: num(d.percentile, 1) })}</li>
@@ -980,8 +990,8 @@ function Tradeoffs({ trade, apply }: { trade: TradeoffsData; apply: Apply }) {
           ? o.half_life_days
           : o.lookback_days;
   const Option = ({ o, isCurrent }: { o: TradeoffOption; isCurrent?: boolean }) => (
-    <li class={`tradeoff${isCurrent ? " is-current" : ""}`}>
-      <div class="tradeoff-head">
+    <li class={`${css.tradeoff}${isCurrent ? ` ${css.isCurrent}` : ""}`}>
+      <div class={css.tradeoffHead}>
         <b>
           {isCurrent
             ? t("analysis.current")
@@ -989,7 +999,7 @@ function Tradeoffs({ trade, apply }: { trade: TradeoffsData; apply: Apply }) {
         </b>
         <small>{strategyText(o)}</small>
         {!isCurrent && (
-          <span class="tradeoff-delta">
+          <span class={css.tradeoffDelta}>
             <Delta value={o.delta_below} label={t("analysis.tooLow")} /> ·{" "}
             <Delta value={o.delta_above} label={t("analysis.tooHigh")} />
             {o.delta_median_glucose != null &&
@@ -1006,15 +1016,15 @@ function Tradeoffs({ trade, apply }: { trade: TradeoffsData; apply: Apply }) {
       {isCurrent ? (
         <span class="hint">{t("analysis.set")}</span>
       ) : (
-        <button type="button" class="quiet apply-button" onClick={event => apply(event, o.apply)}>
+        <button type="button" class={`quiet ${css.applyButton}`} onClick={event => apply(event, o.apply)}>
           {t("analysis.apply")}
         </button>
       )}
     </li>
   );
   return (
-    <div class="tradeoff-layout">
-      <svg class="tradeoff-plot" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("analysis.plotLabel")}>
+    <div class={css.tradeoffLayout}>
+      <svg class={css.tradeoffPlot} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("analysis.plotLabel")}>
         {ticks(maxX, v => (
           <text key={v} x={x(v)} y={H - B + 16} text-anchor="middle">
             {v}
@@ -1034,16 +1044,16 @@ function Tradeoffs({ trade, apply }: { trade: TradeoffsData; apply: Apply }) {
           {t("analysis.above160", { value: glNum(160) })} ↑
         </text>
         {points.map(p => (
-          <circle key={`${p.below}-${p.above}`} class="cloud" cx={x(p.below)} cy={y(p.above)} r="3" />
+          <circle key={`${p.below}-${p.above}`} class={css.cloud} cx={x(p.below)} cy={y(p.above)} r="3" />
         ))}
-        <polyline class="line" points={trade.line.map(o => `${x(o.below)},${y(o.above)}`).join(" ")} />
+        <polyline class={css.line} points={trade.line.map(o => `${x(o.below)},${y(o.above)}`).join(" ")} />
         {trade.line.map(o => (
-          <circle key={strategyText(o)} class="on-line" cx={x(o.below)} cy={y(o.above)} r="4.5" />
+          <circle key={strategyText(o)} class={css.onLine} cx={x(o.below)} cy={y(o.above)} r="4.5" />
         ))}
-        <circle class="current" cx={x(current.below)} cy={y(current.above)} r="7" />
+        <circle class={css.current} cx={x(current.below)} cy={y(current.above)} r="7" />
       </svg>
       <div>
-        <ul class="tradeoff-list">
+        <ul class={css.tradeoffList}>
           <Option o={current} isCurrent />
           {trade.line
             .filter(o => o.changes.length)
@@ -1072,17 +1082,17 @@ function Tuning({ d, apply }: { d: DerivationData; apply: Apply }) {
   return (
     <>
       {d.tuning.map(row => (
-        <details key={row.key} class="tuning-row" open={row.verdict !== "none"}>
+        <details key={row.key} class={css.tuningRow} open={row.verdict !== "none"}>
           <summary>
             <b>{tuningNames[row.key]}</b>
-            <span class={`verdict verdict-${row.verdict}`}>{verdictText(row)}</span>
+            <span class={`${css.verdict} ${VERDICT[row.verdict] ?? ""}`}>{verdictText(row)}</span>
             <small>{mealsText(row.meal_count)}</small>
           </summary>
           <p class="hint">{tuningHints[row.key]}</p>
-          <ul class="tuning-options">
+          <ul class={css.tuningOptions}>
             {row.options.map(o => (
-              <li key={o.value} class={(o.active ? "is-active" : "") + (o.best ? " is-best" : "")}>
-                <span class="tuning-label">
+              <li key={o.value} class={(o.active ? css.isActive : "") + (o.best ? ` ${css.isBest}` : "")}>
+                <span class={css.tuningLabel}>
                   {tuningLabel(row.key, o.value)}
                   {o.active && (
                     <>
@@ -1096,7 +1106,7 @@ function Tuning({ d, apply }: { d: DerivationData; apply: Apply }) {
                 {o.active ? (
                   <span />
                 ) : (
-                  <button type="button" class="quiet apply-button" onClick={event => apply(event, o.apply)}>
+                  <button type="button" class={`quiet ${css.applyButton}`} onClick={event => apply(event, o.apply)}>
                     {t("analysis.apply")}
                   </button>
                 )}
@@ -1105,12 +1115,12 @@ function Tuning({ d, apply }: { d: DerivationData; apply: Apply }) {
           </ul>
         </details>
       ))}
-      <p class="hint range-legend">
-        <span class="range-low">■ {t("analysis.below80", { value: glNum(80) })}</span>{" "}
-        <span class="range-ok">
+      <p class={`hint ${css.rangeLegend}`}>
+        <span class={css.rangeLow}>■ {t("analysis.below80", { value: glNum(80) })}</span>{" "}
+        <span class={css.rangeOk}>
           ■ {glNum(80)}–{glNum(160)}
         </span>{" "}
-        <span class="range-high">■ {t("analysis.above160", { value: glNum(160) })}</span> ·{" "}
+        <span class={css.rangeHigh}>■ {t("analysis.above160", { value: glNum(160) })}</span> ·{" "}
         {t("analysis.tuningLegend", { target: glNum(d.dose_target_mgdl, 0), noise: num(d.tuning[0].noise_meals, 1) })}
       </p>
     </>
@@ -1127,7 +1137,9 @@ function Derivation({ d }: { d: DerivationData }) {
   const total = variants.length ? variants[0].cells[0].stats.glucose_count : 0;
   if (!total)
     return (
-      <p class="hint derivation-note">{t("analysis.matrix.noHistory", { days: d.backtest_days, min: d.min_meals })}</p>
+      <p class={`hint ${css.derivationNote}`}>
+        {t("analysis.matrix.noHistory", { days: d.backtest_days, min: d.min_meals })}
+      </p>
     );
   const strength = (days: Num) => {
     const diff = Number(days) - 7;
@@ -1165,24 +1177,24 @@ function Derivation({ d }: { d: DerivationData }) {
     return (
       <td
         class={
-          "matrix-cell" +
-          (cell.active ? " is-active" : "") +
-          (isPeriodBest ? " is-best" : "") +
-          (isBest ? " is-overall-best" : "")
+          css.matrixCell +
+          (cell.active ? ` ${css.isActive}` : "") +
+          (isPeriodBest ? ` ${css.isBest}` : "") +
+          (isBest ? ` ${css.isOverallBest}` : "")
         }
       >
-        {cell.active && <span class="active-badge">{t("analysis.matrix.active")}</span>}
-        <svg class="range-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
-          <rect class="range-low" x="0" width={below.toFixed(2)} height="8" />
-          <rect class="range-ok" x={below.toFixed(2)} width={inRange.toFixed(2)} height="8" />
-          <rect class="range-high" x={(below + inRange).toFixed(2)} width={above.toFixed(2)} height="8" />
+        {cell.active && <span class={css.activeBadge}>{t("analysis.matrix.active")}</span>}
+        <svg class={css.rangeBar} viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+          <rect class={css.rangeLow} x="0" width={below.toFixed(2)} height="8" />
+          <rect class={css.rangeOk} x={below.toFixed(2)} width={inRange.toFixed(2)} height="8" />
+          <rect class={css.rangeHigh} x={(below + inRange).toFixed(2)} width={above.toFixed(2)} height="8" />
         </svg>
-        <span class="range-nums">
-          <span class="range-low">{num(below, 0)}</span> · <b class="range-ok">{num(inRange, 0)} %</b> ·{" "}
-          <span class="range-high">{num(above, 0)}</span>
+        <span class={css.rangeNums}>
+          <span class={css.rangeLow}>{num(below, 0)}</span> · <b class={css.rangeOk}>{num(inRange, 0)} %</b> ·{" "}
+          <span class={css.rangeHigh}>{num(above, 0)}</span>
         </span>
         {cell.stats.mean_glucose != null && (
-          <span class="range-glucose">
+          <span class={css.rangeGlucose}>
             Ø {glNum(cell.stats.mean_glucose, 0)} · {t("analysis.median")} {gl(cell.stats.median_glucose, 0)}
           </span>
         )}
@@ -1192,20 +1204,20 @@ function Derivation({ d }: { d: DerivationData }) {
   };
   return (
     <>
-      <p class="hint derivation-note range-legend">
-        <span class="range-low">
+      <p class={`hint ${css.derivationNote} ${css.rangeLegend}`}>
+        <span class={css.rangeLow}>
           ■ {"<"} {num(low, 0)}
         </span>{" "}
-        <span class="range-ok">
+        <span class={css.rangeOk}>
           ■ {num(low, 0)}–{num(high, 0)}
         </span>{" "}
-        <span class="range-high">
+        <span class={css.rangeHigh}>
           ■ {">"} {num(high, 0)}
         </span>{" "}
         · {t("analysis.matrix.legend", { low: num(low, 0) })}
       </p>
-      <div class="table-wrap">
-        <table class="analysis-table compact matrix">
+      <div class={css.tableWrap}>
+        <table class={`analysis-table ${css.compact} ${css.matrix}`}>
           <thead>
             <tr>
               <th>{t("analysis.tuning.lookback")}</th>
@@ -1238,7 +1250,7 @@ function Derivation({ d }: { d: DerivationData }) {
               return (
                 <tr
                   key={`${variant.lookback_days}-${variant.half_life_days}`}
-                  class={first ? "matrix-group" : undefined}
+                  class={first ? css.matrixGroup : undefined}
                 >
                   <td>{first ? t("common.days", { count: variant.lookback_days }) : ""}</td>
                   <td>{strength(variant.half_life_days)}</td>
@@ -1251,7 +1263,7 @@ function Derivation({ d }: { d: DerivationData }) {
           </tbody>
         </table>
       </div>
-      <p class="hint derivation-note">
+      <p class={`hint ${css.derivationNote}`}>
         {t("analysis.matrix.note", {
           meals: mealsText(total),
           days: d.backtest_days,
@@ -1307,7 +1319,7 @@ function DayTypeRatio({ d }: { d: DayTypeRatios }) {
             <td>
               <b>{m.surcharge == null ? "—" : pct(m.surcharge)}</b>
             </td>
-            <td class="surcharge-cell">
+            <td class={css.surchargeCell}>
               {m.singles.length ? (
                 <>
                   {pct(m.single_median)}{" "}
@@ -1321,7 +1333,7 @@ function DayTypeRatio({ d }: { d: DayTypeRatios }) {
                     )
                   </small>
                   <br />
-                  <small class="surcharge-days">
+                  <small class={css.surchargeDays}>
                     {m.singles
                       .map(
                         item =>
@@ -1339,7 +1351,7 @@ function DayTypeRatio({ d }: { d: DayTypeRatios }) {
           </tr>
         ))}
       </Table>
-      <p class="hint derivation-note">
+      <p class={`hint ${css.derivationNote}`}>
         {t("analysis.stress.note", { neighbours: d.neighbours, days: d.reference_days })}
       </p>
     </>
@@ -1409,7 +1421,7 @@ function Automatik({
       <Section title={t("analysis.whichControl")} hint={trade?.meal_count ? t("analysis.oneAtATime") : ""}>
         <div id="automatik-tuning">{d?.tuning && trade && trade.meal_count > 0 && <Tuning d={d} apply={apply} />}</div>
       </Section>
-      <details class="analysis-list panel analysis-details">
+      <details class={`${css.analysisList} panel ${css.analysisDetails}`}>
         <summary>
           <h2>{t("analysis.allCombinations")}</h2>
           <span class="hint">
@@ -1431,7 +1443,7 @@ function Automatik({
         <div id="suggestion-derivation">{d && <Derivation d={d} />}</div>
       </details>
       {data?.day_types !== false && (
-        <details class="analysis-list panel analysis-details">
+        <details class={`${css.analysisList} panel ${css.analysisDetails}`}>
           <summary>
             <h2>{t("analysis.stress.title")}</h2>
             <span class="hint">
@@ -1469,7 +1481,7 @@ function Dish({
   const outcome = dish.outcome;
   const others = all.filter(other => other.id !== dish.id);
   return (
-    <details class="dish-item" open={open} onToggle={event => onToggle(event.currentTarget.open)}>
+    <details class={css.dishItem} open={open} onToggle={event => onToggle(event.currentTarget.open)}>
       <summary>
         <strong>{dish.name}</strong>
         {dish.category && (
@@ -1484,7 +1496,7 @@ function Dish({
             <span class="outlier-badge">{t("dishes.archived")}</span>
           </>
         )}
-        <span class="hint dish-hint">{dish.hint}</span>
+        <span class={`hint ${css.dishHint}`}>{dish.hint}</span>
       </summary>
       {outcome.meals > 0 && (
         <p class="hint">
@@ -1536,7 +1548,7 @@ function Dish({
       ) : (
         <p class="hint">{t("dishes.noMeals")}</p>
       )}
-      <div class="dish-edit">
+      <div class={css.dishEdit}>
         <input
           type="text"
           class="dish-name"
@@ -1689,7 +1701,7 @@ export function AnalysisView({
         <div>
           <h1>{t("analysis.title")}</h1>
         </div>
-        <div class="segmented analysis-tabs" role="tablist" aria-label={t("nav.analysis")}>
+        <div class={`${css.segmented} analysis-tabs`} role="tablist" aria-label={t("nav.analysis")}>
           {TABS.map(([key, label]) => (
             <button
               key={key}
