@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from annotated_types import Ge, Le
@@ -713,7 +713,7 @@ def read_data(args: ReadDataArgs) -> dict:
         raise ToolError(tr("Unbekannte Tabelle")) from None
 
 
-TOOLS = [
+TOOLS: list[dict[str, Any]] = [
     {
         "name": "get_status",
         "title": tr("Wie läuft der Blutzucker?"),

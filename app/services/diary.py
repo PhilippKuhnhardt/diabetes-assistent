@@ -142,7 +142,7 @@ def save_diary_treatment(payload: dict) -> dict:
 
 
 def edit_entry(payload: dict) -> dict:
-    """A saved entry changed on its card (web/ui/entry-card.js). The card sends what it shows, as the entry
+    """A saved entry changed on its card (web/ui/entry-card.tsx). The card sends what it shows, as the entry
     form does; the kind follows from the entry's kind (`original_kind`) and the new values (core diary.rs
     edit_kind, which also checks them). Returns the entry's day and that day's view."""
     old_day = str(payload.get("original_day") or "")

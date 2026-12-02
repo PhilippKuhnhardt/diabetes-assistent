@@ -2,7 +2,7 @@
 data, push notifications, and the meal agent's prompts and tool descriptions.
 
 APP_LANGUAGE in the deployment picks it: "de" (default) or "en". The page itself follows the browser
-or its own setting (web/ui/i18n.js); this one is fixed for the process, so module-level labels can be
+or its own setting (web/ui/i18n.ts); this one is fixed for the process, so module-level labels can be
 built at import.
 
 German is the source: a text is written in German and wrapped as tr("Text mit {platzhalter}", platzhalter=…).

@@ -40,35 +40,15 @@ select = [
     "RUF",
 ]
 ignore = [
-    "E501",    # the formatter wraps code; long German strings stay as they are
-    "RUF001", "RUF002", "RUF003",  # –, × and similar characters are intended in texts
-    "E731",    # small lambdas assigned to names are fine
-    "B905",    # zip() without strict=
-    "RUF005",  # [*a, b] instead of a + [b]
-    "RUF012",  # mutable class attributes (pydantic and http.server use them)
+    "E501",    # the formatter wraps code; what stays long are German texts, which are not split
+    "RUF001", "RUF002", "RUF003",  # –, ×, ÷ and similar characters are intended in German texts
 ]
 
 [tool.ty.environment]
 python-version = "3.14"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = [
-    "SIM105", "SIM117",  # explicit try/except and nested patches read better in tests
-    "B017",    # assertRaises(Exception) where the HTTP client raises a plain error
-    "E402",    # the e2e server sets the environment before importing the app
-]
+"tests/e2e/server.py" = ["E402"]  # the fake server sets the environment before it imports the app
 
 [tool.ty.src]
 exclude = ["core/target"]
-
-# Tests build loosely typed fixtures (mixed dicts, ints for Decimal), so these rules are off there;
-# the app code is checked in full.
-[[tool.ty.overrides]]
-include = ["tests/**"]
-
-[tool.ty.overrides.rules]
-invalid-argument-type = "ignore"
-invalid-assignment = "ignore"
-not-subscriptable = "ignore"
-no-matching-overload = "ignore"
-missing-union-attribute = "ignore"

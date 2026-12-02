@@ -1,7 +1,7 @@
 // Display units: glucose in mg/dL or mmol/L, the meal factor as IE per KE (10 g), IE per BE (12 g) or g per IE.
 // The server, the API and every calculation stay in mg/dL and IE per KE; only what the page shows and reads
 // from inputs is converted here. The settings (glucose_unit, carb_unit) are the source; the device keeps a
-// copy so labels built at import time already know the unit, and app.js reloads the page once when the
+// copy so labels built at import time already know the unit, and app.tsx reloads the page once when the
 // settings name other units than the copy.
 const KEY = "units";
 const RELOADED = "units-reloaded";

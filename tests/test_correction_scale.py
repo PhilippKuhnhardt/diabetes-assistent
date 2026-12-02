@@ -1,6 +1,7 @@
 import unittest
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import ClassVar
 
 from app import correction_scale
 
@@ -41,11 +42,17 @@ class MealRiseTests(unittest.TestCase):
 
 
 class ScaleTests(unittest.TestCase):
-    RESULT = {"forecast_mgdl": "220", "correction_units": "3", "entry_units": "3", "isf_mgdl_per_unit": "33.3"}
-    RISE = {"meal_at": MEAL_AT, "slope_mgdl_per_min": Decimal("2.4"), "tempo": "fast"}
+    RESULT: ClassVar[dict] = {
+        "forecast_mgdl": "220",
+        "correction_units": "3",
+        "entry_units": "3",
+        "isf_mgdl_per_unit": "33.3",
+    }
+    RISE: ClassVar[dict] = {"meal_at": MEAL_AT, "slope_mgdl_per_min": Decimal("2.4"), "tempo": "fast"}
 
     def test_ends_are_the_quartiles_of_what_was_right(self):
         scale = correction_scale.scale(self.RESULT, self.RISE)
+        assert scale is not None
         self.assertEqual(scale["fast_entry_units"], "2")  # 3 x 0.6 = 1.8 -> 2
         self.assertEqual(scale["slow_entry_units"], "4")  # 3 x 1.4 = 4.2 -> 4
         self.assertEqual(Decimal(scale["fast_expected_glucose_mgdl"]), Decimal("220") - 2 * Decimal("33.3"))
@@ -53,9 +60,11 @@ class ScaleTests(unittest.TestCase):
 
     def test_low_end_is_at_least_one_unit_below_normal(self):
         scale = correction_scale.scale({**self.RESULT, "correction_units": "2", "entry_units": "2"}, self.RISE)
+        assert scale is not None
         self.assertEqual(scale["fast_entry_units"], "1")  # min(1.2, 1) -> 1
         self.assertEqual(scale["slow_entry_units"], "3")  # 2.8 -> 3, no gap upwards
         small = correction_scale.scale({**self.RESULT, "correction_units": "0.8", "entry_units": "1"}, self.RISE)
+        assert small is not None
         self.assertEqual(small["fast_entry_units"], "0")
 
     def test_no_scale_without_a_positive_correction_or_a_recent_meal(self):

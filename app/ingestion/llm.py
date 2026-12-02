@@ -159,7 +159,7 @@ def _anthropic(model, system, messages, schema, tools, call_tool, web_search) ->
             {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image}}
             for image in message.get("images", [])
         ]
-        return parts + [{"type": "text", "text": message["text"]}]
+        return [*parts, {"type": "text", "text": message["text"]}]
 
     params = {
         "model": model,

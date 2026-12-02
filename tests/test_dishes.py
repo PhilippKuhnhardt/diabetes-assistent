@@ -37,12 +37,12 @@ class DishRuleTests(unittest.TestCase):
             meal("2026-10-05", None),
         ]
         target = meal("2026-10-06", "1.5", dish_id=1)
-        self.assertEqual(dishes.reference_factor(meals + [target], target), 1.0)
+        self.assertEqual(dishes.reference_factor([*meals, target], target), 1.0)
         # Fewer than four earlier meals of the kind name no usual factor.
-        self.assertIsNone(dishes.reference_factor(meals[:3] + [target], target))
+        self.assertIsNone(dishes.reference_factor([*meals[:3], target], target))
         # Meals older than the lookback stay out.
         late = meal("2026-12-20", "1.5", dish_id=1)
-        self.assertIsNone(dishes.reference_factor(meals + [late], late))
+        self.assertIsNone(dishes.reference_factor([*meals, late], late))
 
     def test_outcome_names_how_much_more_insulin_the_dish_needed(self):
         meals = [meal(f"2026-10-{day:02d}", "1.0") for day in range(1, 11)]

@@ -2,6 +2,7 @@ import unittest
 import unittest.mock
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any, ClassVar
 
 from app import dosing, episodes, forecast, on_board, split
 
@@ -34,7 +35,10 @@ class CurveTests(unittest.TestCase):
 
     def test_stomach_digests_larger_and_consecutive_meals_slower(self):
         at = datetime(2026, 10, 8, 12, tzinfo=UTC)
-        left = lambda row, minutes: on_board.carb_left(row, at + timedelta(minutes=minutes))
+
+        def left(row, minutes):
+            return on_board.carb_left(row, at + timedelta(minutes=minutes))
+
         small, large = {"at": at, "grams": Decimal(40)}, {"at": at, "grams": Decimal(120)}
         # Nothing before it reaches the stomach (15 min), then 40 g are half digested after about 1 h, 90 % after 2.4 h.
         self.assertEqual(left(small, 0), 1)
@@ -62,7 +66,7 @@ class CurveTests(unittest.TestCase):
 class OnBoardTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 10, 8, 12, tzinfo=UTC)  # 14:00 in Berlin
-        self.settings = {
+        self.settings: dict[str, Any] = {
             "timezone": "Europe/Berlin",
             "ic_schedule": [{"start_minute": 0, "grams_per_unit": "10"}],
             "isf_schedule": [{"start_minute": 0, "mgdl_per_unit": "35"}],
@@ -315,9 +319,10 @@ class OnBoardTests(unittest.TestCase):
             "insulin": 4,
             "notes": "[DA2:snack]",
         }
-        found = lambda rows: on_board.sources(rows, self.now, self.settings, lambda at: Decimal(1), Decimal(80))[
-            "surcharges"
-        ]
+
+        def found(rows):
+            return on_board.sources(rows, self.now, self.settings, lambda at: Decimal(1), Decimal(80))["surcharges"]
+
         inside = on_board.stomach_grams([first], self.now)
         self.assertAlmostEqual(float(inside), 10.6, places=1)
         self.assertEqual(
@@ -343,9 +348,12 @@ class OnBoardTests(unittest.TestCase):
             "insulin": 2,
             "notes": "[DA2:snack]",
         }
-        found = lambda rows, **extra: on_board.sources(
-            rows, self.now, self.settings, lambda at: Decimal(1), Decimal(80), **extra
-        )["surcharges"]
+
+        def found(rows, **extra):
+            return on_board.sources(rows, self.now, self.settings, lambda at: Decimal(1), Decimal(80), **extra)[
+                "surcharges"
+            ]
+
         self.assertEqual([row["mgdl"] for row in found([whole])], [60])
         parts = found([starter, dessert])
         self.assertEqual(parts[0]["mgdl"], 20)
@@ -401,7 +409,7 @@ class TimelineTests(unittest.TestCase):
 
 
 class SplitTests(unittest.TestCase):
-    settings = {"split_min_grams": 80, "split_first_percent": 60, "split_delay_minutes": 120}
+    settings: ClassVar[dict] = {"split_min_grams": 80, "split_first_percent": 60, "split_delay_minutes": 120}
 
     def test_offered_for_large_main_meals_only(self):
         self.assertEqual(split.offer(Decimal(80), False, self.settings), {"first_percent": 60, "delay_minutes": 120})
@@ -451,6 +459,7 @@ class SplitTests(unittest.TestCase):
             "split": {"units": "4", "delay_minutes": 120},
         }
         plan = split.open_plan([meal], meal_at + timedelta(minutes=100))
+        assert plan is not None
         self.assertEqual((plan["units"], plan["due_at"]), (Decimal(4), meal_at + timedelta(hours=2)))
         self.assertIsNone(split.open_plan([meal], meal_at + timedelta(hours=5, minutes=1)))
         first_part = {"at": meal_at + timedelta(minutes=10), "insulin": "1", "eventType": "Correction Bolus"}

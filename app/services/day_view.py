@@ -236,7 +236,7 @@ def compute_day(day: str) -> dict:
 
 # Entries are reviewed from this day on;
 # the red dot on "Verlauf" counts finished days from here up to yesterday.
-REVIEW_SINCE = "2026-11-24"
+REVIEW_SINCE: str = "2026-11-24"
 
 
 def with_checks(payload: dict, now: datetime | None = None) -> dict:
@@ -253,7 +253,7 @@ def with_checks(payload: dict, now: datetime | None = None) -> dict:
     )
     return {
         **payload,
-        "meals": [{**meal, "review": review} for meal, review in zip(meals, result["meals"])],
+        "meals": [{**meal, "review": review} for meal, review in zip(meals, result["meals"], strict=True)],
         "review": {**payload.get("review", {}), **result["review"]},
     }
 

@@ -29,7 +29,7 @@ DEFAULT_SPLIT: dict[str, Any] = {
 }
 
 
-# Display units (web/ui/units.js; push messages): glucose in mg/dL or mmol/L, the meal factor as IE per KE
+# Display units (web/ui/units.ts; push messages): glucose in mg/dL or mmol/L, the meal factor as IE per KE
 # (10 g), IE per BE (12 g) or g per IE. Everything is stored and calculated in mg/dL and IE per KE.
 GLUCOSE_UNITS = ("mgdl", "mmol")
 CARB_UNITS = ("ke", "be", "g")

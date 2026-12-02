@@ -1,22 +1,22 @@
 // The dialogs of the page (meal chat, a saved entry's card, "+"), opened through the small openers
 // exported here (mealChat, entryCard, quickAdd).
 
-import { MealChat } from "./agent-chat.js";
-import { EntryCard } from "./entry-card.js";
-import { html, render } from "./html.js";
-import { QuickAdd } from "./quick-add.js";
+import { type ComponentProps, render, type VNode } from "preact";
+import { MealChat } from "./agent-chat.tsx";
+import { EntryCard } from "./entry-card.tsx";
+import { QuickAdd } from "./quick-add.tsx";
 
 // A component shown in a <dialog>: open() mounts it fresh and shows the dialog, close() unmounts it
 // (which also stops what it runs, e.g. a recording) and closes the dialog. Esc closes the same way.
 // `mayClose()` is asked first when Esc or the back gesture closes it; false keeps it open.
-function dialogHost(id, onClosed = () => {}, closeOnBackdrop = false, mayClose = () => true) {
-  const node = () => document.getElementById(id);
+function dialogHost(id: string, onClosed = () => {}, closeOnBackdrop = false, mayClose = () => true) {
+  const node = () => document.getElementById(id) as HTMLDialogElement;
   function close() {
     render(null, node());
     if (node().open) node().close();
     onClosed();
   }
-  function show(vnode) {
+  function show(vnode: VNode) {
     render(null, node());
     render(vnode, node());
     if (!node().open) node().showModal();
@@ -45,14 +45,20 @@ const chat = dialogHost(
   false,
   () => chatGuard.check(),
 );
-// options: { info, eventId, sessionId, initialText, previousCarbs, context() -> {at, placeId}, draftKey, onApply }
+type ChatOptions = Omit<ComponentProps<typeof MealChat>, "guard" | "onClose">;
 export const mealChat = {
-  open: options =>
-    chat.show(html`<${MealChat} ...${options} guard=${chatGuard} onClose=${chat.close}
-    onApply=${result => {
-      options.onApply(result);
-      chat.close();
-    }} />`),
+  open: (options: ChatOptions) =>
+    chat.show(
+      <MealChat
+        {...options}
+        guard={chatGuard}
+        onClose={chat.close}
+        onApply={result => {
+          options.onApply(result);
+          chat.close();
+        }}
+      />,
+    ),
   close: chat.close,
 };
 
@@ -68,24 +74,30 @@ const card = dialogHost(
   false,
   () => cardGuard.check(),
 );
-// options: see EntryCard; onClosed runs whenever the card goes away.
+// onClosed runs whenever the card goes away.
+type CardOptions = Omit<ComponentProps<typeof EntryCard>, "guard" | "onClose"> & { onClosed?: () => void };
 export const entryCard = {
-  open: options => {
+  open: (options: CardOptions) => {
     cardClosed = options.onClosed || (() => {});
-    card.show(html`<${EntryCard} key=${options.item.id} ...${options} guard=${cardGuard} onClose=${card.close} />`);
+    card.show(<EntryCard key={options.item.id} {...options} guard={cardGuard} onClose={card.close} />);
   },
   close: card.close,
   isOpen: card.isOpen,
 };
 
 const add = dialogHost("add-dialog", () => {}, true);
-// options: { hints: {meal, correction, carbs, exercise, basal}, onChoose(kind) }
+type AddOptions = Pick<ComponentProps<typeof QuickAdd>, "hints" | "onChoose">;
 export const quickAdd = {
-  open: options =>
-    add.show(html`<${QuickAdd} hints=${options.hints} onClose=${add.close}
-    onChoose=${kind => {
-      add.close();
-      options.onChoose(kind);
-    }} />`),
+  open: (options: AddOptions) =>
+    add.show(
+      <QuickAdd
+        hints={options.hints}
+        onClose={add.close}
+        onChoose={kind => {
+          add.close();
+          options.onChoose(kind);
+        }}
+      />,
+    ),
   close: add.close,
 };

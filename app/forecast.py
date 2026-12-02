@@ -296,7 +296,7 @@ def judge(options: list[dict]) -> dict:
     spread of the lows or highs beyond chance means the setting trades lows against highs ('shift');
     else the setting makes no difference ('none')."""
     result = core.call("forecast.judge", options=options)
-    for option, judged in zip(options, result["options"]):
+    for option, judged in zip(options, result["options"], strict=True):
         option["best"] = judged["best"]
     return result["verdict"]
 

@@ -71,7 +71,7 @@ def differences(want, got, path="$"):
         if len(want) != len(got):
             yield f"{path}[len]", len(want), len(got)
             return
-        for index, (a, b) in enumerate(zip(want, got)):
+        for index, (a, b) in enumerate(zip(want, got, strict=True)):
             yield from differences(a, b, f"{path}[{index}]")
         return
     if want == got:
@@ -98,7 +98,7 @@ def main():
     feed = "".join(json.dumps({"fn": c["fn"], "args": c["args"], "context": c["context"]}) + "\n" for c in calls)
     answers = subprocess.run([str(BINARY)], input=feed, capture_output=True, text=True, check=True).stdout.splitlines()
     totals, failures = defaultdict(int), defaultdict(list)
-    for call, line in zip(calls, answers):
+    for call, line in zip(calls, answers, strict=True):
         answer, expect = json.loads(line), call["expect"]
         totals[call["fn"]] += 1
         if "error" in expect or "error" in answer:

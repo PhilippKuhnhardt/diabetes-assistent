@@ -219,25 +219,29 @@ class ProviderTests(unittest.TestCase):
             fake.requests[1]["tools"],
             [{"type": "web_search_20250305", "name": "web_search", "max_uses": llm.MAX_SEARCHES}],
         )
-        with patch.object(llm, "_client", return_value=FakeAPI([{"stop_reason": "refusal", "content": []}]).client):
-            with self.assertRaises(llm.LLMError):
-                llm.run("anthropic", "claude-opus-5-5", "system", self.messages, meal_agent.SCHEMA)
+        with (
+            patch.object(llm, "_client", return_value=FakeAPI([{"stop_reason": "refusal", "content": []}]).client),
+            self.assertRaises(llm.LLMError),
+        ):
+            llm.run("anthropic", "claude-opus-5-5", "system", self.messages, meal_agent.SCHEMA)
         looping = {
             "stop_reason": "tool_use",
             "usage": {},
             "content": [{"type": "tool_use", "id": "t", "name": "dish_history", "input": {"dish": "x"}}],
         }
-        with patch.object(llm, "_client", return_value=FakeAPI([looping] * llm.MAX_TOOL_ROUNDS).client):
-            with self.assertRaisesRegex(llm.LLMError, "zu viele"):
-                llm.run(
-                    "anthropic",
-                    "claude-opus-5-5",
-                    "system",
-                    self.messages,
-                    meal_agent.SCHEMA,
-                    meal_agent.TOOLS,
-                    lambda name, args: "{}",
-                )
+        with (
+            patch.object(llm, "_client", return_value=FakeAPI([looping] * llm.MAX_TOOL_ROUNDS).client),
+            self.assertRaisesRegex(llm.LLMError, "zu viele"),
+        ):
+            llm.run(
+                "anthropic",
+                "claude-opus-5-5",
+                "system",
+                self.messages,
+                meal_agent.SCHEMA,
+                meal_agent.TOOLS,
+                lambda name, args: "{}",
+            )
 
     def test_openai_tool_loop(self):
         fake = FakeAPI(
@@ -446,8 +450,9 @@ class AgentServiceTests(unittest.TestCase):
         self.assertEqual(second["conversation"][1]["carbs_g"], 58)
         self.assertEqual(second["conversation"][2]["text"], "mit 2 Bananen")
         session = agent_store.session(first["session_id"])
+        assert session is not None
         self.assertEqual((session["calls"], session["input_tokens"], session["photos"]), (2, 200, 1))
-        self.assertTrue(agent.photo(first["session_id"], "0").startswith(b"\xff\xd8"))
+        self.assertTrue((agent.photo(first["session_id"], "0") or b"").startswith(b"\xff\xd8"))
         self.assertIsNone(agent.photo(first["session_id"], "1"))
         self.assertIsNone(agent.photo("../etc", "0"))
         agent.link(first["session_id"], "11111111-1111-1111-1111-111111111111")
@@ -497,7 +502,7 @@ class AgentServiceTests(unittest.TestCase):
             [(row["text"], row["photos"]) for row in users], [("Brot", [0]), ("", [1, 2]), ("noch ein Ei", [])]
         )
         self.assertEqual(third["conversation"][1]["reasoning"], "Laut passt das.")
-        self.assertTrue(agent.photo(first["session_id"], "2").startswith(b"\xff\xd8"))
+        self.assertTrue((agent.photo(first["session_id"], "2") or b"").startswith(b"\xff\xd8"))
 
     def test_search_meals_finds_a_product_by_the_users_words_and_shows_the_items(self):
         # Per-100-g values and the weight per waffle were only in the user's words.
@@ -601,9 +606,11 @@ class AgentServiceTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 agent.estimate(payload)
-        with patch.object(llm, "run", side_effect=llm.LLMError("Anbieter lehnt ab (402, kein Guthaben): x")):
-            with self.assertRaisesRegex(ValueError, "kein Guthaben"):
-                agent.estimate({"text": "Brot"})
+        with (
+            patch.object(llm, "run", side_effect=llm.LLMError("Anbieter lehnt ab (402, kein Guthaben): x")),
+            self.assertRaisesRegex(ValueError, "kein Guthaben"),
+        ):
+            agent.estimate({"text": "Brot"})
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+{
+  // The scripts that run in Node, not in the page: the Vite config and the click test (tests/e2e).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["vite.config.ts", "tests/e2e"],
+  "exclude": ["dist", "node_modules"]
+}

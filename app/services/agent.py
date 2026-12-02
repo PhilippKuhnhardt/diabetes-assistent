@@ -276,7 +276,7 @@ def estimate(payload: dict) -> dict:
         rules.catalogue_text(catalogue, _examples()),
         [item["name"] for item in place_store.all_places()],
     )
-    turns = history + [{"role": "user", "text": text or tr("(nur Fotos)"), "photos": len(new_photos)}]
+    turns: list[dict] = [*history, {"role": "user", "text": text or tr("(nur Fotos)"), "photos": len(new_photos)}]
     encoded = [base64.b64encode(photo).decode() for photo in photos]
     shares = _photo_shares(turns, len(photos))
     messages = [
@@ -329,7 +329,7 @@ def _conversation(messages: list[dict], photos: int = 0) -> list[dict]:
     them and, for each answer, its carbs with range and reasoning (the stored answer is the JSON
     replayed to the model; links in older answers are dropped, user report 2026-11-19)."""
     rows = []
-    for (start, end), turn in zip(_photo_shares(messages, photos), messages):
+    for (start, end), turn in zip(_photo_shares(messages, photos), messages, strict=True):
         if turn["role"] == "user":
             rows.append(
                 {
@@ -396,7 +396,10 @@ def scaled(estimate: dict | None, portion: float | None = None) -> dict | None:
     if not estimate:
         return estimate
     factor = portion if portion is not None else portion_value(estimate.get("portion")) or 1.0
-    scale = lambda value: None if value in (None, "") else round(float(value) * factor, 1)
+
+    def scale(value):
+        return None if value in (None, "") else round(float(value) * factor, 1)
+
     return {
         **estimate,
         "portion": factor,

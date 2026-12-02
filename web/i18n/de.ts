@@ -1,5 +1,7 @@
-// UI texts in German (web/ui/i18n.js), the reference: every key lives here. Grouped by screen; {name} is a placeholder,
+// UI texts in German (web/ui/i18n.ts), the reference: every key lives here. Grouped by screen; {name} is a placeholder,
 // { one, other } a plural chosen by count.
+import type { Dictionary } from "../ui/i18n.ts";
+
 export default {
   analysis: {
     trend: {
@@ -911,6 +913,7 @@ export default {
     defaultStart: "Standardbeginn",
     duration: "Dauer",
     end: "Ende",
+    chart: "Zeitraum auf der Kurve: Griffe ziehen oder mit den Pfeiltasten verschieben",
     endHandle: "Ende des Zeitraums",
     exclusive: "(exkl.)",
     manual: "Manueller Zeitraum",
@@ -931,4 +934,4 @@ export default {
     startHandle: "Beginn des Zeitraums",
     unsaved: "nicht gespeichert",
   },
-};
+} satisfies Dictionary;
