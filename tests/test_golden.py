@@ -9,6 +9,7 @@ Refactoring must leave them unchanged; a deliberate change regenerates them with
 
 and the diff of tests/golden/ is part of the review.
 """
+
 import hashlib
 import json
 import math
@@ -21,14 +22,15 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime as real_datetime, timedelta, timezone
+from datetime import UTC, timedelta
+from datetime import datetime as real_datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from app.store import db
 from app.server import Handler
+from app.store import db
 
 GOLDEN = Path(__file__).with_name("golden")
 ZONE = ZoneInfo("Europe/Berlin")
@@ -45,6 +47,7 @@ class _FrozenMeta(type):
 
 class FrozenDatetime(real_datetime, metaclass=_FrozenMeta):
     """datetime with a settable now(); isinstance checks still accept real datetimes."""
+
     instant = NOW
 
     @classmethod
@@ -57,7 +60,7 @@ def freeze_app_clock() -> list:
     patched = []
     for name, module in list(sys.modules.items()):
         if (name == "app" or name.startswith("app.")) and getattr(module, "datetime", None) is real_datetime:
-            module.datetime = FrozenDatetime
+            module.datetime = FrozenDatetime  # ty: ignore[missing-attribute]
             patched.append(module)
     return patched
 
@@ -67,7 +70,7 @@ def ms(moment: real_datetime) -> int:
 
 
 def iso_z(moment: real_datetime) -> str:
-    return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def build_dataset() -> tuple[list[dict], list[dict]]:
@@ -77,8 +80,16 @@ def build_dataset() -> tuple[list[dict], list[dict]]:
     effects = []  # (at, mg/dL, rise minutes) of carbs (+) and insulin (-) for the synthetic CGM curve
 
     def add(at, event_type, carbs=0, insulin=0, notes="", **extra):
-        record = {"_id": f"t-{len(treatments) + 1:04d}", "eventType": event_type, "created_at": iso_z(at),
-                  "carbs": carbs, "insulin": insulin, "notes": notes, "enteredBy": "Golden", **extra}
+        record = {
+            "_id": f"t-{len(treatments) + 1:04d}",
+            "eventType": event_type,
+            "created_at": iso_z(at),
+            "carbs": carbs,
+            "insulin": insulin,
+            "notes": notes,
+            "enteredBy": "Golden",
+            **extra,
+        }
         treatments.append(record)
         if carbs:
             effects.append((at, carbs * rng.uniform(3.0, 4.2), 90))
@@ -88,16 +99,14 @@ def build_dataset() -> tuple[list[dict], list[dict]]:
 
     for offset in range(DAYS):
         day = FIRST_DAY + timedelta(days=offset)
-        weekday = day.weekday()
         last = offset == DAYS - 1
         meals = [("breakfast", 7, 30), ("lunch", 12, 15), ("dinner", 18, 50)]
         if offset % 9 == 4:
             meals = meals[1:]  # no breakfast
         for kind, hour, minute in meals:
             at = day.replace(hour=hour, minute=minute) + timedelta(minutes=rng.randrange(-40, 41, 5))
-            if last and kind != "breakfast":
-                if kind == "lunch":
-                    break
+            if last and kind != "breakfast" and kind == "lunch":
+                break
             carbs = rng.randrange(30, 115, 5)
             factor = rng.uniform(0.9, 2.1) if kind == "breakfast" else rng.uniform(0.8, 1.6)
             units = round(carbs / 10 * factor * 2) / 2
@@ -130,9 +139,13 @@ def build_dataset() -> tuple[list[dict], list[dict]]:
                 # A second main meal too close to separate: the lunch factor is blocked.
                 add(at + timedelta(minutes=70), "Meal Bolus", carbs=40, insulin=4)
         if offset % 10 == 8:
-            add(day.replace(hour=7, minute=5), "Note", notes="Basal 17 IE [DA2:basal] "
-                f"[DAE:00000000-0000-4000-8000-{offset:012d}]", basal_units=17,
-                identifier=f"00000000-0000-4000-8000-{offset:012d}")
+            add(
+                day.replace(hour=7, minute=5),
+                "Note",
+                notes=f"Basal 17 IE [DA2:basal] [DAE:00000000-0000-4000-8000-{offset:012d}]",
+                basal_units=17,
+                identifier=f"00000000-0000-4000-8000-{offset:012d}",
+            )
         if offset == 30:
             add(day.replace(hour=15), "Temp Basal", notes="ignored", duration=30)
 
@@ -154,26 +167,36 @@ def build_dataset() -> tuple[list[dict], list[dict]]:
                     value += size * shape
             value += rng.uniform(-6, 6)
             sgv = int(max(40, min(400, round(value))))
-            entries.append({"_id": f"e-{index:05d}", "date": ms(moment) + rng.randrange(0, 20000),
-                            "type": "sgv", "sgv": sgv})
+            entries.append(
+                {"_id": f"e-{index:05d}", "date": ms(moment) + rng.randrange(0, 20000), "type": "sgv", "sgv": sgv}
+            )
             index += 1
         moment += timedelta(minutes=5)
     return entries, treatments
 
 
 PROFILE = {
-    "_id": "golden-profile", "startDate": "2026-01-01T00:00:00.000Z", "defaultProfile": "Default",
-    "store": {"Default": {
-        "timezone": "Europe/Berlin", "units": "mg/dl",
-        "sens": [{"time": "00:00", "timeAsSeconds": 0, "value": 30},
-                 {"time": "11:00", "timeAsSeconds": 39600, "value": 35},
-                 {"time": "19:00", "timeAsSeconds": 68400, "value": 35}],
-        "carbratio": [{"time": "00:00", "timeAsSeconds": 0, "value": 6},
-                      {"time": "11:00", "timeAsSeconds": 39600, "value": 8},
-                      {"time": "17:00", "timeAsSeconds": 61200, "value": 7.5}],
-        "target_low": [{"time": "00:00", "value": 80}],
-        "target_high": [{"time": "00:00", "value": 180}],
-    }},
+    "_id": "golden-profile",
+    "startDate": "2026-01-01T00:00:00.000Z",
+    "defaultProfile": "Default",
+    "store": {
+        "Default": {
+            "timezone": "Europe/Berlin",
+            "units": "mg/dl",
+            "sens": [
+                {"time": "00:00", "timeAsSeconds": 0, "value": 30},
+                {"time": "11:00", "timeAsSeconds": 39600, "value": 35},
+                {"time": "19:00", "timeAsSeconds": 68400, "value": 35},
+            ],
+            "carbratio": [
+                {"time": "00:00", "timeAsSeconds": 0, "value": 6},
+                {"time": "11:00", "timeAsSeconds": 39600, "value": 8},
+                {"time": "17:00", "timeAsSeconds": 61200, "value": 7.5},
+            ],
+            "target_low": [{"time": "00:00", "value": 80}],
+            "target_high": [{"time": "00:00", "value": 180}],
+        }
+    },
 }
 
 
@@ -183,7 +206,7 @@ class GoldenNightscout(BaseHTTPRequestHandler):
     profile: dict = {}
     counter = 0
 
-    def log_message(self, *args):
+    def log_message(self, format, *args):
         pass
 
     def _send(self, value, status=200):
@@ -199,15 +222,19 @@ class GoldenNightscout(BaseHTTPRequestHandler):
         query = {key: values[0] for key, values in urllib.parse.parse_qs(parsed.query).items()}
         if parsed.path.endswith("/entries/sgv.json"):
             lo = int(query.get("find[date][$gte]", 0))
-            hi = int(query.get("find[date][$lt]", 2 ** 62))
-            self._send(sorted((item for item in self.entries if lo <= item["date"] < hi),
-                              key=lambda item: -item["date"]))
+            hi = int(query.get("find[date][$lt]", 2**62))
+            self._send(
+                sorted((item for item in self.entries if lo <= item["date"] < hi), key=lambda item: -item["date"])
+            )
         elif parsed.path.endswith("/treatments.json"):
             lo = query.get("find[created_at][$gte]", "")
             hi = query.get("find[created_at][$lt]", "9999")
             parse = lambda text: real_datetime.fromisoformat(text.replace("Z", "+00:00"))
-            self._send([item for item in self.treatments
-                        if parse(lo) <= parse(item["created_at"]) < parse(hi)] if lo else list(self.treatments))
+            self._send(
+                [item for item in self.treatments if parse(lo) <= parse(item["created_at"]) < parse(hi)]
+                if lo
+                else list(self.treatments)
+            )
         elif parsed.path.endswith("/profile/current"):
             self._send(self.profile)
         else:
@@ -261,11 +288,15 @@ class GoldenMasterTests(unittest.TestCase):
         GoldenNightscout.counter = 0
         cls.fake = ThreadingHTTPServer(("127.0.0.1", 0), GoldenNightscout)
         threading.Thread(target=cls.fake.serve_forever, daemon=True).start()
-        os.environ.update({
-            "NIGHTSCOUT_URL": f"http://127.0.0.1:{cls.fake.server_port}",
-            "NIGHTSCOUT_AUTH_MODE": "token", "NIGHTSCOUT_CREDENTIAL": "golden-token",
-            "APP_PASSWORD": "", "API_READ_KEY": "",
-        })
+        os.environ.update(
+            {
+                "NIGHTSCOUT_URL": f"http://127.0.0.1:{cls.fake.server_port}",
+                "NIGHTSCOUT_AUTH_MODE": "token",
+                "NIGHTSCOUT_CREDENTIAL": "golden-token",
+                "APP_PASSWORD": "",
+                "API_READ_KEY": "",
+            }
+        )
         cls.app = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=cls.app.serve_forever, daemon=True).start()
         cls.base = f"http://127.0.0.1:{cls.app.server_port}"
@@ -288,8 +319,12 @@ class GoldenMasterTests(unittest.TestCase):
     @classmethod
     def call(cls, path, body=None):
         data = json.dumps(body).encode() if body is not None else None
-        request = urllib.request.Request(cls.base + path, data=data, method="POST" if body is not None else "GET",
-                                         headers={"Content-Type": "application/json"} if data else {})
+        request = urllib.request.Request(
+            cls.base + path,
+            data=data,
+            method="POST" if body is not None else "GET",
+            headers={"Content-Type": "application/json"} if data else {},
+        )
         try:
             with urllib.request.urlopen(request) as response:
                 return json.loads(response.read())
@@ -306,8 +341,14 @@ class GoldenMasterTests(unittest.TestCase):
         tones = {}
         for item in entries:
             tones[item.get("tone")] = tones.get(item.get("tone"), 0) + 1
-        return {**payload, "entries": {"count": len(entries), "tones": tones,
-                                       "sha256": digest(json.dumps(echo, sort_keys=True).encode())}}
+        return {
+            **payload,
+            "entries": {
+                "count": len(entries),
+                "tones": tones,
+                "sha256": digest(json.dumps(echo, sort_keys=True).encode()),
+            },
+        }
 
     @classmethod
     def at(cls, moment):
@@ -318,11 +359,19 @@ class GoldenMasterTests(unittest.TestCase):
         record = cls.results
         days = [(FIRST_DAY + timedelta(days=offset)).date().isoformat() for offset in range(DAYS)]
         # Settings before the data starts (first version applies to all meals), then a later version.
-        record["settings_initial_save"] = cls.call("/api/settings", {
-            "dose_target_mgdl": "120", "dose_cautious_target_mgdl": "150", "auto_percentile": "37.5",
-            "auto_half_life_days": "5", "auto_lookback_days": 15, "window_minutes": 180,
-            "sport_lookback_minutes": 360, "day_types": True,
-        })
+        record["settings_initial_save"] = cls.call(
+            "/api/settings",
+            {
+                "dose_target_mgdl": "120",
+                "dose_cautious_target_mgdl": "150",
+                "auto_percentile": "37.5",
+                "auto_half_life_days": "5",
+                "auto_lookback_days": 15,
+                "window_minutes": 180,
+                "sport_lookback_minutes": 360,
+                "day_types": True,
+            },
+        )
         cls.at(FIRST_DAY + timedelta(days=20, hours=3))
         record["settings_mid_save"] = cls.call("/api/settings", {"auto_lookback_days": 30, "window_minutes": 170})
         # Mirror every day from Nightscout at the frozen "now".
@@ -333,24 +382,42 @@ class GoldenMasterTests(unittest.TestCase):
             return next(meal["id"] for meal in loaded[day]["meals"] if meal["meal"] == kind)
 
         # Local decisions, as the diary and analysis pages store them.
-        record["post_exclusion"] = cls.call("/api/analysis/exclusion", {
-            "meal_id": meal_id(days[3], "lunch"), "day": days[3], "excluded": True})
+        record["post_exclusion"] = cls.call(
+            "/api/analysis/exclusion", {"meal_id": meal_id(days[3], "lunch"), "day": days[3], "excluded": True}
+        )
         window_day = days[10]
         window_meal = next(meal for meal in loaded[window_day]["meals"] if meal["meal"] == "dinner")
         meal_at = real_datetime.fromisoformat(window_meal["at"])
-        record["post_window"] = cls.call("/api/analysis/window", {
-            "meal_id": window_meal["id"], "day": window_day,
-            "start": (meal_at - timedelta(minutes=20)).isoformat(),
-            "end": (meal_at + timedelta(minutes=200)).isoformat()})
-        record["post_window_invalid"] = cls.call("/api/analysis/window", {
-            "meal_id": window_meal["id"], "day": window_day,
-            "start": (meal_at - timedelta(minutes=200)).isoformat(),
-            "end": (meal_at + timedelta(minutes=60)).isoformat()})
+        record["post_window"] = cls.call(
+            "/api/analysis/window",
+            {
+                "meal_id": window_meal["id"],
+                "day": window_day,
+                "start": (meal_at - timedelta(minutes=20)).isoformat(),
+                "end": (meal_at + timedelta(minutes=200)).isoformat(),
+            },
+        )
+        record["post_window_invalid"] = cls.call(
+            "/api/analysis/window",
+            {
+                "meal_id": window_meal["id"],
+                "day": window_day,
+                "start": (meal_at - timedelta(minutes=200)).isoformat(),
+                "end": (meal_at + timedelta(minutes=60)).isoformat(),
+            },
+        )
         blocked_meal = meal_id(days[22], "lunch")
-        record["post_window_blocked"] = cls.call("/api/analysis/window", {
-            "meal_id": blocked_meal, "day": days[22],
-            "start": loaded[days[22]]["meals"][1]["at"],
-            "end": (real_datetime.fromisoformat(loaded[days[22]]["meals"][1]["at"]) + timedelta(minutes=60)).isoformat()})
+        record["post_window_blocked"] = cls.call(
+            "/api/analysis/window",
+            {
+                "meal_id": blocked_meal,
+                "day": days[22],
+                "start": loaded[days[22]]["meals"][1]["at"],
+                "end": (
+                    real_datetime.fromisoformat(loaded[days[22]]["meals"][1]["at"]) + timedelta(minutes=60)
+                ).isoformat(),
+            },
+        )
         record["post_day_type_free"] = cls.call("/api/analysis/day-type", {"day": days[24], "day_type": "free"})
         record["post_day_type_work"] = cls.call("/api/analysis/day-type", {"day": days[29], "day_type": "work"})
         cls.at(FIRST_DAY + timedelta(days=33, hours=8))
@@ -359,21 +426,51 @@ class GoldenMasterTests(unittest.TestCase):
         record["post_vacation_off"] = cls.call("/api/vacation", {"active": False})
         # Diary entries through the app on the last day (snack chip, own main meal, quality marks).
         cls.at(NOW.replace(hour=12, minute=10))
-        record["post_basal"] = cls.call("/api/basal", {
-            "at": NOW.replace(hour=7, minute=10).isoformat(), "units": "17",
-            "event_id": "11111111-1111-4111-8111-111111111111"})
-        record["post_meal"] = cls.call("/api/treatment", {
-            "kind": "meal", "at": NOW.replace(hour=12, minute=5).isoformat(), "carbs": "70", "insulin": "7",
-            "notes": "Mittag", "carbs_certainty": "known", "fat_protein": True,
-            "event_id": "22222222-2222-4222-8222-222222222222"})
-        record["post_snack_auto"] = cls.call("/api/treatment", {
-            "kind": "meal", "at": NOW.replace(hour=12, minute=35).isoformat(), "carbs": "15", "insulin": "0",
-            "event_id": "33333333-3333-4333-8333-333333333333"})
-        record["post_exercise"] = cls.call("/api/treatment", {
-            "kind": "exercise", "at": NOW.replace(hour=9).isoformat(), "sport_kind": "jogging",
-            "duration_minutes": 40, "notes": "Runde", "event_id": "44444444-4444-4444-8444-444444444444"})
-        record["post_invalid_treatment"] = cls.call("/api/treatment", {
-            "kind": "meal", "at": NOW.isoformat(), "carbs": "600"})
+        record["post_basal"] = cls.call(
+            "/api/basal",
+            {
+                "at": NOW.replace(hour=7, minute=10).isoformat(),
+                "units": "17",
+                "event_id": "11111111-1111-4111-8111-111111111111",
+            },
+        )
+        record["post_meal"] = cls.call(
+            "/api/treatment",
+            {
+                "kind": "meal",
+                "at": NOW.replace(hour=12, minute=5).isoformat(),
+                "carbs": "70",
+                "insulin": "7",
+                "notes": "Mittag",
+                "carbs_certainty": "known",
+                "fat_protein": True,
+                "event_id": "22222222-2222-4222-8222-222222222222",
+            },
+        )
+        record["post_snack_auto"] = cls.call(
+            "/api/treatment",
+            {
+                "kind": "meal",
+                "at": NOW.replace(hour=12, minute=35).isoformat(),
+                "carbs": "15",
+                "insulin": "0",
+                "event_id": "33333333-3333-4333-8333-333333333333",
+            },
+        )
+        record["post_exercise"] = cls.call(
+            "/api/treatment",
+            {
+                "kind": "exercise",
+                "at": NOW.replace(hour=9).isoformat(),
+                "sport_kind": "jogging",
+                "duration_minutes": 40,
+                "notes": "Runde",
+                "event_id": "44444444-4444-4444-8444-444444444444",
+            },
+        )
+        record["post_invalid_treatment"] = cls.call(
+            "/api/treatment", {"kind": "meal", "at": NOW.isoformat(), "carbs": "600"}
+        )
 
         # Views at lunch time on the last day.
         cls.at(NOW)
@@ -390,14 +487,17 @@ class GoldenMasterTests(unittest.TestCase):
             "sport": cls.call("/api/dose-help", {"carbs": "45", "activity_change_mgdl": -30}),
             "invalid": cls.call("/api/dose-help", {"carbs": "900"}),
         }
-        record["v1"] = {name: cls.call(f"/api/v1/{name}?days=45")
-                        for name in ("meals", "window-events", "basal", "profile")}
+        record["v1"] = {
+            name: cls.call(f"/api/v1/{name}?days=45") for name in ("meals", "window-events", "basal", "profile")
+        }
         record["v1"]["index"] = cls.call("/api/v1")
         record["v1"]["range"] = cls.call(f"/api/v1/meals?from={days[5]}&to={days[9]}")
         record["v1"]["bad_range"] = cls.call("/api/v1/meals?days=0")
         raw_tables = cls.call("/api/v1/data?days=45")
-        record["v1"]["data_tables"] = {name: {"rows": len(rows), "sha256": digest(json.dumps(rows, sort_keys=True).encode())}
-                                       for name, rows in raw_tables["tables"].items()}
+        record["v1"]["data_tables"] = {
+            name: {"rows": len(rows), "sha256": digest(json.dumps(rows, sort_keys=True).encode())}
+            for name, rows in raw_tables["tables"].items()
+        }
         # The same analysis with the surcharge method, then dinner and next-morning dose help.
         record["settings_surcharge_save"] = cls.call("/api/settings", {"auto_method": "surcharge"})
         record["summary_30_surcharge"] = cls.call("/api/summary?days=30")
@@ -418,10 +518,26 @@ class GoldenMasterTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text()), value, f"{name} weicht vom Referenzstand ab")
 
     def test_posts_and_settings(self):
-        for name in ("settings_initial_save", "settings_mid_save", "post_exclusion", "post_window", "post_window_invalid",
-                     "post_window_blocked", "post_day_type_free", "post_day_type_work", "post_vacation_on",
-                     "post_vacation_off", "post_basal", "post_meal", "post_snack_auto", "post_exercise",
-                     "post_invalid_treatment", "settings", "glucose_current", "settings_surcharge_save"):
+        for name in (
+            "settings_initial_save",
+            "settings_mid_save",
+            "post_exclusion",
+            "post_window",
+            "post_window_invalid",
+            "post_window_blocked",
+            "post_day_type_free",
+            "post_day_type_work",
+            "post_vacation_on",
+            "post_vacation_off",
+            "post_basal",
+            "post_meal",
+            "post_snack_auto",
+            "post_exercise",
+            "post_invalid_treatment",
+            "settings",
+            "glucose_current",
+            "settings_surcharge_save",
+        ):
             with self.subTest(name):
                 self.check(name)
 
@@ -461,8 +577,10 @@ class GoldenMasterTests(unittest.TestCase):
                 calc = meal["calculation"]
                 if "carbs_total" not in calc:
                     continue
-                preview = self.call("/api/analysis/window/preview",
-                                    {"day": day, "meal_id": meal["id"], "start": calc["start"], "end": calc["end"]})
+                preview = self.call(
+                    "/api/analysis/window/preview",
+                    {"day": day, "meal_id": meal["id"], "start": calc["start"], "end": calc["end"]},
+                )
                 self.assertEqual(Decimal(preview["carbs_g"]), Decimal(calc["carbs_total"]), meal["id"])
                 self.assertEqual(Decimal(preview["rapid_units"]), Decimal(calc["rapid_units_in_window"]), meal["id"])
                 compared += 1

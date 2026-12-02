@@ -1,4 +1,5 @@
 """Server texts in German and English (app/i18n.py, APP_LANGUAGE)."""
+
 from __future__ import annotations
 
 import ast
@@ -18,11 +19,15 @@ PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 def source_keys() -> dict[str, str]:
     """Every German text the code passes to tr(), with where it is."""
-    keys = {}
+    keys: dict = {}
     for path in sorted((ROOT / "app").rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "tr" and node.args \
-                    and isinstance(node.args[0], ast.Constant):
+            if (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", None) == "tr"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
                 keys.setdefault(node.args[0].value, f"{path.relative_to(ROOT)}:{node.lineno}")
     return keys
 
@@ -33,13 +38,13 @@ class CatalogueTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_placeholders_match(self):
-        wrong = [key for key, value in EN.items()
-                 if set(PLACEHOLDER.findall(key)) != set(PLACEHOLDER.findall(value))]
+        wrong = [key for key, value in EN.items() if set(PLACEHOLDER.findall(key)) != set(PLACEHOLDER.findall(value))]
         self.assertEqual(wrong, [])
 
     def test_no_unused_entries(self):
         # The sport names are translated from a dict (app/episodes.py SPORT_NAMES), not a literal.
         from app import episodes
+
         used = set(source_keys()) | set(episodes.SPORT_LABELS.values())
         self.assertEqual(sorted(set(EN) - used), [])
 
@@ -52,6 +57,7 @@ class CoreCatalogueTest(unittest.TestCase):
 
     def literals(self, pattern: str) -> set[str]:
         import json
+
         found = set()
         for path in self.SOURCES:
             for match in re.finditer(pattern, path.read_text(encoding="utf-8")):
@@ -63,15 +69,18 @@ class CoreCatalogueTest(unittest.TestCase):
 
     def test_every_core_text_has_an_english_version(self):
         import json
+
         english = json.loads(self.CATALOGUE.read_text(encoding="utf-8"))
         missing = sorted(self.literals(r'\btr?\(\s*"((?:[^"\\]|\\.)*)"') - set(english))
         self.assertEqual(missing, [])
-        wrong = [key for key, value in english.items()
-                 if set(PLACEHOLDER.findall(key)) != set(PLACEHOLDER.findall(value))]
+        wrong = [
+            key for key, value in english.items() if set(PLACEHOLDER.findall(key)) != set(PLACEHOLDER.findall(value))
+        ]
         self.assertEqual(wrong, [])
 
     def test_no_unused_core_entries(self):
         import json
+
         english = json.loads(self.CATALOGUE.read_text(encoding="utf-8"))
         self.assertEqual(sorted(set(english) - self.literals(r'"((?:[^"\\]|\\.)*)"')), [])
 
@@ -123,7 +132,8 @@ class EnglishProcessTest(unittest.TestCase):
             "assert tool['title'] == 'Save basal', tool['title']\n"
             "assert tool['inputSchema']['properties']['units']['description'] == 'Units in steps of 0.5.'\n"
             "assert meal_agent.lookups([{'name': 'web_search', 'args': {'query': 'pho'}}]) == ['Web search: “pho”']\n"
-            "print('ok')\n")
+            "print('ok')\n"
+        )
         env = {**os.environ, "APP_LANGUAGE": "en"}
         result = subprocess.run([sys.executable, "-c", script], cwd=ROOT, env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)

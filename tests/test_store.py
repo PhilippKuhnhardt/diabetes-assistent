@@ -65,7 +65,10 @@ class MigrationTests(unittest.TestCase):
         db.init()
         with db.connect() as connection:
             places = [tuple(row) for row in connection.execute("SELECT name,fallback FROM places ORDER BY id")]
-            locations = [tuple(row) for row in connection.execute("SELECT event_id,lat,lon,accuracy_m,place_id FROM entry_locations")]
+            locations = [
+                tuple(row)
+                for row in connection.execute("SELECT event_id,lat,lon,accuracy_m,place_id FROM entry_locations")
+            ]
         self.assertEqual(places, [("Kantine", 0), ("auswärts", 1)])
         self.assertEqual(locations, [("a", None, None, None, 1)])
 
@@ -84,18 +87,20 @@ class MigrationTests(unittest.TestCase):
             places = [tuple(row) for row in connection.execute("SELECT name,adjust FROM places ORDER BY id")]
         self.assertEqual(places, [("Canteen", 0), ("Office", 0)])
 
-
     def test_a_split_limit_of_5_ie_rises_to_6_5(self):
         db.init()
         before = db.MIGRATIONS.index(db._split_min_units)
         for limit, expected in ((5, "6.5"), (8, 8)):
             with db.connect() as connection:
                 connection.execute("DELETE FROM settings_versions")
-                connection.execute("INSERT INTO settings_versions(created_at,effective_at,payload) VALUES(?,?,?)",
-                                   ("x", "1970-01-01T00:00:00+00:00", f'{{"split_min_units":{limit}}}'))
+                connection.execute(
+                    "INSERT INTO settings_versions(created_at,effective_at,payload) VALUES(?,?,?)",
+                    ("x", "1970-01-01T00:00:00+00:00", f'{{"split_min_units":{limit}}}'),
+                )
                 connection.execute(f"PRAGMA user_version={before}")
             db.init()
             self.assertEqual(config.get_settings()[1]["split_min_units"], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

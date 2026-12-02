@@ -1,10 +1,11 @@
 """Current Nightscout CGM status for the persistent header."""
+
 from __future__ import annotations
 
-from app import core
 from datetime import datetime
 from decimal import Decimal
 
+from app import core
 
 TREND_WINDOW_MINUTES = Decimal(15)
 TREND_FLAT_MGDL = Decimal(10)

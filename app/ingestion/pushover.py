@@ -1,4 +1,5 @@
 """Pushover: push messages to the user's phone. Token and user key come from the deployment environment."""
+
 from __future__ import annotations
 
 import json
@@ -6,6 +7,7 @@ import os
 import urllib.error
 import urllib.parse
 import urllib.request
+
 from app.i18n import tr
 
 API_URL = "https://api.pushover.net/1/messages.json"
@@ -28,8 +30,13 @@ def send(title: str, message: str, priority: int = PRIORITY) -> None:
     """One message to the configured user; raises PushoverError when Pushover does not accept it."""
     if not is_configured():
         raise PushoverError(tr("Pushover ist nicht eingerichtet"))
-    fields = {"token": os.environ["PUSHOVER_APP_TOKEN"], "user": os.environ["PUSHOVER_USER_KEY"],
-              "title": title[:250], "message": message[:1024], "priority": str(priority)}
+    fields = {
+        "token": os.environ["PUSHOVER_APP_TOKEN"],
+        "user": os.environ["PUSHOVER_USER_KEY"],
+        "title": title[:250],
+        "message": message[:1024],
+        "priority": str(priority),
+    }
     if priority == EMERGENCY:
         fields.update({"retry": str(EMERGENCY_RETRY), "expire": str(EMERGENCY_EXPIRE)})
     public_url = os.environ.get("APP_PUBLIC_URL", "").strip()
@@ -45,7 +52,9 @@ def send(title: str, message: str, priority: int = PRIORITY) -> None:
             errors = json.loads(error.read() or b"{}").get("errors") or []
         except ValueError:
             errors = []
-        raise PushoverError(tr("Pushover lehnt ab ({status}): ", status=error.code) + "; ".join(map(str, errors))[:300]) from None
+        raise PushoverError(
+            tr("Pushover lehnt ab ({status}): ", status=error.code) + "; ".join(map(str, errors))[:300]
+        ) from None
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         raise PushoverError(tr("Pushover nicht erreichbar: {error}", error=type(error).__name__)) from None
     if answer.get("status") != 1:
@@ -61,5 +70,5 @@ def heartbeat() -> None:
     try:
         with urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=10):
             pass
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except urllib.error.URLError, TimeoutError, ValueError:
         pass

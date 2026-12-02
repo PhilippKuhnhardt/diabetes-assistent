@@ -1,12 +1,12 @@
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from app.calculation import calculate_episode, insulin_remaining, interpolate_glucose, isf_at
 
 
 def moment(hour, minute=0):
-    return datetime(2026, 9, 23, hour, minute, tzinfo=timezone.utc)
+    return datetime(2026, 9, 23, hour, minute, tzinfo=UTC)
 
 
 class CalculationTests(unittest.TestCase):
@@ -30,8 +30,10 @@ class CalculationTests(unittest.TestCase):
     def test_finger_check_stands_in_for_missing_cgm_at_meal_start(self):
         start = moment(7)
         entries = [{"at": moment(9, 55), "sgv": 120}, {"at": moment(10, 5), "sgv": 120}]
-        treatments = [{"id": "meal", "at": start, "insulin": 4},
-                      {"id": "check", "at": moment(6, 55), "finger_mgdl": Decimal(150)}]
+        treatments = [
+            {"id": "meal", "at": start, "insulin": 4},
+            {"id": "check", "at": moment(6, 55), "finger_mgdl": Decimal(150)},
+        ]
         result = calculate_episode({"at": start, "carbs": 40, "source_id": "meal"}, treatments, entries, self.settings)
         self.assertEqual((Decimal(result["g0"]), result["g0_source"]), (Decimal(150), "finger"))
         self.assertEqual(Decimal(result["delta_mgdl"]), Decimal(-30))
@@ -41,8 +43,7 @@ class CalculationTests(unittest.TestCase):
     def test_split_bolus_and_late_correction_count_full_units(self):
         start = moment(10)
         end = moment(13)
-        entries = [{"at": start, "sgv": 100}, {"at": end, "sgv": 120},
-                   {"at": moment(15, 57), "sgv": 120}]
+        entries = [{"at": start, "sgv": 100}, {"at": end, "sgv": 120}, {"at": moment(15, 57), "sgv": 120}]
         treatments = [
             {"id": "prior", "at": moment(9), "insulin": 2, "role": "correction"},
             {"id": "first", "at": start, "insulin": 4, "role": "meal"},
@@ -67,10 +68,16 @@ class CalculationTests(unittest.TestCase):
     def test_prior_insulin_counts_with_its_share_inside_the_window(self):
         start = moment(10)
         entries = [{"at": start, "sgv": 100}, {"at": moment(13), "sgv": 100}]
-        result = calculate_episode({"at": start, "carbs": 30},
-            [{"id": "old", "at": moment(9), "insulin": 2, "role": "correction"},
-             {"id": "gone", "at": moment(3), "insulin": 5, "role": "correction"},
-             {"id": "basal", "at": moment(9), "insulin": 20, "eventType": "Basal"}], entries, self.settings)
+        result = calculate_episode(
+            {"at": start, "carbs": 30},
+            [
+                {"id": "old", "at": moment(9), "insulin": 2, "role": "correction"},
+                {"id": "gone", "at": moment(3), "insulin": 5, "role": "correction"},
+                {"id": "basal", "at": moment(9), "insulin": 20, "eventType": "Basal"},
+            ],
+            entries,
+            self.settings,
+        )
         self.assertEqual(result["doses"], [])
         self.assertEqual(Decimal(result["rapid_units_in_window"]), Decimal(0))
         # 2 IE × KF 50 at 9:00 UTC (11:00 in Berlin) × share acting 60 to 240 min after the dose; a dose
@@ -84,8 +91,12 @@ class CalculationTests(unittest.TestCase):
     def test_without_prior_insulin_the_factor_is_unchanged(self):
         start = moment(10)
         entries = [{"at": start, "sgv": 100}, {"at": moment(13), "sgv": 120}]
-        result = calculate_episode({"at": start, "carbs": 40, "source_id": "meal"},
-            [{"id": "meal", "at": start, "insulin": 3, "role": "meal"}], entries, self.settings)
+        result = calculate_episode(
+            {"at": start, "carbs": 40, "source_id": "meal"},
+            [{"id": "meal", "at": start, "insulin": 3, "role": "meal"}],
+            entries,
+            self.settings,
+        )
         self.assertEqual(result["prior_doses"], [])
         self.assertEqual(Decimal(result["prior_insulin_effect_mgdl"]), Decimal(0))
         # 10 × (20 + 3 × 40) / (40 × 40)
@@ -117,15 +128,18 @@ class CalculationTests(unittest.TestCase):
     def test_unknown_insulin_type_suppresses_factor(self):
         start = moment(10)
         entries = [{"at": start, "sgv": 100}, {"at": moment(13), "sgv": 120}]
-        result = calculate_episode({"at": start, "carbs": 60},
-            [{"id": "basal", "at": start, "insulin": 10, "eventType": "Basal Injection"}], entries, self.settings)
+        result = calculate_episode(
+            {"at": start, "carbs": 60},
+            [{"id": "basal", "at": start, "insulin": 10, "eventType": "Basal Injection"}],
+            entries,
+            self.settings,
+        )
         self.assertIsNone(result["factor_units_per_ke"])
         self.assertIn("unbekannten Typs", result["reason"])
 
     def test_snack_joins_single_factor_with_time_specific_isf(self):
         start = moment(8)
-        entries = [{"at": start, "sgv": 100}, {"at": moment(11), "sgv": 120},
-                   {"at": moment(13), "sgv": 120}]
+        entries = [{"at": start, "sgv": 100}, {"at": moment(11), "sgv": 120}, {"at": moment(13), "sgv": 120}]
         meal = {"id": "meal", "source_id": "meal", "at": start, "carbs": 50}
         treatments = [
             {"id": "meal", "at": start, "carbs": 50, "insulin": 4, "eventType": "Meal Bolus"},
@@ -151,8 +165,7 @@ class CalculationTests(unittest.TestCase):
 
     def test_next_main_meal_after_two_hours_uses_last_prior_cgm_point(self):
         start = moment(10)
-        entries = [{"at": start, "sgv": 100}, {"at": moment(12, 57), "sgv": 120},
-                   {"at": moment(13), "sgv": 180}]
+        entries = [{"at": start, "sgv": 100}, {"at": moment(12, 57), "sgv": 120}, {"at": moment(13), "sgv": 180}]
         meal = {"id": "meal", "source_id": "meal", "at": start, "carbs": 50}
         treatments = [
             {"id": "meal", "at": start, "carbs": 50, "insulin": 4, "eventType": "Meal Bolus"},
@@ -183,8 +196,7 @@ class CalculationTests(unittest.TestCase):
 
     def test_next_main_meal_before_two_hours_still_blocks_factor(self):
         start = moment(10)
-        entries = [{"at": start, "sgv": 100}, {"at": moment(11, 58), "sgv": 120},
-                   {"at": moment(13), "sgv": 180}]
+        entries = [{"at": start, "sgv": 100}, {"at": moment(11, 58), "sgv": 120}, {"at": moment(13), "sgv": 180}]
         meal = {"id": "meal", "source_id": "meal", "at": start, "carbs": 50}
         treatments = [
             {"id": "meal", "at": start, "carbs": 50, "insulin": 4, "eventType": "Meal Bolus"},
@@ -196,9 +208,14 @@ class CalculationTests(unittest.TestCase):
 
     def test_manual_window_includes_prebolus_and_ends_before_next_meal(self):
         start = moment(10)
-        entries = [{"at": moment(9, 45), "sgv": 110}, {"at": start, "sgv": 100},
-                   {"at": moment(11, 25), "sgv": 130}, {"at": moment(11, 35), "sgv": 130},
-                   {"at": moment(13, 55), "sgv": 150}, {"at": moment(14, 5), "sgv": 150}]
+        entries = [
+            {"at": moment(9, 45), "sgv": 110},
+            {"at": start, "sgv": 100},
+            {"at": moment(11, 25), "sgv": 130},
+            {"at": moment(11, 35), "sgv": 130},
+            {"at": moment(13, 55), "sgv": 150},
+            {"at": moment(14, 5), "sgv": 150},
+        ]
         meal = {"id": "meal", "source_id": "meal", "at": start, "carbs": 50}
         treatments = [
             {"id": "pre", "at": moment(9, 50), "insulin": 4, "eventType": "Correction Bolus"},
@@ -229,9 +246,13 @@ class CalculationTests(unittest.TestCase):
     def test_prebolus_before_meal_starts_the_window(self):
         # User report 2026-11-15: 10 IE at 06:43, breakfast entered without insulin at 07:05.
         meal_at = moment(7, 5)
-        entries = [{"at": moment(6, 40), "sgv": 250}, {"at": moment(6, 45), "sgv": 254},
-                   {"at": moment(7, 5), "sgv": 243}, {"at": moment(10, 0), "sgv": 110},
-                   {"at": moment(10, 10), "sgv": 110}]
+        entries = [
+            {"at": moment(6, 40), "sgv": 250},
+            {"at": moment(6, 45), "sgv": 254},
+            {"at": moment(7, 5), "sgv": 243},
+            {"at": moment(10, 0), "sgv": 110},
+            {"at": moment(10, 10), "sgv": 110},
+        ]
         meal = {"id": "meal", "source_id": "meal", "at": meal_at, "carbs": 40}
         treatments = [
             {"id": "pre", "at": moment(6, 43), "insulin": 10, "eventType": "Correction Bolus"},
@@ -270,16 +291,25 @@ class CalculationTests(unittest.TestCase):
         entries = [{"at": moment(15, 0) + timedelta(minutes=5 * i), "sgv": 150} for i in range(100)]
         lunch = {"id": "lunch", "at": moment(15, 52), "carbs": 80, "insulin": 8, "eventType": "Meal Bolus"}
         dinner = {"id": "dinner", "at": moment(18, 38), "carbs": 20, "insulin": 0, "eventType": "Meal Bolus"}
-        treatments = [lunch, {"id": "corr", "at": moment(18, 15), "insulin": 3, "eventType": "Correction Bolus"}, dinner]
-        result = calculate_episode({"id": "dinner", "source_id": "dinner", "at": dinner["at"], "carbs": 20},
-                                   treatments, entries, self.settings)
+        treatments = [
+            lunch,
+            {"id": "corr", "at": moment(18, 15), "insulin": 3, "eventType": "Correction Bolus"},
+            dinner,
+        ]
+        result = calculate_episode(
+            {"id": "dinner", "source_id": "dinner", "at": dinner["at"], "carbs": 20}, treatments, entries, self.settings
+        )
         self.assertFalse(result["prebolus"])
         self.assertEqual(result["start"], dinner["at"].isoformat())
 
     def test_manual_window_may_start_after_recorded_meal_time(self):
         meal_at = moment(10)
-        entries = [{"at": meal_at, "sgv": 90}, {"at": moment(10, 20), "sgv": 100},
-                   {"at": moment(13, 15), "sgv": 120}, {"at": moment(13, 25), "sgv": 120}]
+        entries = [
+            {"at": meal_at, "sgv": 90},
+            {"at": moment(10, 20), "sgv": 100},
+            {"at": moment(13, 15), "sgv": 120},
+            {"at": moment(13, 25), "sgv": 120},
+        ]
         meal = {"id": "meal", "source_id": "meal", "at": meal_at, "carbs": 50}
         treatments = [
             {"id": "meal", "at": meal_at, "carbs": 50, "insulin": 4, "eventType": "Meal Bolus"},
@@ -301,8 +331,9 @@ class CalculationTests(unittest.TestCase):
         start = moment(10)
         entries = [{"at": moment(8), "sgv": 100}, {"at": start, "sgv": 120}]
         with self.assertRaisesRegex(ValueError, "Mahlzeitbeginn"):
-            calculate_episode({"at": start, "carbs": 30}, [], entries, self.settings,
-                              manual_window={"start": moment(8), "end": start})
+            calculate_episode(
+                {"at": start, "carbs": 30}, [], entries, self.settings, manual_window={"start": moment(8), "end": start}
+            )
 
     def test_cgm_gap_rejected(self):
         entries = [{"at": moment(10), "sgv": 100}, {"at": moment(10, 20), "sgv": 120}]

@@ -12,12 +12,13 @@ from 180 and rising by 10 per 30 min, or from 200 whatever the trend. Earlier an
 mostly fast absorption, not more carbs. From 2 h the trend no longer counts (fewer conditions; replayed:
 < 70 3.1 -> 3.5 %, < 54 0.6 -> 0.9 %, time in range 81.4 -> 81.1 %). At most once per 90 min.
 """
+
 from __future__ import annotations
 
-from app import core
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from app import core
 
 FROM_MINUTES, TO_MINUTES = 90, 450
 STRICT_UNTIL_MINUTES = 120

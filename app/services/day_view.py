@@ -1,4 +1,5 @@
 """One diary day: mirror from Nightscout, hand its snapshot to the Rust core, keep the result."""
+
 from __future__ import annotations
 
 import hashlib
@@ -6,22 +7,37 @@ import json
 import os
 import threading
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from app import core, diabetes_core, episodes, insulin
+from app import core, diabetes_core, episodes, i18n, insulin
 from app.common import json_safe, local_day_range, local_zone, parse_instant
 from app.ingestion import nightscout, sync
+from app.store import (
+    basal_doses as basal_store,
+)
+from app.store import (
+    config,
+    marks,
+    mirror,
+    results,
+)
+from app.store import (
+    dishes as dish_store,
+)
+from app.store import (
+    places as place_store,
+)
 from app.store.db import connect
-from app.store import basal_doses as basal_store, config, dishes as dish_store, marks, mirror, places as place_store, results
-from app import i18n
 
 # Any change to the app's code or its language (APP_LANGUAGE: stored days hold texts) recalculates stored
 # days once, so a stored result never outlives the code that produced it.
-CODE_VERSION = hashlib.sha256(b"".join(
-    path.read_bytes() for path in sorted(Path(__file__).resolve().parents[1].rglob("*.py")))
-    + Path(diabetes_core.__file__).read_bytes() + i18n.LANGUAGE.encode()
-    + insulin.ACTIVE.key.encode()).hexdigest()
+CODE_VERSION = hashlib.sha256(
+    b"".join(path.read_bytes() for path in sorted(Path(__file__).resolve().parents[1].rglob("*.py")))
+    + Path(diabetes_core.__file__).read_bytes()
+    + i18n.LANGUAGE.encode()
+    + insulin.ACTIVE.key.encode()
+).hexdigest()
 
 
 def day_payload(day: str, refresh: bool = True) -> dict:
@@ -43,12 +59,15 @@ def day_payload(day: str, refresh: bool = True) -> dict:
         payload = compute_day(day)
         results.save_day_result(day, fingerprint, payload)
     # Request-specific fields are never stored with the result.
-    payload.update({
-        "synced_at": mirror.synced_at(day),
-        "connected": nightscout.is_configured(),
-        "sync_error": status.get("sync_error"), "profile_sync_error": status.get("profile_sync_error"),
-        "basal_sync_error": status.get("basal_sync_error"),
-    })
+    payload.update(
+        {
+            "synced_at": mirror.synced_at(day),
+            "connected": nightscout.is_configured(),
+            "sync_error": status.get("sync_error"),
+            "profile_sync_error": status.get("profile_sync_error"),
+            "basal_sync_error": status.get("basal_sync_error"),
+        }
+    )
     if memo is not None:
         memo[("payload", day)] = payload
         return dict(payload)
@@ -86,9 +105,11 @@ def recent(now: datetime, refresh: bool = False) -> dict:
             own_day = at.astimezone(zone).date().isoformat()
             if key not in treatments or day == own_day or treatments[key][0] != own_day:
                 treatments[key] = (day, row)  # ... unless the copy came from the treatment's own day
-    return {"entries": sorted(entries.values(), key=lambda row: parse_instant(row["at"])),
-            "treatments": sorted((row for _, row in treatments.values()), key=lambda row: parse_instant(row["at"])),
-            "today": payloads[today.isoformat()]}
+    return {
+        "entries": sorted(entries.values(), key=lambda row: parse_instant(row["at"])),
+        "treatments": sorted((row for _, row in treatments.values()), key=lambda row: parse_instant(row["at"])),
+        "today": payloads[today.isoformat()],
+    }
 
 
 def mirror_current(day: str) -> bool:
@@ -97,10 +118,11 @@ def mirror_current(day: str) -> bool:
     (plus a minute of slack; one minute without the job). Opening the app thus never waits on
     Nightscout while the background job keeps yesterday and today current."""
     from app.services import background
+
     synced = mirror.synced_at(day)
     if not synced or not sync.mirrored_after_writes(day):
         return False
-    return datetime.now(timezone.utc) - parse_instant(synced) < timedelta(minutes=background.interval_minutes() + 1)
+    return datetime.now(UTC) - parse_instant(synced) < timedelta(minutes=background.interval_minutes() + 1)
 
 
 # Within one_pass(): each day's fingerprint and payload, and the settings and marks every day shares.
@@ -137,9 +159,11 @@ def day_fingerprint(day: str) -> str:
             memo["shared"] = config.get_settings()[1]["timezone"], results.shared_inputs()
         timezone_name, shared = memo["shared"]
     start, end = local_day_range(day, timezone_name)
-    value = hashlib.sha256(json.dumps([CODE_VERSION, os.environ.get("APP_TIMEZONE"),
-                                       results.day_inputs(start, end, day, shared)],
-                                      default=str).encode()).hexdigest()
+    value = hashlib.sha256(
+        json.dumps(
+            [CODE_VERSION, os.environ.get("APP_TIMEZONE"), results.day_inputs(start, end, day, shared)], default=str
+        ).encode()
+    ).hexdigest()
     if memo is not None:
         memo[("fingerprint", day)] = value
     return value
@@ -154,7 +178,9 @@ def day_snapshot(day: str) -> dict:
     raw_entries, raw_treatments = mirror.cached_between(start, end)
     event_ids = {episodes.event_id(item) for item in raw_treatments} - {None}
     with connect() as db:
-        rows = db.execute("SELECT id, effective_at, payload FROM settings_versions ORDER BY effective_at, id").fetchall()
+        rows = db.execute(
+            "SELECT id, effective_at, payload FROM settings_versions ORDER BY effective_at, id"
+        ).fetchall()
     # get_settings_at(moment): the newest version in force at the moment, else the current one. Versions
     # that took effect before the day's range only matter through the last of them.
     versions, before = [], None
@@ -167,23 +193,40 @@ def day_snapshot(day: str) -> dict:
     versions = ([before] if before is not None else []) + versions
     meal_records = dish_store.records()
     entry_places = place_store.entry_places()
-    return json_safe({
-        "day": day, "connected": nightscout.is_configured(), "synced_at": mirror.synced_at(day),
-        "settings_id": settings_id, "settings": settings,
-        "settings_versions": [{"id": row["id"], "effective_at": parse_instant(row["effective_at"]),
-                               "settings": config._with_nightscout_profile(json.loads(row["payload"]))}
-                              for row in versions],
-        "raw_entries": raw_entries, "raw_treatments": raw_treatments,
-        "basal_doses": basal_store.basal_doses_between(start, end),
-        "sport_session_effects": marks.sport_session_effects(), "sport_session_minutes": marks.sport_session_minutes(),
-        "analysis_windows": marks.analysis_windows(), "analysis_exclusions": sorted(marks.analysis_exclusions()),
-        "day_types": marks.analysis_day_types(), "vacation_periods": marks.vacation_periods(),
-        "places": [{"id": place["id"], "name": place["name"]} for place in place_store.all_places()],
-        "entry_places": {key: value for key, value in entry_places.items() if key in event_ids},
-        "dishes": [{"id": dish["id"], "name": dish["name"]} for dish in dish_store.all_dishes()],
-        "meal_records": {key: {"dish_id": value.get("dish_id"), "description": value.get("description") or ""}
-                         for key, value in meal_records.items() if key in event_ids},
-    })
+    return json_safe(
+        {
+            "day": day,
+            "connected": nightscout.is_configured(),
+            "synced_at": mirror.synced_at(day),
+            "settings_id": settings_id,
+            "settings": settings,
+            "settings_versions": [
+                {
+                    "id": row["id"],
+                    "effective_at": parse_instant(row["effective_at"]),
+                    "settings": config._with_nightscout_profile(json.loads(row["payload"])),
+                }
+                for row in versions
+            ],
+            "raw_entries": raw_entries,
+            "raw_treatments": raw_treatments,
+            "basal_doses": basal_store.basal_doses_between(start, end),
+            "sport_session_effects": marks.sport_session_effects(),
+            "sport_session_minutes": marks.sport_session_minutes(),
+            "analysis_windows": marks.analysis_windows(),
+            "analysis_exclusions": sorted(marks.analysis_exclusions()),
+            "day_types": marks.analysis_day_types(),
+            "vacation_periods": marks.vacation_periods(),
+            "places": [{"id": place["id"], "name": place["name"]} for place in place_store.all_places()],
+            "entry_places": {key: value for key, value in entry_places.items() if key in event_ids},
+            "dishes": [{"id": dish["id"], "name": dish["name"]} for dish in dish_store.all_dishes()],
+            "meal_records": {
+                key: {"dish_id": value.get("dish_id"), "description": value.get("description") or ""}
+                for key, value in meal_records.items()
+                if key in event_ids
+            },
+        }
+    )
 
 
 def compute_day(day: str) -> dict:
@@ -202,10 +245,17 @@ def with_checks(payload: dict, now: datetime | None = None) -> dict:
     a finished meal can be checked. Only main meals need a check: reviewing is about the factor, so snacks, sport and other entries outside the meal cards never do. The day is done once
     every meal is checked or excluded. (The rule: day.rs with_checks.)"""
     meals = payload.get("meals", [])
-    result = core.call("day.with_checks", now=now or datetime.now(timezone.utc), checks=marks.window_checks(),
-                       meals=[{key: meal.get(key) for key in ("id", "window", "review", "excluded")} for meal in meals])
-    return {**payload, "meals": [{**meal, "review": review} for meal, review in zip(meals, result["meals"])],
-            "review": {**payload.get("review", {}), **result["review"]}}
+    result = core.call(
+        "day.with_checks",
+        now=now or datetime.now(UTC),
+        checks=marks.window_checks(),
+        meals=[{key: meal.get(key) for key in ("id", "window", "review", "excluded")} for meal in meals],
+    )
+    return {
+        **payload,
+        "meals": [{**meal, "review": review} for meal, review in zip(meals, result["meals"])],
+        "review": {**payload.get("review", {}), **result["review"]},
+    }
 
 
 def week_view(params: dict) -> dict:
@@ -214,7 +264,7 @@ def week_view(params: dict) -> dict:
     named; they are not calculated."""
     day = date.fromisoformat((params.get("date") or [""])[0])
     _, settings = config.get_settings()
-    today = datetime.now(timezone.utc).astimezone(local_zone(settings["timezone"])).date()
+    today = datetime.now(UTC).astimezone(local_zone(settings["timezone"])).date()
     monday = day - timedelta(days=day.weekday())
     days = []
     for offset in range(7):
@@ -222,8 +272,15 @@ def week_view(params: dict) -> dict:
         row = {"day": current.isoformat(), "future": current > today}
         if not row["future"]:
             review = _checked_day(current.isoformat())
-            row.update({"day_type": review["day_type"], "meals": review["meals"],
-                        "checked": review["checked"], "tasks": review["tasks"], "done": review["done"]})
+            row.update(
+                {
+                    "day_type": review["day_type"],
+                    "meals": review["meals"],
+                    "checked": review["checked"],
+                    "tasks": review["tasks"],
+                    "done": review["done"],
+                }
+            )
         days.append(row)
     return {"date": day.isoformat(), "today": today.isoformat(), "week": int(monday.isocalendar()[1]), "days": days}
 
@@ -238,7 +295,7 @@ def pending_review(params: dict | None = None) -> dict:
     """The red dot on "Verlauf": finished days (before today) since REVIEW_SINCE
     with something not yet checked, oldest first, so a tap can open the first of them."""
     _, settings = config.get_settings()
-    today = datetime.now(timezone.utc).astimezone(local_zone(settings["timezone"])).date()
+    today = datetime.now(UTC).astimezone(local_zone(settings["timezone"])).date()
     current, days = date.fromisoformat(REVIEW_SINCE), []
     while current < today:
         if _checked_day(current.isoformat())["unchecked"]:

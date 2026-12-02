@@ -25,12 +25,13 @@ insulin, since a dose just given barely acts yet and the forecast still extrapol
 4 IE correction at BG 199, warned at 21:02 with a forecast of 256); no low warning for 15 min (before: 30) after any
 carb entry.
 """
+
 from __future__ import annotations
 
-from app import core
 from datetime import datetime
 from decimal import Decimal
 
+from app import core
 
 LOW_MGDL, HIGH_MGDL = Decimal(70), Decimal(250)
 HORIZON_MINUTES = 60
@@ -65,12 +66,27 @@ def forecast(entries: list[dict], found: dict, now: datetime, fade: Decimal = FA
     return core.call("glucose_alerts.forecast", entries=entries, found=found, now=now, fade=fade)
 
 
-def warnings(entries: list[dict], found: dict, now: datetime, timezone_name: str,
-             low_pause_minutes: int = LOW_PAUSE_MINUTES, high_pause_minutes: int = HIGH_PAUSE_MINUTES,
-             low_mgdl: Decimal = LOW_MGDL, high_mgdl: Decimal = HIGH_MGDL) -> list[dict]:
+def warnings(
+    entries: list[dict],
+    found: dict,
+    now: datetime,
+    timezone_name: str,
+    low_pause_minutes: int = LOW_PAUSE_MINUTES,
+    high_pause_minutes: int = HIGH_PAUSE_MINUTES,
+    low_mgdl: Decimal = LOW_MGDL,
+    high_mgdl: Decimal = HIGH_MGDL,
+) -> list[dict]:
     """The low and high warnings due now: kind, the glucose now, when and how far the forecast crosses.
     No low warning within low_pause_minutes after a carb entry, no high warning within
     high_pause_minutes after rapid insulin (0 = no pause)."""
     return core.call(
         "glucose_alerts.warnings",
-        entries=entries, found=found, now=now, timezone_name=timezone_name, low_pause_minutes=low_pause_minutes, high_pause_minutes=high_pause_minutes, low_mgdl=low_mgdl, high_mgdl=high_mgdl)
+        entries=entries,
+        found=found,
+        now=now,
+        timezone_name=timezone_name,
+        low_pause_minutes=low_pause_minutes,
+        high_pause_minutes=high_pause_minutes,
+        low_mgdl=low_mgdl,
+        high_mgdl=high_mgdl,
+    )

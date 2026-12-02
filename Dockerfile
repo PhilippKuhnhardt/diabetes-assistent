@@ -8,8 +8,11 @@ FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     APP_HOST=0.0.0.0 APP_PORT=8765 APP_DB=/data/app.sqlite3
 WORKDIR /srv/app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /bin/uv
+COPY pyproject.toml uv.lock ./
+# The locked packages into /srv/app/.venv, with the image's Python (no download).
+RUN UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy uv sync --locked --no-dev --no-cache
+ENV PATH="/srv/app/.venv/bin:$PATH"
 COPY app ./app
 COPY web ./web
 COPY --from=core /core/target/release/libdiabetes_core.so ./app/diabetes_core.abi3.so

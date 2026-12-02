@@ -3,9 +3,10 @@
 The whole calculation runs in the Rust core (services.dose_help, core/diabetes-core/src/services.rs);
 this module only gathers what it reads from the local store into one snapshot.
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import core
 from app.common import local_zone
@@ -28,15 +29,21 @@ def snapshot(payload: dict, now: datetime) -> dict:
     mode = factors.vacation_mode(settings)
     back = max(int(settings["auto_lookback_days"]) + PLACE_DAYS, MIN_DAYS) + MARGIN_DAYS
     return {
-        "now": now, "settings": settings, "payload": payload,
-        "entries": current["entries"], "treatments": current["treatments"],
-        "day_types": overrides, "vacation_periods": periods,
+        "now": now,
+        "settings": settings,
+        "payload": payload,
+        "entries": current["entries"],
+        "treatments": current["treatments"],
+        "day_types": overrides,
+        "vacation_periods": periods,
         "meal_points": factors.meal_points(today, back, overrides, periods, mode=mode),
-        "places": place_store.all_places(), "entry_places": place_store.entry_places(),
-        "sport_overrides": marks.sport_session_effects(), "sport_minutes_overrides": marks.sport_session_minutes(),
+        "places": place_store.all_places(),
+        "entry_places": place_store.entry_places(),
+        "sport_overrides": marks.sport_session_effects(),
+        "sport_minutes_overrides": marks.sport_session_minutes(),
         "auto_vacation": mode,
     }
 
 
 def dose_help(payload: dict) -> dict:
-    return core.call("services.dose_help", **snapshot(payload, datetime.now(timezone.utc)))
+    return core.call("services.dose_help", **snapshot(payload, datetime.now(UTC)))

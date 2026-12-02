@@ -1,5 +1,5 @@
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from app import forecast
@@ -11,7 +11,7 @@ KEY = ("dinner", None)
 
 def point(days_ago, value, meal="dinner", hour=18, day_type=None):
     day = TODAY - timedelta(days=days_ago)
-    at = datetime(day.year, day.month, day.day, hour, tzinfo=timezone.utc)
+    at = datetime(day.year, day.month, day.day, hour, tzinfo=UTC)
     return {"id": f"{meal}-{days_ago}", "day": day, "at": at, "key": (meal, day_type), "value": Decimal(value)}
 
 
@@ -23,8 +23,10 @@ class WeightedQuantileTests(unittest.TestCase):
     def test_equal_weights_match_the_analysis_quartile(self):
         values = [Decimal(value) for value in ("0.8", "1.0", "1.1", "1.2", "1.5")]
         for fraction in ("0.25", "0.375", "0.5", "0.75"):
-            self.assertEqual(forecast.weighted_quantile([(value, Decimal(1)) for value in values], Decimal(fraction)),
-                             stats.quartile(values, Decimal(fraction)))
+            self.assertEqual(
+                forecast.weighted_quantile([(value, Decimal(1)) for value in values], Decimal(fraction)),
+                stats.quartile(values, Decimal(fraction)),
+            )
 
     def test_one_extreme_recent_day_moves_the_suggestion_by_at_most_one_place(self):
         history = [point(age, "1.0") for age in range(2, 12)] + [point(age, "1.2") for age in range(12, 20)]
@@ -94,8 +96,9 @@ class BacktestTests(unittest.TestCase):
             target = point(age, factor)
             target.update({"end_glucose": Decimal(150), "carbs_isf": Decimal(2000)})
             points.append(target)
-        stats = forecast.backtest(points, TODAY - timedelta(days=3), [(28, Decimal(7), Decimal(50))],
-                                  Decimal(120))["stats"][0]
+        stats = forecast.backtest(points, TODAY - timedelta(days=3), [(28, Decimal(7), Decimal(50))], Decimal(120))[
+            "stats"
+        ][0]
         self.assertEqual((stats["mean_glucose"], stats["median_glucose"]), (Decimal(140), Decimal(120)))
 
     def test_a_perfect_factor_lands_on_the_target_whatever_the_measured_course(self):
@@ -117,8 +120,14 @@ class SurchargeTests(unittest.TestCase):
         # A meal whose real factor is base plus the 40 mg/dL surcharge spread over its size.
         item = point(days_ago, "0")
         grams, carbs_isf = Decimal(grams), Decimal(carbs_isf)
-        item.update({"carbs_g": grams, "carbs_isf": carbs_isf, "end_glucose": Decimal(120),
-                     "value": Decimal(base) + forecast.surcharge_units_per_ke(grams, carbs_isf)})
+        item.update(
+            {
+                "carbs_g": grams,
+                "carbs_isf": carbs_isf,
+                "end_glucose": Decimal(120),
+                "value": Decimal(base) + forecast.surcharge_units_per_ke(grams, carbs_isf),
+            }
+        )
         return item
 
     def test_surcharge_grows_up_to_forty_grams(self):
@@ -138,9 +147,13 @@ class SurchargeTests(unittest.TestCase):
         # the plain median lands between them, the surcharge column hits the small meal exactly.
         history = [self.sized(age, 50, 1500) if age % 2 else self.sized(age, 100, 4000) for age in range(2, 10)]
         target = self.sized(1, 50, 1500)
-        result = forecast.backtest(history + [target], TODAY - timedelta(days=1),
-                                   [(8, Decimal(3), Decimal(50)), (8, Decimal(3), forecast.SURCHARGE)],
-                                   Decimal(120), Decimal(50))
+        result = forecast.backtest(
+            history + [target],
+            TODAY - timedelta(days=1),
+            [(8, Decimal(3), Decimal(50)), (8, Decimal(3), forecast.SURCHARGE)],
+            Decimal(120),
+            Decimal(50),
+        )
         plain, surcharge = result["rows"][0]["glucose"]
         self.assertNotEqual(plain, Decimal(120))
         self.assertEqual(surcharge.quantize(Decimal("0.0001")), Decimal(120))
@@ -148,10 +161,16 @@ class SurchargeTests(unittest.TestCase):
     def test_fat_meals_carry_the_fat_surcharge(self):
         meal = point(1, "1.2")
         meal.update({"carbs_g": Decimal(60), "carbs_isf": Decimal(1800), "fat": True})
-        self.assertAlmostEqual(forecast.base_factor(meal, Decimal(80), Decimal(120)),
-                               Decimal("1.2") - Decimal(2000) / Decimal(1800), places=20)
-        self.assertAlmostEqual(forecast.base_factor({**meal, "fat": False}, Decimal(80), Decimal(120)),
-                               Decimal("1.2") - Decimal(800) / Decimal(1800), places=20)
+        self.assertAlmostEqual(
+            forecast.base_factor(meal, Decimal(80), Decimal(120)),
+            Decimal("1.2") - Decimal(2000) / Decimal(1800),
+            places=20,
+        )
+        self.assertAlmostEqual(
+            forecast.base_factor({**meal, "fat": False}, Decimal(80), Decimal(120)),
+            Decimal("1.2") - Decimal(800) / Decimal(1800),
+            places=20,
+        )
         # Without a surcharge (plain percentile) there is no fat surcharge either.
         self.assertEqual(forecast.base_factor(meal, Decimal(0), Decimal(120)), Decimal("1.2"))
 
@@ -167,10 +186,13 @@ class SurchargeTests(unittest.TestCase):
         lean, fat = self.sized(1, 60, 1800, base="0.6"), {**self.sized(1, 60, 1800, base="0.6"), "fat": True}
         values = forecast.base_history(history, KEY, TODAY, 30, Decimal(40), Decimal(120))
         self.assertTrue(all(abs(value - Decimal("0.6")) < Decimal("1e-9") for value, _ in values))
-        self.assertEqual(forecast.predict_surcharge(values, Decimal(40), Decimal(7), lean, Decimal(40), Decimal(120)),
-                         lean["value"])
-        self.assertAlmostEqual(forecast.predict_surcharge(values, Decimal(40), Decimal(7), fat, Decimal(40), Decimal(120)),
-                               lean["value"] + Decimal(1200) / Decimal(1800))
+        self.assertEqual(
+            forecast.predict_surcharge(values, Decimal(40), Decimal(7), lean, Decimal(40), Decimal(120)), lean["value"]
+        )
+        self.assertAlmostEqual(
+            forecast.predict_surcharge(values, Decimal(40), Decimal(7), fat, Decimal(40), Decimal(120)),
+            lean["value"] + Decimal(1200) / Decimal(1800),
+        )
 
     def test_place_scale_is_the_median_of_actual_over_suggested(self):
         history = [self.sized(age, 60, 1800, base="0.8") for age in range(2, 40)]
@@ -183,8 +205,9 @@ class SurchargeTests(unittest.TestCase):
         self.assertGreater(result["scale"], Decimal("0.7"))
         self.assertLess(result["scale"], Decimal("0.85"))
         # Fewer than PLACE_MIN_MEALS meals: no scale yet.
-        fewer = forecast.place_scale(history, 7, TODAY - timedelta(days=8), Decimal(50), Decimal(7), 30,
-                                     forecast.SURCHARGE, Decimal(40))
+        fewer = forecast.place_scale(
+            history, 7, TODAY - timedelta(days=8), Decimal(50), Decimal(7), 30, forecast.SURCHARGE, Decimal(40)
+        )
         self.assertEqual(fewer["count"], 2)
         self.assertIsNone(fewer["scale"])
 
@@ -197,8 +220,10 @@ class SurchargeTests(unittest.TestCase):
                 meal.update({"value": meal["value"] * Decimal("0.6"), "place_id": 5, "own_place": True})
         values = forecast.base_history(history, KEY, TODAY, 30, Decimal(40))
         self.assertTrue(all(abs(value - Decimal("0.8")) < Decimal("1e-9") for value, _ in values))
-        self.assertEqual(forecast.predict(history, KEY, TODAY, Decimal(50), Decimal(7), 30)["count"],
-                         sum(not meal.get("own_place") for meal in history))
+        self.assertEqual(
+            forecast.predict(history, KEY, TODAY, Decimal(50), Decimal(7), 30)["count"],
+            sum(not meal.get("own_place") for meal in history),
+        )
         scale = forecast.place_scale(history, 5, TODAY, Decimal(50), Decimal(7), 30, forecast.SURCHARGE, Decimal(40))
         self.assertEqual(scale["scale"].quantize(Decimal("0.0001")), Decimal("0.6"))
 
@@ -208,25 +233,41 @@ class SurchargeTests(unittest.TestCase):
             item = next(meal for meal in history if (TODAY - meal["day"]).days == age)
             item["value"] *= 3
             item["place_id"] = 1
-        self.assertEqual(forecast.place_scale(history, 1, TODAY, Decimal(50), Decimal(7), 30, "percentile")["scale"],
-                         forecast.PLACE_SCALE_MAX)
+        self.assertEqual(
+            forecast.place_scale(history, 1, TODAY, Decimal(50), Decimal(7), 30, "percentile")["scale"],
+            forecast.PLACE_SCALE_MAX,
+        )
 
     def test_backtest_surcharge_needs_the_meal_size(self):
         history = [self.sized(age, 50, 1500) for age in range(2, 10)]
-        result = forecast.backtest(history + [point(1, "1.0")], TODAY - timedelta(days=1),
-                                   [(8, Decimal(3), forecast.SURCHARGE)])
+        result = forecast.backtest(
+            history + [point(1, "1.0")], TODAY - timedelta(days=1), [(8, Decimal(3), forecast.SURCHARGE)]
+        )
         self.assertEqual(result["stats"][0]["count"], 0)
 
     def test_dose_adds_the_surcharge_once_scaled_by_the_carbs(self):
         from app import dosing
-        now = datetime(2026, 10, 4, 10, tzinfo=timezone.utc)
-        settings = {"timezone": "Europe/Berlin", "ic_schedule": [{"start_minute": 0, "grams_per_unit": "10"}],
-                    "isf_schedule": [{"start_minute": 0, "mgdl_per_unit": "40"}],
-                    "dose_target_mgdl": "120", "dose_cautious_target_mgdl": "150"}
+
+        now = datetime(2026, 10, 4, 10, tzinfo=UTC)
+        settings = {
+            "timezone": "Europe/Berlin",
+            "ic_schedule": [{"start_minute": 0, "grams_per_unit": "10"}],
+            "isf_schedule": [{"start_minute": 0, "mgdl_per_unit": "40"}],
+            "dose_target_mgdl": "120",
+            "dose_cautious_target_mgdl": "150",
+        }
         entries = [{"at": now - timedelta(minutes=5), "sgv": 120}]
         plain = dosing.suggest("20", settings, entries, [], now, auto_units_per_ke=Decimal(1))
-        meal = dosing.suggest("20", settings, entries, [], now, auto_units_per_ke=Decimal(1),
-                              auto_surcharge_mgdl=Decimal(40), surcharge_share=forecast.surcharge_share)
+        meal = dosing.suggest(
+            "20",
+            settings,
+            entries,
+            [],
+            now,
+            auto_units_per_ke=Decimal(1),
+            auto_surcharge_mgdl=Decimal(40),
+            surcharge_share=forecast.surcharge_share,
+        )
         # 20 g: half of the 40 mg/dL surcharge at KF 40 is 0.5 IE on top of 2 IE for the carbs.
         self.assertEqual(Decimal(meal["auto_surcharge_units"]), Decimal("0.5"))
         self.assertEqual(Decimal(meal["auto_carb_units"]) - Decimal(plain["auto_carb_units"]), Decimal("0.5"))
@@ -245,17 +286,16 @@ class DayTypeRatioTests(unittest.TestCase):
         # are odd (3.0) but too far from any weekend to count. Free days are always 0.8 × their neighbours,
         # so work days carry a stress surcharge of 1 / 0.8 − 1 = 25 %.
         points = []
-        for age in range(0, 40):
+        for age in range(40):
             day = TODAY - timedelta(days=age)
             level = Decimal("1.5") if 12 <= age <= 17 else Decimal("1.0")
-            if day.weekday() >= 5:
-                value = level * Decimal("0.8")
-            else:
-                value = Decimal("3.0") if day.weekday() == 2 else level
+            value = level * Decimal("0.8") if day.weekday() >= 5 else Decimal("3.0") if day.weekday() == 2 else level
             points.append(self.breakfast(age, value))
         result = forecast.day_type_ratios(points, TODAY)["meals"]["breakfast"]
-        self.assertEqual((result["single_median"], result["single_min"], result["single_max"]),
-                         (Decimal("0.25"), Decimal("0.25"), Decimal("0.25")))
+        self.assertEqual(
+            (result["single_median"], result["single_min"], result["single_max"]),
+            (Decimal("0.25"), Decimal("0.25"), Decimal("0.25")),
+        )
         # Saturdays and Sundays within 30 days (today is a Sunday, so the last weekend only has days before).
         self.assertEqual(len(result["singles"]), 10)
         self.assertEqual((result["singles"][-1]["before"], result["singles"][-1]["after"]), (2, 0))
@@ -286,20 +326,27 @@ class TuningTests(unittest.TestCase):
 
     def test_surcharge_amount_is_configurable(self):
         meal = self.sized(1, "1.2")
-        self.assertAlmostEqual(forecast.base_factor(meal, Decimal(20)), Decimal("1.2") - Decimal(200) / Decimal(1800), places=20)
+        self.assertAlmostEqual(
+            forecast.base_factor(meal, Decimal(20)), Decimal("1.2") - Decimal(200) / Decimal(1800), places=20
+        )
         self.assertEqual(forecast.base_factor(meal, Decimal(0)), Decimal("1.2"))
 
     def test_a_zero_surcharge_variant_is_the_plain_percentile(self):
         history = [self.sized(age, value) for age, value in zip(range(1, 20), ["0.8", "1.0", "1.3", "1.1"] * 5)]
-        result = forecast.backtest(history, TODAY - timedelta(days=10),
-                                   [(28, Decimal(7), Decimal(50)), (28, Decimal(7), Decimal(50), Decimal(0))])
+        result = forecast.backtest(
+            history,
+            TODAY - timedelta(days=10),
+            [(28, Decimal(7), Decimal(50)), (28, Decimal(7), Decimal(50), Decimal(0))],
+        )
         self.assertEqual(result["stats"][0], result["stats"][1])
 
     def test_each_tuning_row_uses_the_meals_its_options_can_predict(self):
         # Only the 30-day lookback reaches meals 9–20 days back, so the 8-day option needs recent meals.
         history = [self.sized(age, "1.0") for age in range(9, 21)] + [self.sized(age, "1.0") for age in (1, 2)]
-        rows = {row["key"]: row for row in forecast.tuning(history, TODAY - timedelta(days=2), 30, Decimal(7),
-                                                           Decimal("37.5"), Decimal(0))}
+        rows = {
+            row["key"]: row
+            for row in forecast.tuning(history, TODAY - timedelta(days=2), 30, Decimal(7), Decimal("37.5"), Decimal(0))
+        }
         self.assertEqual(rows["percentile"]["meal_count"], 2)
         self.assertEqual(rows["lookback"]["meal_count"], 0)
         self.assertEqual([option["value"] for option in rows["surcharge"]["options"]], list(forecast.TUNING_SURCHARGES))
@@ -307,8 +354,14 @@ class TuningTests(unittest.TestCase):
 
     def test_verdicts(self):
         def option(below, in_range, above, active=False):
-            return {"below": below, "in_range": in_range, "above": above, "glucose_count": below + in_range + above,
-                    "active": active}
+            return {
+                "below": below,
+                "in_range": in_range,
+                "above": above,
+                "glucose_count": below + in_range + above,
+                "active": active,
+            }
+
         self.assertEqual(forecast.judge([option(5, 20, 5, True), option(6, 19, 5)])["verdict"], "none")
         self.assertEqual(forecast.judge([option(5, 20, 5, True), option(10, 20, 0)])["verdict"], "shift")
         options = [option(8, 14, 8, True), option(3, 24, 3)]
@@ -322,13 +375,20 @@ class TuningTests(unittest.TestCase):
         self.assertTrue(line)
         self.assertEqual([option["below"] for option in line], sorted(option["below"] for option in line))
         for option in line:
-            self.assertFalse(any(other["below"] <= option["below"] and other["above"] <= option["above"]
-                                 and (other["below"], other["above"]) != (option["below"], option["above"])
-                                 for other in result["cloud"]))
+            self.assertFalse(
+                any(
+                    other["below"] <= option["below"]
+                    and other["above"] <= option["above"]
+                    and (other["below"], other["above"]) != (option["below"], option["above"])
+                    for other in result["cloud"]
+                )
+            )
         self.assertEqual(result["current"]["changes"], [])
         self.assertIsNotNone(result["current"]["median_glucose"])
         for option in line:
-            self.assertEqual(option["delta_median_glucose"], option["median_glucose"] - result["current"]["median_glucose"])
+            self.assertEqual(
+                option["delta_median_glucose"], option["median_glucose"] - result["current"]["median_glucose"]
+            )
 
     def test_worked_example_adds_the_surcharge_once(self):
         history = [self.sized(age, "1.0", 60, 1800) for age in range(1, 6)]
@@ -347,6 +407,7 @@ class VacationTests(unittest.TestCase):
 
     def counted(self, today, days_back, mode):
         from app.services import factors
+
         return factors.counted_days(date.fromisoformat(today), days_back, self.PERIODS, mode)
 
     def test_after_a_vacation_its_days_are_skipped_and_earlier_days_move_up(self):
@@ -357,8 +418,9 @@ class VacationTests(unittest.TestCase):
         self.assertFalse(any("2026-11-08" <= day <= "2026-12-05" for day in real))
         # The day before the vacation counts as 3 days old, not 31.
         self.assertEqual(days[3][1], date(2026, 12, 5))
-        self.assertEqual([counted for _, counted in days],
-                         [date(2026, 12, 8) - timedelta(days=offset) for offset in range(31)])
+        self.assertEqual(
+            [counted for _, counted in days], [date(2026, 12, 8) - timedelta(days=offset) for offset in range(31)]
+        )
         self.assertEqual(self.counted("2026-12-08", 30, "vacation_only"), days)
 
     def test_during_a_vacation_separate_counts_all_and_vacation_only_only_vacation(self):
@@ -372,19 +434,31 @@ class VacationTests(unittest.TestCase):
         every = self.counted("2026-12-08", 30, "all")
         self.assertEqual(every, [(date(2026, 12, 8) - timedelta(days=o),) * 2 for o in range(31)])
         from app.services import factors
+
         self.assertEqual(factors.counted_days(date(2026, 12, 8), 30, [], "separate"), every)
 
     def test_meal_points_after_vacation_use_meals_before_it(self):
         from unittest.mock import patch
+
         from app.services import factors
 
         def payload(day):
-            return {"meals": [{"id": "m-" + day, "meal": "lunch", "at": day + "T11:00:00+00:00",
-                               "calculation": {"factor_units_per_ke": "2" if "2026-11-08" <= day <= "2026-12-05" else "1"}}]}
+            return {
+                "meals": [
+                    {
+                        "id": "m-" + day,
+                        "meal": "lunch",
+                        "at": day + "T11:00:00+00:00",
+                        "calculation": {"factor_units_per_ke": "2" if "2026-11-08" <= day <= "2026-12-05" else "1"},
+                    }
+                ]
+            }
 
-        with patch.object(factors.day_view, "day_payload", side_effect=lambda day, refresh=False: payload(day)), \
-                patch.object(factors.marks, "analysis_exclusions", return_value=set()), \
-                patch.object(factors.place_store, "all_places", return_value=[]):
+        with (
+            patch.object(factors.day_view, "day_payload", side_effect=lambda day, refresh=False: payload(day)),
+            patch.object(factors.marks, "analysis_exclusions", return_value=set()),
+            patch.object(factors.place_store, "all_places", return_value=[]),
+        ):
             points = factors.meal_points(date(2026, 12, 8), 30, {}, self.PERIODS, mode="separate")
             self.assertEqual({point["value"] for point in points}, {Decimal(1)})
             self.assertEqual(points[3]["real_day"], date(2026, 11, 7))
@@ -400,15 +474,23 @@ class VacationTests(unittest.TestCase):
 class MissTrendTests(unittest.TestCase):
     """Analyse → Werte: the miss against the Automatik suggestion, week by week (2026-11-27)."""
 
-    SETTINGS = {"auto_percentile": "37.5", "auto_half_life_days": 7, "auto_lookback_days": 30, "auto_method": "percentile"}
+    SETTINGS = {
+        "auto_percentile": "37.5",
+        "auto_half_life_days": 7,
+        "auto_lookback_days": 30,
+        "auto_method": "percentile",
+    }
 
     def points(self, values):
         # One dinner a day, newest last; Σ[g × KF] = 500, so a factor 0.1 above the suggestion is +5 mg/dL.
-        return [{**point(len(values) - index, value), "carbs_isf": Decimal(500), "carbs_g": Decimal(50)}
-                for index, value in enumerate(values)]
+        return [
+            {**point(len(values) - index, value), "carbs_isf": Decimal(500), "carbs_g": Decimal(50)}
+            for index, value in enumerate(values)
+        ]
 
     def test_suggestion_miss_is_the_factor_error_in_mgdl(self):
         from app.services import summary
+
         points = self.points(["1"] * 6 + ["1.4"])
         suggested, deviation = summary.suggestion_miss(points, points[-1], self.SETTINGS)
         self.assertEqual(suggested, Decimal(1))
@@ -417,6 +499,7 @@ class MissTrendTests(unittest.TestCase):
 
     def test_trend_names_a_drift_only_after_three_weeks_the_same_way(self):
         from app.services import summary
+
         rising = [str(1 + Decimal(index) / 20) for index in range(56)]  # the need grows every day
         trend = summary.miss_trend(self.points(rising), self.SETTINGS, TODAY)
         self.assertEqual(len(trend["weeks"]), summary.TREND_WEEKS)

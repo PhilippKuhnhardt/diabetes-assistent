@@ -1,7 +1,8 @@
 """The user's own analysis decisions: exclusions, day types, vacations, sport marks, manual windows."""
+
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from app.store.db import connect
 
@@ -16,9 +17,8 @@ def set_analysis_exclusion(meal_id: str, excluded: bool) -> None:
     with connect() as db:
         if excluded:
             db.execute(
-                "INSERT INTO analysis_exclusions(meal_id,excluded_at) VALUES(?,?) "
-                "ON CONFLICT(meal_id) DO NOTHING",
-                (meal_id, datetime.now(timezone.utc).isoformat()),
+                "INSERT INTO analysis_exclusions(meal_id,excluded_at) VALUES(?,?) ON CONFLICT(meal_id) DO NOTHING",
+                (meal_id, datetime.now(UTC).isoformat()),
             )
         else:
             db.execute("DELETE FROM analysis_exclusions WHERE meal_id=?", (meal_id,))
@@ -28,6 +28,7 @@ def analysis_day_types() -> dict[str, str] | None:
     """Manual day types by day, or None while work/free days are off (setting `day_types`,
     2026-11-26: optional for open source, off by default); day_type_for then gives no day type."""
     from app.store import config
+
     if not config.day_types_enabled(config.get_settings()[1]):
         return None
     with connect() as db:
@@ -53,8 +54,9 @@ def vacation_periods() -> list[dict]:
 
 def in_vacation(day: str, periods: list[dict]) -> bool:
     """Whether a day lies in a vacation period (independent of a manual day type)."""
-    return any(period["start_day"] <= day and (period["end_day"] is None or day <= period["end_day"])
-               for period in periods)
+    return any(
+        period["start_day"] <= day and (period["end_day"] is None or day <= period["end_day"]) for period in periods
+    )
 
 
 def set_vacation(active: bool, today: str) -> None:
@@ -96,10 +98,12 @@ def set_window_check(meal_id: str, start: str | None, end: str | None) -> None:
         if start is None or end is None:
             db.execute("DELETE FROM window_checks WHERE meal_id=?", (meal_id,))
         else:
-            db.execute("INSERT INTO window_checks(meal_id,start_at,end_at,checked_at) VALUES(?,?,?,?) "
-                       "ON CONFLICT(meal_id) DO UPDATE SET start_at=excluded.start_at,end_at=excluded.end_at,"
-                       "checked_at=excluded.checked_at",
-                       (meal_id, start, end, datetime.now(timezone.utc).isoformat()))
+            db.execute(
+                "INSERT INTO window_checks(meal_id,start_at,end_at,checked_at) VALUES(?,?,?,?) "
+                "ON CONFLICT(meal_id) DO UPDATE SET start_at=excluded.start_at,end_at=excluded.end_at,"
+                "checked_at=excluded.checked_at",
+                (meal_id, start, end, datetime.now(UTC).isoformat()),
+            )
 
 
 def sport_session_effects() -> dict[str, str]:
@@ -114,9 +118,11 @@ def set_sport_session_effect(session_id: str, effect_mgdl: str | None) -> None:
         if effect_mgdl is None:
             db.execute("DELETE FROM sport_session_effects WHERE session_id=?", (session_id,))
         else:
-            db.execute("INSERT INTO sport_session_effects(session_id,effect_mgdl) VALUES(?,?) "
-                       "ON CONFLICT(session_id) DO UPDATE SET effect_mgdl=excluded.effect_mgdl",
-                       (session_id, effect_mgdl))
+            db.execute(
+                "INSERT INTO sport_session_effects(session_id,effect_mgdl) VALUES(?,?) "
+                "ON CONFLICT(session_id) DO UPDATE SET effect_mgdl=excluded.effect_mgdl",
+                (session_id, effect_mgdl),
+            )
 
 
 def sport_session_minutes() -> dict[str, int]:
@@ -131,17 +137,21 @@ def set_sport_session_minutes(session_id: str, minutes: int | None) -> None:
         if minutes is None:
             db.execute("DELETE FROM sport_session_minutes WHERE session_id=?", (session_id,))
         else:
-            db.execute("INSERT INTO sport_session_minutes(session_id,minutes) VALUES(?,?) "
-                       "ON CONFLICT(session_id) DO UPDATE SET minutes=excluded.minutes", (session_id, minutes))
+            db.execute(
+                "INSERT INTO sport_session_minutes(session_id,minutes) VALUES(?,?) "
+                "ON CONFLICT(session_id) DO UPDATE SET minutes=excluded.minutes",
+                (session_id, minutes),
+            )
 
 
 def analysis_windows() -> dict[str, dict]:
     """Manually chosen meal windows; local analysis cleanup, never sent to Nightscout."""
     with connect() as db:
         rows = db.execute("SELECT meal_id,start_at,end_at FROM analysis_windows").fetchall()
-    return {row["meal_id"]: {"start": datetime.fromisoformat(row["start_at"]),
-                             "end": datetime.fromisoformat(row["end_at"])}
-            for row in rows}
+    return {
+        row["meal_id"]: {"start": datetime.fromisoformat(row["start_at"]), "end": datetime.fromisoformat(row["end_at"])}
+        for row in rows
+    }
 
 
 def set_analysis_window(meal_id: str, start: datetime | None, end: datetime | None) -> None:
@@ -153,6 +163,10 @@ def set_analysis_window(meal_id: str, start: datetime | None, end: datetime | No
                 "INSERT INTO analysis_windows(meal_id,start_at,end_at,updated_at) VALUES(?,?,?,?) "
                 "ON CONFLICT(meal_id) DO UPDATE SET start_at=excluded.start_at,end_at=excluded.end_at,"
                 "updated_at=excluded.updated_at",
-                (meal_id, start.astimezone(timezone.utc).isoformat(), end.astimezone(timezone.utc).isoformat(),
-                 datetime.now(timezone.utc).isoformat()),
+                (
+                    meal_id,
+                    start.astimezone(UTC).isoformat(),
+                    end.astimezone(UTC).isoformat(),
+                    datetime.now(UTC).isoformat(),
+                ),
             )

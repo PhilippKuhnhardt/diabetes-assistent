@@ -1,15 +1,18 @@
 """Normalize Nightscout records and associate app-entered meal episodes."""
+
 from __future__ import annotations
 
-from app import core
 import re
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+
+from app import core
 from app.i18n import tr
 
-
 TAG = re.compile(r"\[DA1:([a-f0-9-]{36}):(breakfast|lunch|dinner):(meal|meal-dose|correction|snack)\]")
-EVENT_TAG = re.compile(r"\[(?:DAE:[a-f0-9-]{36}|DA2:(?:snack|meal|basal)|DASP:\d+(?:\.\d+)?@\d+|DAZ:\d+(?:\.\d+)?@\d+)\]")
+EVENT_TAG = re.compile(
+    r"\[(?:DAE:[a-f0-9-]{36}|DA2:(?:snack|meal|basal)|DASP:\d+(?:\.\d+)?@\d+|DAZ:\d+(?:\.\d+)?@\d+)\]"
+)
 # A split bolus on a main meal: the second part's planned IE and its delay in minutes after the meal.
 SPLIT_TAG = re.compile(r"\[DASP:(\d+(?:\.\d+)?)@(\d+)\]")
 # A main meal dosed with the calculated fat/protein surcharge (app/fpe.py): its mg/dL and how many minutes it acts.
@@ -22,7 +25,7 @@ SMALL_SNACK_GRAMS = Decimal(20)
 SPORT_TAG = re.compile(r"\[DAS1:([a-z][a-z0-9_]{0,31})\]")
 # Data-quality marks on carb entries: how certain the carbs are (weighed, known dish or FDDB
 # estimate, no serious estimate) and the meal factors: fat-/protein-rich, alcohol, fast-acting
-#. Alcohol and fast are recorded only.
+# . Alcohol and fast are recorded only.
 QUALITY_TAG = re.compile(r"\[DAQ:(weighed|known|unsure|fat|alcohol|fast)\]")
 QUALITY_MARKERS = {"fat_protein": "[DAQ:fat]", "alcohol": "[DAQ:alcohol]", "fast": "[DAQ:fast]"}
 # Most to least certain; a meal takes the least certain level of its marked carb entries.
@@ -31,7 +34,7 @@ CERTAINTY_TAG = re.compile(r"\[DAQ:(weighed|known|unsure)\]")
 DAE_TAG = re.compile(r"\[DAE:([a-f0-9-]{36})\]")
 # Since 2026-10-26 the LibreLinkUp uploader also sends LibreLinkUp's smoothed history: about every 5 min a
 # second reading 1-9 s after a live one, without a trend arrow, uploaded ~17 min later and up to 22 mg/dL off
-#. Such a
+# . Such a
 # reading next to a live one is dropped; on its own (live reading missing) it still fills the gap.
 HISTORY_SECONDS = 10
 
@@ -86,9 +89,9 @@ def note_labels(settings: dict | None) -> tuple[str, ...]:
 
 def parse_at(value: dict) -> datetime:
     if value.get("created_at"):
-        return datetime.fromisoformat(value["created_at"].replace("Z", "+00:00")).astimezone(timezone.utc)
+        return datetime.fromisoformat(value["created_at"].replace("Z", "+00:00")).astimezone(UTC)
     millis = int(value["date"])
-    return datetime.fromtimestamp(millis // 1000, timezone.utc) + timedelta(milliseconds=millis % 1000)
+    return datetime.fromtimestamp(millis // 1000, UTC) + timedelta(milliseconds=millis % 1000)
 
 
 def treatment_tag(record: dict) -> dict | None:
@@ -127,8 +130,9 @@ def group_diary_followups(treatments: list[dict], settings: dict) -> None:
     A diary snack stored as such ([DA2:snack]) whose meal became a snack of
     no meal this way is classified afresh, so it can become the main meal.
     """
-    core.update_in_place(treatments, core.call("episodes.group_diary_followups", treatments=treatments,
-                                               settings=settings))
+    core.update_in_place(
+        treatments, core.call("episodes.group_diary_followups", treatments=treatments, settings=settings)
+    )
 
 
 def meal_kind_at(at: datetime, settings: dict) -> tuple:
@@ -145,11 +149,10 @@ def taken_meal(at: datetime, treatments: list[dict], settings: dict) -> dict | N
     return core.call("episodes.taken_meal", at=at, treatments=treatments, settings=settings)
 
 
-def meals_for_day(treatments: list[dict], day: str, timezone_name: str,
-                  settings: dict | None = None) -> list[dict]:
+def meals_for_day(treatments: list[dict], day: str, timezone_name: str, settings: dict | None = None) -> list[dict]:
     return core.call(
-        "episodes.meals_for_day",
-        treatments=treatments, day=day, timezone_name=timezone_name, settings=settings)
+        "episodes.meals_for_day", treatments=treatments, day=day, timezone_name=timezone_name, settings=settings
+    )
 
 
 def serialize_treatment(item: dict) -> dict:

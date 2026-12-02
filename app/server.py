@@ -1,4 +1,5 @@
 """HTTP layer: authentication, request parsing, routing and JSON responses. No domain logic."""
+
 from __future__ import annotations
 
 import gzip
@@ -13,15 +14,33 @@ from urllib.parse import parse_qs, urlparse
 
 from app import auth, mcp, oauth
 from app.common import json_safe
-from app.ingestion import nightscout
-from app.services import agent, annotations, background, basal, day_view, diary, dishes, dose_help, entry, notifications, places, read_api, settings, summary, sync, window_editor
-from app.store import config, db
 from app.i18n import tr
+from app.ingestion import nightscout
+from app.services import (
+    agent,
+    annotations,
+    background,
+    basal,
+    day_view,
+    diary,
+    dishes,
+    dose_help,
+    entry,
+    notifications,
+    places,
+    read_api,
+    settings,
+    summary,
+    sync,
+    window_editor,
+)
+from app.store import config, db
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 # Sent with every API answer: a page open since before a deploy sees a different value and reloads.
-WEB_VERSION = hashlib.sha256(b"".join(
-    path.read_bytes() for path in sorted(WEB.rglob("*")) if path.suffix in {".html", ".js", ".css"})).hexdigest()[:16]
+WEB_VERSION = hashlib.sha256(
+    b"".join(path.read_bytes() for path in sorted(WEB.rglob("*")) if path.suffix in {".html", ".js", ".css"})
+).hexdigest()[:16]
 # Served without login: the login page needs them, and iOS/Android fetch the
 # home-screen icon and the web app manifest without the session cookie.
 PUBLIC_FILES = {
@@ -39,8 +58,10 @@ MAX_BODY = 64 * 1024
 # Ten photos of up to 3 MB each, base64-encoded.
 MAX_UPLOAD_BODY = 48 * 1024 * 1024
 UPLOAD_ROUTES = {"/api/agent/estimate", "/api/agent/transcribe"}
-CSP = ("default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; "
-       "base-uri 'none'; frame-ancestors 'none'")
+CSP = (
+    "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; "
+    "base-uri 'none'; frame-ancestors 'none'"
+)
 # Text worth compressing; images are compressed already. Small answers are sent as they are.
 COMPRESSIBLE = ("text/", "application/json", "application/manifest+json", "image/svg+xml")
 MIN_GZIP = 1024
@@ -56,7 +77,9 @@ def static_file(target: Path, content_type: str) -> tuple[bytes, bytes | None, s
     if cached and cached[0] == key:
         return cached[1:]
     data = target.read_bytes()
-    packed = gzip.compress(data, 6, mtime=0) if content_type.startswith(COMPRESSIBLE) and len(data) >= MIN_GZIP else None
+    packed = (
+        gzip.compress(data, 6, mtime=0) if content_type.startswith(COMPRESSIBLE) and len(data) >= MIN_GZIP else None
+    )
     etag = '"' + hashlib.sha256(data).hexdigest()[:20] + '"'
     _static_cache[target] = (key, data, packed, etag)
     return data, packed, etag
@@ -68,7 +91,9 @@ def day_view_request(params: dict) -> dict:
         raise ValueError(tr("Datum fehlt"))
     date.fromisoformat(day)
     # The page reads the local copy the background job keeps current; "Aktualisieren" asks Nightscout.
-    return day_view.with_checks(day_view.day_payload(day, refresh=params.get("refresh") == ["1"] or not day_view.mirror_current(day)))
+    return day_view.with_checks(
+        day_view.day_payload(day, refresh=params.get("refresh") == ["1"] or not day_view.mirror_current(day))
+    )
 
 
 GET_ROUTES = {
@@ -222,16 +247,21 @@ class Handler(BaseHTTPRequestHandler):
         header = self.headers.get("Authorization", "")
         if not (auth.mcp_authorized(header) or oauth.access_authorized(header)):
             metadata = oauth.base_url(self.headers) + "/.well-known/oauth-protected-resource"
-            self._response(401, {"error": tr("Ungültiger MCP-Schlüssel")},
-                           {"WWW-Authenticate": f'Bearer resource_metadata="{metadata}"'})
+            self._response(
+                401,
+                {"error": tr("Ungültiger MCP-Schlüssel")},
+                {"WWW-Authenticate": f'Bearer resource_metadata="{metadata}"'},
+            )
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= MAX_BODY:
                 raise ValueError
             message = json.loads(self.rfile.read(length))
-        except (ValueError, UnicodeDecodeError):
-            self._response(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": tr("Ungültiges JSON")}})
+        except ValueError, UnicodeDecodeError:
+            self._response(
+                400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": tr("Ungültiges JSON")}}
+            )
             return
         answer = mcp.handle(message)
         if answer is None:
@@ -248,7 +278,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'",
+        )
         self.end_headers()
         self.wfile.write(data)
 
@@ -260,7 +293,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _oauth_get(self, path: str) -> bool:
         """OAuth discovery and the connect page; False when the path is not OAuth's."""
-        if path.startswith("/.well-known/oauth-protected-resource") or path == "/.well-known/oauth-authorization-server":
+        if (
+            path.startswith("/.well-known/oauth-protected-resource")
+            or path == "/.well-known/oauth-authorization-server"
+        ):
             if not oauth.enabled():
                 self._response(404, {"error": tr("Nicht gefunden")})
             elif path == "/.well-known/oauth-authorization-server":
@@ -403,7 +439,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError
                 form = parse_qs(self.rfile.read(length).decode("utf-8"))
                 supplied = form.get("password", [""])[0]
-            except (ValueError, UnicodeDecodeError):
+            except ValueError, UnicodeDecodeError:
                 supplied = ""
             if not auth.password():
                 self._redirect("/")
@@ -454,9 +490,18 @@ def main():
     host = os.environ.get("APP_HOST", "127.0.0.1")
     port = int(os.environ.get("APP_PORT", "8765"))
     if os.environ.get("API_READ_KEY") and not auth.read_api_key():
-        print(tr("API_READ_KEY ist kürzer als {length} Zeichen; Lese-API per Schlüssel bleibt aus", length=auth.MIN_API_KEY_LENGTH), flush=True)
+        print(
+            tr(
+                "API_READ_KEY ist kürzer als {length} Zeichen; Lese-API per Schlüssel bleibt aus",
+                length=auth.MIN_API_KEY_LENGTH,
+            ),
+            flush=True,
+        )
     if os.environ.get("MCP_API_KEY") and not auth.mcp_key():
-        print(tr("MCP_API_KEY ist kürzer als {length} Zeichen; MCP-Zugang bleibt aus", length=auth.MIN_API_KEY_LENGTH), flush=True)
+        print(
+            tr("MCP_API_KEY ist kürzer als {length} Zeichen; MCP-Zugang bleibt aus", length=auth.MIN_API_KEY_LENGTH),
+            flush=True,
+        )
     if background.start():
         print(tr("Hintergrund-Sync alle {minutes} Minuten", minutes=background.interval_minutes()), flush=True)
     print(f"Diabetes Analysis listening on {host}:{port}", flush=True)

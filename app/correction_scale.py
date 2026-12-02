@@ -11,20 +11,21 @@ to (flat: median 1.45, steep: median 0.85); the user picks.
 The rise is the steepest 15-min slope of the smoothed CGM within the first hour after the meal (the analysis'
 tertiles: below 1.0 flat, above about 2.0 steep).
 """
+
 from __future__ import annotations
 
-from app import core
 from datetime import datetime
 from decimal import Decimal
 
+from app import core
 
 FAST_FACTOR, SLOW_FACTOR = Decimal("0.6"), Decimal("1.4")
 FAST_MIN_GAP = Decimal(1)  # IE
 STEEP_MGDL_PER_MIN, FLAT_MGDL_PER_MIN = Decimal("2.0"), Decimal("1.0")
-RISE_MINUTES = 60          # the slope is measured over the first hour after the meal start
+RISE_MINUTES = 60  # the slope is measured over the first hour after the meal start
 SLOPE_MINUTES = 15
 STEP_MINUTES = 5
-TO_MINUTES = 450           # a meal counts until 7.5 h after its start, as the "BZ prüfen" reminder
+TO_MINUTES = 450  # a meal counts until 7.5 h after its start, as the "BZ prüfen" reminder
 
 
 def meal_rise(entries: list[dict], treatments: list[dict], now: datetime) -> dict | None:

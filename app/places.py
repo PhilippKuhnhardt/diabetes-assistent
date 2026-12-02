@@ -4,10 +4,12 @@ A place is a chip (Büro, Zuhause, Kantine); it has any number of spots, each a 
 radius. One place can be the fallback (Auswärts): it is preselected when a precise position lies
 in no spot. Positions only pick the chip and are never stored; a place
 only labels entries, it changes no calculation until the user approves a use."""
+
 from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta
+
 from app.i18n import tr
 
 EARTH_RADIUS_M = 6_371_000
@@ -45,7 +47,7 @@ def parse_position(raw) -> dict | None:
     try:
         lat, lon = float(raw["lat"]), float(raw["lon"])
         accuracy = float(raw.get("accuracy_m") or 0)
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         return None
     if not (math.isfinite(lat) and math.isfinite(lon) and math.isfinite(accuracy)):
         return None
@@ -78,12 +80,13 @@ def match(position: dict, spots: list[dict]) -> dict | None:
     return min(inside, key=lambda item: item[0])[1] if inside else None
 
 
-def suggestion(position: dict | None, at: datetime | None, now: datetime, spots: list[dict],
-               fallback_id: int | None = None) -> dict:
+def suggestion(
+    position: dict | None, at: datetime | None, now: datetime, spots: list[dict], fallback_id: int | None = None
+) -> dict:
     """What the entry form preselects: the place of the matching spot, the fallback place for a
     precise position in no spot, or none with the reason."""
     status = usable(position, at, now)
-    if status != "ok":
+    if status != "ok" or position is None:
         return {"status": status, "place_id": None, "hint": STATUS_HINTS[status]}
     spot = match(position, spots)
     if spot is None:

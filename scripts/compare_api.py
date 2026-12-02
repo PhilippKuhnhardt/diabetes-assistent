@@ -9,6 +9,7 @@ A snapshot reads /api/v1/data from the first stored day up to yesterday (today s
 changes), so a refactoring that keeps the math must report no difference. The bearer key
 comes from DIABETES_API_KEY when set; snapshots hold personal data and stay out of the repo.
 """
+
 from __future__ import annotations
 
 import json
@@ -35,8 +36,7 @@ def snapshot(base: str, target: str) -> None:
     data["profile"] = fetch(base, "/api/v1/profile")
     with open(target, "w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, sort_keys=True)
-    print(f"{target}: {first} bis {last}, " +
-          ", ".join(f"{name} {len(rows)}" for name, rows in data["tables"].items()))
+    print(f"{target}: {first} bis {last}, " + ", ".join(f"{name} {len(rows)}" for name, rows in data["tables"].items()))
 
 
 def compare(before_path: str, after_path: str) -> int:
@@ -59,8 +59,10 @@ def compare(before_path: str, after_path: str) -> int:
         for row_number, (left, right) in enumerate(zip(old, new)):
             changed = {key for key in set(left) | set(right) if left.get(key) != right.get(key)}
             if changed:
-                print(f"  Zeile {row_number}: " + "; ".join(
-                    f"{key} {left.get(key)!r} → {right.get(key)!r}" for key in sorted(changed)))
+                print(
+                    f"  Zeile {row_number}: "
+                    + "; ".join(f"{key} {left.get(key)!r} → {right.get(key)!r}" for key in sorted(changed))
+                )
                 break
     return 1 if differences else 0
 

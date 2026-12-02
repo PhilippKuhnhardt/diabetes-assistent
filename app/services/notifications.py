@@ -11,28 +11,39 @@ Which reminders are due and what they say is decided in the Rust core (notificat
 core/diabetes-core/src/notifications.rs); this module is the adapter around it: it gathers the dose help's
 snapshot, today's basal and the stored switches, pauses and send times, and sends over Pushover.
 """
+
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
 from app import core, glucose_alerts
 from app.common import local_zone
+from app.i18n import tr
 from app.ingestion import pushover
 from app.services import dose_help
 from app.store import basal_doses, config
 from app.store import notifications as store
-from app.i18n import tr
 
 KINDS = {"basal": True, "split": True, "low": True, "high": True, "check": True}
-LABELS = {"basal": tr("Basal vergessen"), "split": tr("2. Split-Teil fällig"), "low": tr("Tief droht"), "high": tr("Hoch droht"),
-          "check": tr("BZ prüfen")}
+LABELS = {
+    "basal": tr("Basal vergessen"),
+    "split": tr("2. Split-Teil fällig"),
+    "low": tr("Tief droht"),
+    "high": tr("Hoch droht"),
+    "check": tr("BZ prüfen"),
+}
 # Kinds that may repeat (each after its own pause, notifications.rs repeat_minutes) rather than once per key.
 REPEATING = ("low", "high", "check")
 # Pushover priorities (https://pushover.net/api#priority); default 1 skips the quiet hours as before.
-PRIORITY_LABELS = {-2: tr("Ganz leise (nur in der Pushover-App)"), -1: tr("Leise (ohne Ton)"), 0: tr("Normal"),
-                   1: tr("Hoch (auch in Ruhezeiten)"), 2: tr("Notfall (wiederholt bis bestätigt)")}
-PRIORITIES = {kind: pushover.PRIORITY for kind in KINDS}
+PRIORITY_LABELS = {
+    -2: tr("Ganz leise (nur in der Pushover-App)"),
+    -1: tr("Leise (ohne Ton)"),
+    0: tr("Normal"),
+    1: tr("Hoch (auch in Ruhezeiten)"),
+    2: tr("Notfall (wiederholt bis bestätigt)"),
+}
+PRIORITIES = dict.fromkeys(KINDS, pushover.PRIORITY)
 # Minutes without a warning: low after a carb entry, high after rapid insulin.
 PAUSES = {"low": glucose_alerts.LOW_PAUSE_MINUTES, "high": glucose_alerts.HIGH_PAUSE_MINUTES}
 MAX_PAUSE_MINUTES = 180
@@ -42,27 +53,44 @@ def _reminders(rows: list[dict]) -> list[dict]:
     return [{"key": row["key"], "kind": row["kind"], "title": row["title"], "message": row["message"]} for row in rows]
 
 
-def due_reminders(now: datetime, settings: dict, treatments: list[dict], basal_today: list[dict],
-                  enabled: dict[str, bool], entries: list[dict] | None = None,
-                  second_part: Decimal | None = None) -> list[dict]:
+def due_reminders(
+    now: datetime,
+    settings: dict,
+    treatments: list[dict],
+    basal_today: list[dict],
+    enabled: dict[str, bool],
+    entries: list[dict] | None = None,
+    second_part: Decimal | None = None,
+) -> list[dict]:
     """Basal and split reminders due now, before checking which were already sent. second_part is the
     second split part's IE from the current forecast (None without a fresh glucose value)."""
-    return _reminders(core.call("notifications.due_reminders", now=now, settings=settings, treatments=treatments,
-                                basal_today=bool(basal_today), enabled=enabled, entries=entries or [],
-                                second_part=second_part))
+    return _reminders(
+        core.call(
+            "notifications.due_reminders",
+            now=now,
+            settings=settings,
+            treatments=treatments,
+            basal_today=bool(basal_today),
+            enabled=enabled,
+            entries=entries or [],
+            second_part=second_part,
+        )
+    )
 
 
 def warning_reminders(now: datetime, settings: dict, warnings: list[dict], enabled: dict[str, bool]) -> list[dict]:
     """The push texts of low and high warnings (glucose_alerts.warnings), switched-on kinds only."""
-    return _reminders(core.call("notifications.warning_reminders", now=now, settings=settings, warnings=warnings,
-                                enabled=enabled))
+    return _reminders(
+        core.call("notifications.warning_reminders", now=now, settings=settings, warnings=warnings, enabled=enabled)
+    )
 
 
 def correction_reminder(now: datetime, settings: dict, hit: dict, correction: dict | None) -> dict:
     """The "BZ prüfen" text for a due check (correction_check.due) with the dose help's correction:
     normal and cautious IE, and after a recent meal the ends fast/slow with the tempo the rise leans to."""
-    return _reminders([core.call("notifications.correction_reminder", now=now, settings=settings, hit=hit,
-                                 correction=correction)])[0]
+    return _reminders(
+        [core.call("notifications.correction_reminder", now=now, settings=settings, hit=hit, correction=correction)]
+    )[0]
 
 
 def _inputs(now: datetime, enabled: dict[str, bool]) -> dict:
@@ -83,7 +111,7 @@ def check(now: datetime | None = None) -> list[dict]:
     """Send every due reminder once. Returns what was sent; a failed send is retried next round."""
     if not pushover.is_configured():
         return []
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     enabled = store.enabled_kinds(KINDS)
     if not any(enabled.values()):
         return []
@@ -121,8 +149,12 @@ def set_enabled(payload: dict) -> dict:
         raise ValueError(tr("Ungültige Benachrichtigung"))
     if "pause_minutes" in payload:
         minutes = payload["pause_minutes"]
-        if (kind not in PAUSES or isinstance(minutes, bool) or not isinstance(minutes, int)
-                or not 0 <= minutes <= MAX_PAUSE_MINUTES):
+        if (
+            kind not in PAUSES
+            or isinstance(minutes, bool)
+            or not isinstance(minutes, int)
+            or not 0 <= minutes <= MAX_PAUSE_MINUTES
+        ):
             raise ValueError(tr("Pause muss zwischen 0 und {minutes} Minuten liegen", minutes=MAX_PAUSE_MINUTES))
         store.set_pause(kind, minutes, KINDS[kind])
         return view()

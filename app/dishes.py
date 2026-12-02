@@ -6,6 +6,7 @@ its main meals against the usual factor of that meal kind at the time (`ratio`; 
 needed 20 % more insulin than usual, so it behaved like 20 % more carbs).
 
 Names, categories and descriptions are checked here; the outcome rules live in the core."""
+
 from __future__ import annotations
 
 from app import core

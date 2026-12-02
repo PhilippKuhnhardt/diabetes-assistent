@@ -1,11 +1,12 @@
 """Eating places: the management view, the entry form's place chips, and recording an entry's place."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import places as rules
-from app.store import places as store
 from app.i18n import tr
+from app.store import places as store
 
 
 def view() -> dict:
@@ -14,20 +15,30 @@ def view() -> dict:
     counts = store.place_counts()
     scales = _place_factors()
     return {
-        "places": [{**place, "count": counts.get(place["id"], 0), "factor": scales.get(place["id"]),
-                    "spots": [{key: spot[key] for key in ("id", "lat", "lon")}
-                              for spot in spots if spot["place_id"] == place["id"]]}
-                   for place in store.all_places()],
+        "places": [
+            {
+                **place,
+                "count": counts.get(place["id"], 0),
+                "factor": scales.get(place["id"]),
+                "spots": [
+                    {key: spot[key] for key in ("id", "lat", "lon")}
+                    for spot in spots
+                    if spot["place_id"] == place["id"]
+                ],
+            }
+            for place in store.all_places()
+        ],
         "max_accuracy_m": rules.MAX_ACCURACY_M,
     }
 
 
 def _place_factors() -> dict[int, dict]:
     from app.services import factors
+
     if not any(place.get("adjust") for place in store.all_places()):
         return {}
     # The scale stays text as the core sends it.
-    return factors.place_scales(datetime.now(timezone.utc))
+    return factors.place_scales(datetime.now(UTC))
 
 
 ACTIONS = ("create", "rename", "quick", "fallback", "adjust", "delete", "add_spot", "delete_spot")
@@ -36,7 +47,7 @@ ACTIONS = ("create", "rename", "quick", "fallback", "adjust", "delete", "add_spo
 def _id(payload: dict, key: str) -> int:
     try:
         return int(payload[key])
-    except (KeyError, TypeError, ValueError):
+    except KeyError, TypeError, ValueError:
         raise ValueError(tr("Ort nicht gefunden")) from None
 
 
@@ -70,7 +81,7 @@ def place_id(value) -> int | None:
         return None
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise ValueError(tr("Ort nicht gefunden")) from None
 
 
@@ -79,9 +90,11 @@ def chips(payload: dict, at: datetime | None) -> dict:
     places = store.all_places()
     position = rules.parse_position(payload.get("position"))
     fallback = next((place["id"] for place in places if place["fallback"]), None)
-    suggestion = rules.suggestion(position, at, datetime.now(timezone.utc), store.all_spots(), fallback)
-    return {"options": [{"id": place["id"], "name": place["name"], "quick": place["quick"]} for place in places],
-            **suggestion}
+    suggestion = rules.suggestion(position, at, datetime.now(UTC), store.all_spots(), fallback)
+    return {
+        "options": [{"id": place["id"], "name": place["name"], "quick": place["quick"]} for place in places],
+        **suggestion,
+    }
 
 
 def record(event_id: str, at: datetime, payload: dict) -> None:

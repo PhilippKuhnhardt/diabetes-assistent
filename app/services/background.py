@@ -7,6 +7,7 @@ make sure every day the analysis reads and the analysis page of every period are
 results and reads yesterday and today from the local copy without asking Nightscout
 (day_view.mirror_current).
 """
+
 from __future__ import annotations
 
 import os
@@ -15,10 +16,10 @@ import time
 from datetime import datetime, timedelta
 
 from app.common import local_zone
+from app.i18n import tr
 from app.ingestion import nightscout, pushover, sync
 from app.services import day_view, notifications, summary
 from app.store import config
-from app.i18n import tr
 
 PERIODS = (14, 30, 7, 3, 1)  # the analysis page's default first
 # What the last precompute saw; while it is unchanged a round only checks the reminders.
@@ -73,8 +74,10 @@ def _precompute(today) -> bool:
     yesterday or today read something new. Their fingerprints also cover the settings, profile,
     marks and code, so an unchanged pair means the stored results are still current."""
     global _last_inputs
-    inputs = (today.isoformat(), *(day_view.day_fingerprint((today - timedelta(days=offset)).isoformat())
-                                   for offset in (1, 0)))
+    inputs = (
+        today.isoformat(),
+        *(day_view.day_fingerprint((today - timedelta(days=offset)).isoformat()) for offset in (1, 0)),
+    )
     if inputs == _last_inputs:
         return False
     for offset in range(summary.history_days(max(PERIODS)) + 1):
@@ -92,7 +95,9 @@ def _loop(minutes: int) -> None:
             result = run_once()
             if result.get("errors"):
                 # Only the days: error texts may carry Nightscout details.
-                print(tr("Hintergrund-Sync mit Fehlern für {days}", days=", ".join(sorted(result["errors"]))), flush=True)
+                print(
+                    tr("Hintergrund-Sync mit Fehlern für {days}", days=", ".join(sorted(result["errors"]))), flush=True
+                )
             if result.get("notify_error"):
                 print(tr("Benachrichtigung fehlgeschlagen: {error}", error=result["notify_error"]), flush=True)
         except Exception as error:  # keep the job alive; the next round retries

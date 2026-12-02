@@ -1,8 +1,10 @@
 """Order statistics on sorted Decimal values."""
+
 from __future__ import annotations
 
-from app import core
 from decimal import Decimal
+
+from app import core
 
 
 def median(values: list[Decimal]) -> Decimal:

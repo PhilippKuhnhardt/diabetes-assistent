@@ -9,14 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v7
         with:
-          python-version: "3.14"
+          enable-cache: true
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Python packages
-        run: pip install -r requirements.txt
+      - name: Install Python and the locked packages
+        run: uv sync --locked
+      - name: Python lints
+        run: uv run ruff check --output-format github .
+      - name: Python formatting
+        run: uv run ruff format --check .
+      - name: Python types
+        run: uv run ty check --output-format github
       - uses: actions/cache@v4
         with:
           path: |
@@ -29,29 +35,33 @@ jobs:
       - name: Rust lints
         run: cargo clippy --locked --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
       - name: Build the Rust calculation core
-        run: python core/build.py
+        run: uv run python core/build.py
       - name: Rust unit tests
         run: cargo test --locked --manifest-path core/Cargo.toml -p diabetes-core
       - name: Rust core against the golden calls of the former Python reference
-        run: cargo build --release --locked --manifest-path core/Cargo.toml && python core/golden/compare.py
+        run: cargo build --release --locked --manifest-path core/Cargo.toml && uv run python core/golden/compare.py
       - name: Python unit tests
-        run: python -m unittest discover -s tests -v
+        run: uv run python -m unittest discover -s tests -v
       - name: Check web/app.js syntax
         run: node --check web/app.js && for file in web/ui/*.js web/i18n/*.js; do node --check "$file"; done
       - name: Install Playwright
         run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Click test (navigation, "+", cards, settings)
         run: |
-          python tests/e2e/server.py > e2e-server.log 2>&1 &
+          uv run python tests/e2e/server.py > e2e-server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
           node tests/e2e/smoke.js || (cat e2e-server.log; exit 1)
 
   image:
     # The server must not compile the Rust core: a build there filled the
     # VPS's memory and held the CPU at 100 % for half an hour per deploy.
+    # Pull requests build the image too, so a broken Dockerfile fails before it reaches main;
+    # only a push to main pushes and deploys it.
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
+    env:
+      RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
       packages: write
@@ -61,6 +71,7 @@ jobs:
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
+        if: env.RELEASE == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -69,13 +80,14 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          push: ${{ env.RELEASE == 'true' }}
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ env.RELEASE == 'true' && 'type=gha,mode=max' || '' }}
       - name: Deploy on Coolify
+        if: env.RELEASE == 'true'
         # Optional: set the secrets COOLIFY_URL and COOLIFY_TOKEN (an API token
         # with deploy ability) and the variable COOLIFY_APP_UUID.
         env:

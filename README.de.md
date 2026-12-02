@@ -102,13 +102,19 @@ Unter Mehr → Benachrichtigungen lassen sie sich einzeln abschalten und testen.
 
 ## Entwicklung
 
+Python-Pakete und die Python-Version verwaltet [uv](https://docs.astral.sh/uv/) (`pyproject.toml`, `uv.lock`), die Rust-Version `rust-toolchain.toml`.
+
 ```sh
-pip install -r requirements.txt
-python3 -m unittest discover -s tests -v
+uv sync                                   # Python 3.14 und die festgelegten Pakete in .venv
+uv run python core/build.py               # der Rust-Kern
+uv run ruff check . && uv run ruff format --check . && uv run ty check
+cargo fmt --manifest-path core/Cargo.toml --all --check
+cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
+uv run python -m unittest discover -s tests -v
 for f in web/app.js web/ui/*.js web/i18n/*.js; do node --check "$f"; done
 ```
 
-Aufbau: `app/` enthält alle Fachregeln (Python-Standardbibliothek plus die Pakete aus `requirements.txt`), `web/` zeichnet nur, was der Server liefert (Preact + htm, ohne Build-Schritt). Nightscout ist die maßgebliche Quelle; SQLite spiegelt die Daten und speichert eigene Entscheidungen, Einstellungen und berechnete Tage.
+Aufbau: `app/` enthält alle Fachregeln (Python-Standardbibliothek plus die Pakete aus `pyproject.toml`), `web/` zeichnet nur, was der Server liefert (Preact + htm, ohne Build-Schritt). Nightscout ist die maßgebliche Quelle; SQLite spiegelt die Daten und speichert eigene Entscheidungen, Einstellungen und berechnete Tage.
 
 Die Integrationstests laufen gegen einen lokalen Fake-Nightscout-Server. `tests/test_golden.py` vergleicht 40 Tage synthetische Daten mit den Referenzständen in `tests/golden/`; eine gewollte Änderung erzeugt sie mit `GOLDEN_UPDATE=1 python3 -m unittest tests.test_golden` neu. Die CI führt zusätzlich einen Klicktest im Browser aus (`tests/e2e/`). Die Projektregeln im Detail stehen in [AGENTS.md](AGENTS.md).
 

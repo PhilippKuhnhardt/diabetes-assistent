@@ -8,3 +8,4 @@ tests
 
 core/target
 app/diabetes_core*.so
+.venv

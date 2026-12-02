@@ -1,8 +1,9 @@
 """Keep local basal doses and their Nightscout notes in step after a fresh Nightscout read."""
+
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import calculation, episodes
 from app.common import local_day_range, local_zone, unit_text
@@ -27,9 +28,12 @@ def basal_record(dose: dict) -> dict:
     note = str(dose.get("notes") or "").strip()
     text = tr("Basal {units} IE", units=unit_text(units)) + (f" — {note}" if note else "")
     return {
-        "eventType": "Note", "created_at": dose["at"].astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
-        "notes": f"{text} {episodes.BASAL_MARKER} [DAE:{dose['id']}]", "basal_units": float(units),
-        "enteredBy": "Diabetes Diary", "identifier": dose["id"],
+        "eventType": "Note",
+        "created_at": dose["at"].astimezone(UTC).isoformat().replace("+00:00", "Z"),
+        "notes": f"{text} {episodes.BASAL_MARKER} [DAE:{dose['id']}]",
+        "basal_units": float(units),
+        "enteredBy": "Diabetes Diary",
+        "identifier": dose["id"],
     }
 
 
@@ -45,7 +49,9 @@ def push_basal(dose: dict, remote: list[dict] | None = None) -> None:
     basal_doses.set_basal_synced(dose["id"])
 
 
-def reconcile_basal(start: datetime, end: datetime, raw_treatments: list[dict], fresh: bool) -> tuple[list[dict], str | None]:
+def reconcile_basal(
+    start: datetime, end: datetime, raw_treatments: list[dict], fresh: bool
+) -> tuple[list[dict], str | None]:
     """Local basal doses of a day. After a fresh Nightscout read, unsent doses are sent,
     doses deleted in Nightscout are dropped, and basal notes known only to Nightscout are adopted."""
     local = basal_doses.basal_doses_between(start, end)
@@ -75,7 +81,7 @@ def reconcile_basal(start: datetime, end: datetime, raw_treatments: list[dict], 
             continue
         try:
             at = episodes.parse_at(item)
-        except (ValueError, KeyError):
+        except ValueError, KeyError:
             continue
         basal_doses.save_basal_dose(dose_id, at, unit_text(units), synced=True)
     return basal_doses.basal_doses_between(start, end), error
