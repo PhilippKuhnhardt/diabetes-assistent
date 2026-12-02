@@ -2,14 +2,22 @@
 // language, the names of meals and sport kinds, and a few small components (icons, badges, the exclusion
 // button). Components only draw what the server sends (AGENTS.md: "web/ only draws"); no domain rule lives here.
 import { html } from "./html.js";
-import { t, locale } from "./i18n.js";
-import { units, mmol, glValue, GLUCOSE_UNIT, factorValue, gramsPerIe } from "./units.js";
+import { locale, t } from "./i18n.js";
+import { factorValue, GLUCOSE_UNIT, glValue, gramsPerIe, mmol, units } from "./units.ts";
 
 export const MINUTE = 60000;
 export const names = { breakfast: t("meal.breakfast"), lunch: t("meal.lunch"), dinner: t("meal.dinner") };
-export const CERTAINTY_LABELS = { weighed: t("certainty.weighed"), known: t("certainty.known"), unsure: t("certainty.unsure") };
+export const CERTAINTY_LABELS = {
+  weighed: t("certainty.weighed"),
+  known: t("certainty.known"),
+  unsure: t("certainty.unsure"),
+};
 // Meal factors picked on a carb entry; shown as icons wherever the meal or entry appears.
-export const MEAL_FACTORS = { alcohol: t("factor.alcohol"), fat_protein: t("factor.fat_protein"), fast: t("factor.fast") };
+export const MEAL_FACTORS = {
+  alcohol: t("factor.alcohol"),
+  fat_protein: t("factor.fat_protein"),
+  fast: t("factor.fast"),
+};
 // Sport kinds: the built-in ones, then the user's own (setting `sport_custom`). `sportNames` holds every kind,
 // hidden ones too, so older sessions keep their name; `sportKinds` lists the ones the entry form offers.
 // Both are filled in place by setSportKinds when app.js loads the settings.
@@ -20,18 +28,29 @@ export function setSportKinds(settings) {
   const custom = settings?.sport_custom || {};
   const hidden = new Set(settings?.sport_hidden || []);
   Object.assign(sportNames, custom);
-  sportKinds.splice(0, sportKinds.length, ...[...BUILTIN_SPORT_KINDS, ...Object.keys(custom)].filter(kind => !hidden.has(kind)));
+  sportKinds.splice(
+    0,
+    sportKinds.length,
+    ...[...BUILTIN_SPORT_KINDS, ...Object.keys(custom)].filter(kind => !hidden.has(kind)),
+  );
 }
 // The kinds a picker offers: the visible ones plus the one an entry already has.
-export const sportOptions = current => [...sportKinds, ...(current && !sportKinds.includes(current) ? [current] : [])]
-  .map(kind => [kind, sportNames[kind] || kind]);
+export const sportOptions = current =>
+  [...sportKinds, ...(current && !sportKinds.includes(current) ? [current] : [])].map(kind => [
+    kind,
+    sportNames[kind] || kind,
+  ]);
 // When the second part of a split dose is due, as the dose help and "Wirkt noch" word it.
 // Units as the page's language writes them: IE/U, the carb unit (KE/CU 10 g, BE 12 g or grams), the factor in
 // the chosen form (IE/KE, IE/BE or g/IE, web/ui/units.js) and the glucose unit.
 const CARB_UNIT_KEY = { ke: "carbUnit", be: "carbUnitBe", g: "carbUnitG" };
 const FACTOR_KEY = { ke: "factor", be: "factorBe", g: "factorG" };
-export const UNIT = { insulin: t("unit.insulin"), carbUnit: t("unit." + CARB_UNIT_KEY[units.carbs]),
-  factor: t("unit." + FACTOR_KEY[units.carbs]), glucose: GLUCOSE_UNIT };
+export const UNIT = {
+  insulin: t("unit.insulin"),
+  carbUnit: t("unit." + CARB_UNIT_KEY[units.carbs]),
+  factor: t("unit." + FACTOR_KEY[units.carbs]),
+  glucose: GLUCOSE_UNIT,
+};
 export const SPLIT_TIMING = { early: t("split.early"), due: t("split.due"), wait: t("split.wait"), later: "" };
 
 // ---- API ----
@@ -70,10 +89,17 @@ export async function api(path, options = {}) {
   const timer = timeout ? setTimeout(() => controller.abort(), timeout) : null;
   let response;
   try {
-    response = await fetch(path, { headers: { "Content-Type": "application/json" }, cache: "no-store", signal: controller.signal, ...init });
-  } catch (error) {
+    response = await fetch(path, {
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      signal: controller.signal,
+      ...init,
+    });
+  } catch (_error) {
     setOnline(false);
-    throw controller.signal.aborted ? connectionError("timeout", t("common.timeout")) : connectionError("offline", t("common.offline"));
+    throw controller.signal.aborted
+      ? connectionError("timeout", t("common.timeout"))
+      : connectionError("offline", t("common.offline"));
   } finally {
     clearTimeout(timer);
   }
@@ -110,10 +136,14 @@ export function toast(message, error = false, action = null) {
     button.type = "button";
     button.className = "toast-action";
     button.textContent = action.label;
-    button.addEventListener("click", () => {
-      node.classList.remove("visible", "has-action");
-      action.run();
-    }, { once: true });
+    button.addEventListener(
+      "click",
+      () => {
+        node.classList.remove("visible", "has-action");
+        action.run();
+      },
+      { once: true },
+    );
     node.append(" ", button);
   }
   node.classList.toggle("error", error);
@@ -124,26 +154,40 @@ export function toast(message, error = false, action = null) {
 }
 
 // ---- Numbers and times ----
-export const num = (value, digits = 2) => Number(value).toLocaleString(locale, { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+export const num = (value, digits = 2) =>
+  Number(value).toLocaleString(locale, { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 // A glucose value or change from the server (mg/dL) in the display unit: number text, with unit, signed.
-export const glNum = (mgdl, digits = 0) => mgdl == null || mgdl === "" || !Number.isFinite(Number(mgdl)) ? "—"
-  : glValue(mgdl).toLocaleString(locale, mmol ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: digits });
+export const glNum = (mgdl, digits = 0) =>
+  mgdl == null || mgdl === "" || !Number.isFinite(Number(mgdl))
+    ? "—"
+    : glValue(mgdl).toLocaleString(
+        locale,
+        mmol ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : { maximumFractionDigits: digits },
+      );
 export const gl = (mgdl, digits = 0) => glNum(mgdl, digits) + " " + GLUCOSE_UNIT;
 // A meal factor from the server (IE per KE) in the chosen form.
-export const factorNum = value => factorValue(value).toLocaleString(locale, gramsPerIe
-  ? { minimumFractionDigits: 0, maximumFractionDigits: 1 } : { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+export const factorNum = value =>
+  factorValue(value).toLocaleString(
+    locale,
+    gramsPerIe
+      ? { minimumFractionDigits: 0, maximumFractionDigits: 1 }
+      : { minimumFractionDigits: 1, maximumFractionDigits: 2 },
+  );
 // A glucose change in mg/dL from the server, signed and in the display unit.
-export const signedChange = (value, digits = 1) => value == null ? "—" : (Number(value) > 0 ? "+" : "") + glNum(value, digits) + " " + GLUCOSE_UNIT;
+export const signedChange = (value, digits = 1) =>
+  value == null ? "—" : (Number(value) > 0 ? "+" : "") + glNum(value, digits) + " " + GLUCOSE_UNIT;
 // The API stores a sport effect as glucose drop; the UI shows the signed glucose change.
 export const sportChange = effect => -Number(effect || 0);
-export const timeOnly = value => new Date(value).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export const timeOnly = value =>
+  new Date(value).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 // A place factor as a signed percentage: 0.85 -> "−15 %".
 export function signedPercent(scale) {
   const value = Math.round((Number(scale) - 1) * 100);
   return (value > 0 ? "+" : value < 0 ? "−" : "±") + Math.abs(value) + " %";
 }
 export const dayDate = (day, options) => new Date(day + "T12:00:00").toLocaleDateString(locale, options);
-export const minuteClock = minute => String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+export const minuteClock = minute =>
+  String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
 export function clockMinute(value) {
   const [hours, minutes] = value.split(":").map(Number);
   return hours * 60 + minutes;
@@ -155,9 +199,11 @@ export const localInputTime = date => {
 };
 
 export const toInstant = (date, clock) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock)) throw new Error(t("common.timeFormat"));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(clock))
+    throw new Error(t("common.timeFormat"));
   const parsed = new Date(date + "T" + clock + ":00");
-  if (!Number.isFinite(parsed.getTime()) || localInputTime(parsed) !== date + "T" + clock) throw new Error(t("common.timeMissing"));
+  if (!Number.isFinite(parsed.getTime()) || localInputTime(parsed) !== date + "T" + clock)
+    throw new Error(t("common.timeMissing"));
   return parsed.toISOString();
 };
 
@@ -173,11 +219,21 @@ export const trendSymbol = direction => trendSymbols[direction] || "";
 // The browser position for the place suggestion and for adding a spot to a place.
 export function currentPosition() {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) { reject({ code: 0 }); return; }
-    navigator.geolocation.getCurrentPosition(position => resolve({
-      lat: position.coords.latitude, lon: position.coords.longitude,
-      accuracy_m: Math.round(position.coords.accuracy), captured_at: new Date(position.timestamp).toISOString(),
-    }), reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    if (!navigator.geolocation) {
+      reject({ code: 0 });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      position =>
+        resolve({
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+          accuracy_m: Math.round(position.coords.accuracy),
+          captured_at: new Date(position.timestamp).toISOString(),
+        }),
+      reject,
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+    );
   });
 }
 
@@ -191,24 +247,33 @@ const ICONS = {
   remove: html`<path d="M5 12h14"/>`,
   alert: html`<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4M12 17h.01"/>`,
 };
-export const Icon = ({ name }) => html`<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+export const Icon = ({
+  name,
+}) => html`<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-export const GlucoseChange = ({ value }) => value == null ? "—" : html`<span class=${"glucose-change " +
-  (Number(value) > 0 ? "rising" : Number(value) < 0 ? "falling" : "steady")}>${signedChange(value)}</span>`;
+export const GlucoseChange = ({ value }) =>
+  value == null
+    ? "—"
+    : html`<span class=${
+        "glucose-change " + (Number(value) > 0 ? "rising" : Number(value) < 0 ? "falling" : "steady")
+      }>${signedChange(value)}</span>`;
 
 export function FactorIcons({ marks }) {
   const on = Object.keys(MEAL_FACTORS).filter(key => marks?.[key]);
   if (!on.length) return null;
   const label = on.map(key => MEAL_FACTORS[key]).join(", ");
-  return html`<span class="factor-icons" title=${label} role="img" aria-label=${label}>${on.map(key =>
-    html`<span class=${"factor-icon factor-" + key}></span>`)}</span>`;
+  return html`<span class="factor-icons" title=${label} role="img" aria-label=${label}>${on.map(
+    key => html`<span class=${"factor-icon factor-" + key}></span>`,
+  )}</span>`;
 }
 
-export const DishBadge = ({ dish }) => dish ? html`<span class="place-badge dish-badge" title=${t("common.dish")}>${dish.name}</span>` : null;
-export const PlaceBadge = ({ place }) => place ? html`<span class="place-badge" title=${t("common.place")}>${place.name}</span>` : null;
-export const CertaintyBadge = ({ level }) => level
-  ? html`<span class=${"outlier-badge certainty-" + level}>${CERTAINTY_LABELS[level]}</span>` : null;
+export const DishBadge = ({ dish }) =>
+  dish ? html`<span class="place-badge dish-badge" title=${t("common.dish")}>${dish.name}</span>` : null;
+export const PlaceBadge = ({ place }) =>
+  place ? html`<span class="place-badge" title=${t("common.place")}>${place.name}</span>` : null;
+export const CertaintyBadge = ({ level }) =>
+  level ? html`<span class=${"outlier-badge certainty-" + level}>${CERTAINTY_LABELS[level]}</span>` : null;
 
 // Ausklammern: the server decides which meals can be excluded; the button only flips the mark.
 export function ExcludeButton({ mealId, day, excluded, onDone }) {

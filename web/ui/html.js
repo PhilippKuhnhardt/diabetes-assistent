@@ -1,8 +1,9 @@
-// Preact + htm without a build step: components are plain ES modules that write markup as
-// tagged templates (html`<div class=${name}>…</div>`). Vendored in web/vendor (see LICENSES.txt).
-import { h, render } from "../vendor/preact.js";
-import htm from "../vendor/htm.js";
+// Preact + htm: components written as tagged templates (html`<div class=${name}>…</div>`).
+// New components may be TypeScript with JSX (.tsx) instead; both render through the same Preact.
 
+import htm from "htm";
+import { h, render } from "preact";
+
+export { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 export { h, render };
-export { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "../vendor/preact-hooks.js";
 export const html = htm.bind(h);

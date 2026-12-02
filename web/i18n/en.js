@@ -76,9 +76,11 @@ export default {
       dose: "Dose = CU × factor{surcharge}, plus the usual correction to the target.",
       doseSurcharge: "surcharge ({mgdl} mg/dL ÷ CF, once per main meal, not for snacks)",
       example: "Example with a typical meal (median carbs and CF of the meals used), without correction:",
-      meals: "All valid meals of the same kind from the last {days} days (breakfast split by work and days off). Older ones count less: {weights}.",
+      meals:
+        "All valid meals of the same kind from the last {days} days (breakfast split by work and days off). Older ones count less: {weights}.",
       percentile: "Of these, the weighted {percentile} % value. That is the factor for the carbs.",
-      subtract: "The surcharge is taken off each factor: {mgdl} mg/dL per main meal, converted into {factor} of that meal (proportionally less up to 40 g carbs).",
+      subtract:
+        "The surcharge is taken off each factor: {mgdl} mg/dL per main meal, converted into {factor} of that meal (proportionally less up to 40 g carbs).",
     },
     failed: "Analysis not available.",
     howItWorks: "How the automatic factor is calculated",
@@ -93,8 +95,10 @@ export default {
       active: "Active",
       bestOverall: "best overall",
       bestPeriod: "best {days}",
-      legend: "Share of meals with BG at the endpoint in this range, below it mean and median of that BG, plus the typical deviation of the factor. Green outline: best cell per lookback (most in range, then fewest below {low}), bold: best overall. Dark outline with “Active”: your setting.",
-      noHistory: "The last {days} days lack meals with enough history (at least {min} factors of the same meal in every period before, so also in the last 8 days).",
+      legend:
+        "Share of meals with BG at the endpoint in this range, below it mean and median of that BG, plus the typical deviation of the factor. Green outline: best cell per lookback (most in range, then fewest below {low}), bold: best overall. Dark outline with “Active”: your setting.",
+      noHistory:
+        "The last {days} days lack meals with enough history (at least {min} factors of the same meal in every period before, so also in the last 8 days).",
       note: "The same {meals} of the last {days} days are tested for every cell, regardless of the period under “Values”. Each meal gets the suggestion the cell would have calculated from the days before; shown is the BG at the endpoint with that factor when correcting to the target (model: target + (actual − suggested factor) × Σ[carbs × CF] / 10, only the factor error counts). Shorter half-life = recent values count more. Surcharge: the set percentile of the factors without a fixed rise of {mgdl} mg/dL per main meal (fat/protein, proportional up to {grams} g carbs), plus this surcharge for the meal.",
       perMeal: "{mgdl} mg/dL per meal",
       stronger: "stronger",
@@ -129,7 +133,8 @@ export default {
       title: "Nights",
     },
     noFactor: "No factor",
-    noHistory: "The last {days} days lack meals with enough history (at least {min} of the same kind in the 8 days before).",
+    noHistory:
+      "The last {days} days lack meals with enough history (at least {min} of the same kind in the 8 days before).",
     noMeals: "There are no meals for this period in the local data.",
     noSport: "There are no exercise or racing entries for this period in the local data.",
     noSurcharge: "no surcharge",
@@ -140,7 +145,8 @@ export default {
       other: "{count} days could not be loaded from Nightscout",
     },
     off: "off",
-    offLine: "Your setting (ring) is not on the line; at least one alternative is as good or better in both directions.",
+    offLine:
+      "Your setting (ring) is not on the line; at least one alternative is as good or better in both directions.",
     onLine: "Your setting is on the line.",
     oneAtATime: "Only that control changed per row",
     openDay: "Open in history",
@@ -188,7 +194,8 @@ export default {
     tooFew: "Too few meals (at least {min})",
     tooHigh: "too high",
     tooLow: "too low",
-    tradeoffHint: "Each point is a combination of the four controls, all on the same {meals} meals. On the line are those that no other beats on “below 80” and “above 160” at once: further left means fewer too low, but more too high. {position} Differences of 1–2 meals can be chance.",
+    tradeoffHint:
+      "Each point is a combination of the four controls, all on the same {meals} meals. On the line are those that no other beats on “below 80” and “above 160” at once: further left means fewer too low, but more too high. {position} Differences of 1–2 meals can be chance.",
     tuning: {
       half_life: "Half-life",
       lookback: "Lookback",
@@ -199,9 +206,11 @@ export default {
       half_life: "After this time a meal counts only half. Shorter = recent values count more.",
       lookback: "How many days of history go into the suggestion.",
       percentile: "Which value of the past factors is taken. Lower = less insulin.",
-      surcharge: "Fixed BG rise per main meal for fat and protein, as insulin on top of the carbs. Off = percentile only.",
+      surcharge:
+        "Fixed BG rise per main meal for fat and protein, as insulin on top of the carbs. Off = percentile only.",
     },
-    tuningLegend: "Median = middle BG at the endpoint of these meals (target {target} mg/dL). Each row tests the meals all of its options can calculate. “No difference”: the options are at most {noise} meals apart.",
+    tuningLegend:
+      "Median = middle BG at the endpoint of these meals (target {target} mg/dL). Each row tests the meals all of its options can calculate. “No difference”: the options are at most {noise} meals apart.",
     typicalMiss: "Typical miss",
     verdict: {
       better: "better: {value}",
@@ -424,7 +433,8 @@ export default {
     noInsulinTitle: "No insulin (0 {unit})",
     notNeeded: "not needed according to the forecast",
     onBoard: "On board {value} · included",
-    openPart: "Only for these carbs · 2nd part stays open (planned {units} {unit} at {time}, amount then from the forecast)",
+    openPart:
+      "Only for these carbs · 2nd part stays open (planned {units} {unit} at {time}, amount then from the forecast)",
     optionTitle: "{label}: save {units} {unit} directly to Nightscout",
     planned: "planned {units} {unit} at {time}",
     recommendation: "Recommendation",
@@ -849,7 +859,8 @@ export default {
     recentLabel: "Entries of the last 3 hours",
     recentNone: "Last 3 h: no entries",
     span: "Period of the trend chart",
-    splitPlanned: "2nd part planned: {units} {unit} at {time}, not yet in the forecast{state}. The amount comes from the forecast.",
+    splitPlanned:
+      "2nd part planned: {units} {unit} at {time}, not yet in the forecast{state}. The amount comes from the forecast.",
     sportNoMeal: "acts in no meal",
     surchargeLine: "Fat/protein +{mgdl}",
     until: "until {time}",

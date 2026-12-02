@@ -4,6 +4,15 @@ WORKDIR /core
 COPY core ./
 RUN PYO3_NO_PYTHON=1 cargo build --release --locked -p diabetes-core-py
 
+# The page (web/) built by Vite into dist/.
+FROM node:22.23.5-bookworm-slim AS web
+WORKDIR /web
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY vite.config.js tsconfig.json ./
+COPY web ./web
+RUN pnpm build
+
 FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     APP_HOST=0.0.0.0 APP_PORT=8765 APP_DB=/data/app.sqlite3
@@ -14,7 +23,7 @@ COPY pyproject.toml uv.lock ./
 RUN UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy uv sync --locked --no-dev --no-cache
 ENV PATH="/srv/app/.venv/bin:$PATH"
 COPY app ./app
-COPY web ./web
+COPY --from=web /web/dist ./dist
 COPY --from=core /core/target/release/libdiabetes_core.so ./app/diabetes_core.abi3.so
 RUN groupadd --system app && useradd --system --gid app --home /srv/app app \
     && mkdir -p /data && chown app:app /data

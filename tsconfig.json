@@ -1,0 +1,26 @@
+{
+  // Type-checks the page's TypeScript modules (web/**/*.ts, *.tsx). The older .js modules are part of the
+  // program so imports resolve, but are not checked: a module gains checks when it moves to TypeScript.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["web"],
+  "exclude": ["dist", "node_modules"]
+}

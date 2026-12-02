@@ -32,11 +32,23 @@ export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && w
 function wavBase64(samples, rate) {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
-  const text = (offset, value) => [...value].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
-  text(0, "RIFF"); view.setUint32(4, 36 + samples.length * 2, true); text(8, "WAVEfmt ");
-  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true); text(36, "data"); view.setUint32(40, samples.length * 2, true);
+  const text = (offset, value) => {
+    [...value].forEach((char, index) => {
+      view.setUint8(offset + index, char.charCodeAt(0));
+    });
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, samples.length * 2, true);
   for (let index = 0; index < samples.length; index++) {
     const value = Math.max(-1, Math.min(1, samples[index]));
     view.setInt16(44 + index * 2, value < 0 ? value * 0x8000 : value * 0x7fff, true);
@@ -71,9 +83,11 @@ export async function startRecording(onDone) {
   const recorder = new MediaRecorder(stream);
   let discard = false;
   const timer = setTimeout(() => stop(), RECORD_SECONDS * 1000);
-  recorder.addEventListener("dataavailable", event => { if (event.data.size) chunks.push(event.data); });
+  recorder.addEventListener("dataavailable", event => {
+    if (event.data.size) chunks.push(event.data);
+  });
   recorder.addEventListener("stop", () => {
-    stream.getTracks().forEach(track => track.stop());
+    for (const track of stream.getTracks()) track.stop();
     onDone(!discard && chunks.length ? new Blob(chunks, { type: recorder.mimeType }) : null);
   });
   function stop(drop = false) {

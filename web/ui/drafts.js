@@ -10,15 +10,18 @@ let opening = null;
 const memory = new Map();
 
 function database() {
-  if (!opening) opening = new Promise(resolve => {
-    try {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-      request.onblocked = () => resolve(null);
-    } catch (_) { resolve(null); }
-  });
+  if (!opening)
+    opening = new Promise(resolve => {
+      try {
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => resolve(null);
+        request.onblocked = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
   return opening;
 }
 
@@ -30,12 +33,14 @@ async function run(mode, action) {
       const request = action(db.transaction(STORE, mode).objectStore(STORE));
       request.onsuccess = () => resolve(request.result ?? null);
       request.onerror = () => resolve(null);
-    } catch (_) { resolve(null); }
+    } catch (_) {
+      resolve(null);
+    }
   });
 }
 
 export async function loadDraft(key) {
-  const value = memory.get(key) ?? await run("readonly", store => store.get(key));
+  const value = memory.get(key) ?? (await run("readonly", store => store.get(key)));
   if (!value) return null;
   if (!(Date.now() - (value.saved_at || 0) < MAX_AGE_MS)) {
     dropDraft(key);
