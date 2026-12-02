@@ -3,6 +3,7 @@
 // button). Components only draw what the server sends (AGENTS.md: "web/ only draws"); no domain rule lives here.
 
 import type { JSX } from "preact";
+import type { MealCalculation } from "../api.ts";
 import type { Certainty, Num, Settings } from "../types.ts";
 import { locale, t } from "./i18n.ts";
 import { factorValue, GLUCOSE_UNIT, glValue, gramsPerIe, mmol, units } from "./units.ts";
@@ -421,4 +422,9 @@ export async function busy<T>(
   } finally {
     if (button) button.disabled = false;
   }
+}
+
+/** A meal's factor in IE/KE; null while it is blocked or has none. */
+export function factorOf(calculation: MealCalculation): string | null {
+  return "settings_version" in calculation ? calculation.factor_units_per_ke : null;
 }

@@ -10,7 +10,9 @@ use crate::forecast::{
     self, CloudPoint, DayTypeRatios, Explanation, MealKey, MealPoint, Prediction, TradeoffOption,
     Variant, VariantStats, Verdict,
 };
-use crate::model::{AutoMethod, DayType, Instant, MealKind, decimal_of, lenient, opt_amount};
+use crate::model::{
+    AutoMethod, Certainty, DayType, Instant, MealKind, decimal_of, lenient, opt_amount,
+};
 use crate::services::{self, VacationPeriod};
 use crate::stats::{median, quartile, strong_outlier_flags};
 use crate::wire::{py_iso, py_iso_opt, to_value};
@@ -1024,7 +1026,7 @@ pub struct MealItem {
     pub manual_window: bool,
     pub excluded: bool,
     pub sport: Value,
-    pub certainty: Option<String>,
+    pub certainty: Option<Certainty>,
     pub fast: bool,
     pub dish: Option<String>,
     pub expected_delta_mgdl: Option<Decimal>,
@@ -1093,7 +1095,7 @@ pub struct Summary {
     pub days: i64,
     pub groups: BTreeMap<MealKind, MealGroup>,
     pub misses: Misses,
-    pub trend: Trend,
+    pub trend: MissTrend,
     pub profile_sync_error: Option<String>,
     pub suggestion_derivation: Derivation,
     pub day_types: bool,
@@ -1205,7 +1207,11 @@ pub fn compute_summary(snapshot: &Snapshot) -> Res<Summary> {
                 manual_window: result.manual_window,
                 excluded,
                 sport: meal.sport.clone(),
-                certainty: meal.quality.carbs_certainty.clone(),
+                certainty: meal
+                    .quality
+                    .carbs_certainty
+                    .as_deref()
+                    .and_then(Certainty::parse),
                 fast: meal.quality.fast,
                 dish: meal.dish.as_ref().and_then(|dish| dish.name.clone()),
                 expected_delta_mgdl: None,
@@ -1336,7 +1342,7 @@ pub fn compute_summary(snapshot: &Snapshot) -> Res<Summary> {
             item.expected_delta_mgdl = Some(delta - deviation);
             item.deviation_mgdl = Some(deviation);
             certainty
-                .entry(item.certainty.clone().unwrap_or_else(|| "none".into()))
+                .entry(item.certainty.map_or("none", Certainty::as_str).to_string())
                 .or_default()
                 .push(deviation);
             fast.entry(if item.fast { "fast" } else { "other" }.into())
@@ -1468,7 +1474,7 @@ pub struct TrendKind {
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub struct Trend {
+pub struct MissTrend {
     pub weeks: Vec<TrendWeek>,
     pub kinds: BTreeMap<MealKind, TrendKind>,
 }
@@ -1479,7 +1485,7 @@ pub fn miss_trend(
     points: &[MealPoint],
     today: NaiveDate,
     misses: &HashMap<String, (Option<Decimal>, Option<Decimal>)>,
-) -> Trend {
+) -> MissTrend {
     let weeks: Vec<TrendWeek> = (0..TREND_WEEKS)
         .rev()
         .map(|index| TrendWeek {
@@ -1530,7 +1536,7 @@ pub fn miss_trend(
             )
         })
         .collect();
-    Trend { weeks, kinds }
+    MissTrend { weeks, kinds }
 }
 
 /// A day's night with that day's basal.

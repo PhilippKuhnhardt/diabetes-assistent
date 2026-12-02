@@ -13,6 +13,7 @@ import { t } from "./i18n.ts";
 import {
   FactorIcons,
   factorNum,
+  factorOf,
   gl,
   glNum,
   MINUTE,
@@ -223,7 +224,7 @@ interface TodayProps {
 }
 
 function MealToday({ meal, items, data, onEdit }: TodayProps & { meal: DayMeal; items: TimelineItem[] }) {
-  const factor = meal.calculation.factor_units_per_ke;
+  const factor = factorOf(meal.calculation);
   const running = factor == null && new Date(meal.window.end).getTime() > Date.now();
   const [open, setOpen] = useState(Boolean(running));
   // Basal stands on its own and sport has its own row; an entry the card cannot edit is still listed for context.
