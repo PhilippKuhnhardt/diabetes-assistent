@@ -1,14 +1,14 @@
 """Basal doses: stored locally first, mirrored to Nightscout as notes."""
+
 from __future__ import annotations
 
 import uuid
 
 from app import calculation, core
 from app.common import local_day_range, local_zone, parse_instant, unit_text
+from app.i18n import tr
 from app.ingestion import basal_sync, nightscout
 from app.store import basal_doses, config, mirror
-from app.i18n import tr
-
 
 
 def save_basal(payload: dict) -> dict:
@@ -21,6 +21,7 @@ def save_basal(payload: dict) -> dict:
     day = at.astimezone(local_zone(settings["timezone"])).date().isoformat()
     basal_doses.save_basal_dose(dose_id, at, unit_text(units), note)
     dose = basal_doses.basal_dose(dose_id)
+    assert dose is not None  # saved just above
     error = None
     if nightscout.is_configured():
         try:

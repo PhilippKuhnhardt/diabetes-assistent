@@ -13,12 +13,13 @@ early; at the planned time, glucose below 110 or falling by more than 5 mg/dL pe
 part still lowers enough, so it waits (checked again every round) until 60 min past the planned time.
 Its amount is always the current forecast's correction; the planned IE stay as orientation.
 """
+
 from __future__ import annotations
 
-from app import core
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from app import core
 
 # A plan stays open this long past its due time, then it is no longer offered.
 OPEN_AFTER_DUE = timedelta(hours=3)

@@ -12,11 +12,12 @@ fat/protein mark); a meal saved with the calculated one carries [DAZ:<mg/dL>@<mi
 "Wirkt noch", the second split part and the Automatik's factor history use the same surcharge.
 With it the split is "carbs now, surcharge later": the second part is the surcharge's IE.
 """
+
 from __future__ import annotations
 
-from app import core
 from decimal import Decimal
 
+from app import core
 
 PER_FPE_MGDL = Decimal(20)
 MAX_MGDL = Decimal(200)
@@ -74,5 +75,10 @@ def plan(found: dict) -> dict:
 
 def view(found: dict | None, values: dict) -> dict | None:
     """The calculated surcharge as the page shows it next to the static one."""
-    return found and {"fpe": str(found["fpe"].quantize(Decimal("0.1"))), "mgdl": str(found["mgdl"]),
-                      "minutes": found["minutes"], "fat_g": values.get("fat_g"), "protein_g": values.get("protein_g")}
+    return found and {
+        "fpe": str(found["fpe"].quantize(Decimal("0.1"))),
+        "mgdl": str(found["mgdl"]),
+        "minutes": found["minutes"],
+        "fat_g": values.get("fat_g"),
+        "protein_g": values.get("protein_g"),
+    }

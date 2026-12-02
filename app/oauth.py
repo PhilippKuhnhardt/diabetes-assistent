@@ -7,6 +7,7 @@ MCP_API_KEY revokes every connection. Without MCP_API_KEY all of this is off.
 Redirects go only to Claude's callback and to loopback addresses (Claude Code), never to an address a
 registration names, so a forged connect link cannot send a code to someone else.
 """
+
 from __future__ import annotations
 
 import base64
@@ -62,7 +63,7 @@ def _valid(token: str, kind: str) -> bool:
         if not hmac.compare_digest(_unb64(signature), hmac.new(_key(), body.encode(), hashlib.sha256).digest()):
             return False
         payload = json.loads(_unb64(body))
-    except (ValueError, UnicodeDecodeError):
+    except ValueError, UnicodeDecodeError:
         return False
     return payload.get("typ") == kind and int(payload.get("exp", 0)) > time.time()
 
@@ -78,16 +79,24 @@ def base_url(headers) -> str:
 
 
 def protected_resource(base: str) -> dict:
-    return {"resource": base + "/mcp", "authorization_servers": [base], "bearer_methods_supported": ["header"],
-            "resource_name": "Diabetes-Tagebuch"}
+    return {
+        "resource": base + "/mcp",
+        "authorization_servers": [base],
+        "bearer_methods_supported": ["header"],
+        "resource_name": "Diabetes-Tagebuch",
+    }
 
 
 def authorization_server(base: str) -> dict:
     return {
-        "issuer": base, "authorization_endpoint": base + "/oauth/authorize", "token_endpoint": base + "/oauth/token",
-        "registration_endpoint": base + "/oauth/register", "response_types_supported": ["code"],
+        "issuer": base,
+        "authorization_endpoint": base + "/oauth/authorize",
+        "token_endpoint": base + "/oauth/token",
+        "registration_endpoint": base + "/oauth/register",
+        "response_types_supported": ["code"],
         "grant_types_supported": ["authorization_code", "refresh_token"],
-        "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"],
+        "code_challenge_methods_supported": ["S256"],
+        "token_endpoint_auth_methods_supported": ["none"],
     }
 
 
@@ -102,18 +111,29 @@ def allowed_redirect(uri: str) -> bool:
 def register(payload: dict) -> dict:
     """Dynamic client registration: any client may register, but only for the allowed redirects."""
     uris = payload.get("redirect_uris")
-    if not isinstance(uris, list) or not uris or not all(isinstance(uri, str) and allowed_redirect(uri) for uri in uris):
+    if (
+        not isinstance(uris, list)
+        or not uris
+        or not all(isinstance(uri, str) and allowed_redirect(uri) for uri in uris)
+    ):
         raise ValueError(tr("redirect_uris nicht erlaubt"))
-    return {"client_id": "mcp-" + secrets.token_hex(12), "client_id_issued_at": int(time.time()),
-            "redirect_uris": uris, "client_name": str(payload.get("client_name") or "")[:100],
-            "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"],
-            "token_endpoint_auth_method": "none"}
+    return {
+        "client_id": "mcp-" + secrets.token_hex(12),
+        "client_id_issued_at": int(time.time()),
+        "redirect_uris": uris,
+        "client_name": str(payload.get("client_name") or "")[:100],
+        "grant_types": ["authorization_code", "refresh_token"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+    }
 
 
 def authorize_request(params: dict) -> dict:
     """The checked fields of an authorization request (query string or the confirmation form)."""
-    value = {key: str(params.get(key, [""])[0]) for key in
-             ("response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state")}
+    value = {
+        key: str(params.get(key, [""])[0])
+        for key in ("response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state")
+    }
     if not enabled():
         raise ValueError(tr("MCP ist nicht eingerichtet"))
     if value["response_type"] != "code" or not value["client_id"]:
@@ -125,13 +145,16 @@ def authorize_request(params: dict) -> dict:
     return value
 
 
-ERRORS = {"wrong": tr("Passwort stimmt nicht."),
-          "wait": tr("Zu viele falsche Passwörter. Bitte in einer Viertelstunde noch einmal versuchen.")}
+ERRORS = {
+    "wrong": tr("Passwort stimmt nicht."),
+    "wait": tr("Zu viele falsche Passwörter. Bitte in einer Viertelstunde noch einmal versuchen."),
+}
 
 
 def authorize_page(request: dict, error: str | None = None) -> str:
-    fields = "".join(f'<input type="hidden" name="{key}" value="{html.escape(value)}">'
-                     for key, value in request.items())
+    fields = "".join(
+        f'<input type="hidden" name="{key}" value="{html.escape(value)}">' for key, value in request.items()
+    )
     target = html.escape(urlparse(request["redirect_uri"]).netloc)
     connect = tr("Agent verbinden")
     return f"""<!doctype html>
@@ -148,16 +171,22 @@ def authorize_page(request: dict, error: str | None = None) -> str:
 </head>
 <body class="login-page">
   <main class="login-card panel">
-    <div class="login-brand"><img src="/logo.svg" width="48" height="48" alt=""><span>{tr("Diabetes-Tagebuch")}</span></div>
+    <div class="login-brand"><img src="/logo.svg" width="48" height="48" alt=""><span>{
+        tr("Diabetes-Tagebuch")
+    }</span></div>
     <h1>{connect}</h1>
-    <p>{tr("Ein Agent über {target} möchte deine Werte lesen und Einträge speichern. Mit dem Passwort erlaubst du das.",
-           target="<strong>" + target + "</strong>")}</p>
+    <p>{
+        tr(
+            "Ein Agent über {target} möchte deine Werte lesen und Einträge speichern. Mit dem Passwort erlaubst du das.",
+            target="<strong>" + target + "</strong>",
+        )
+    }</p>
     <form action="/oauth/authorize" method="post">
       {fields}
       <label>{tr("Passwort")}
         <input name="password" type="password" autocomplete="current-password" required autofocus>
       </label>
-      {f'<p class="form-error">{ERRORS[error]}</p>' if error else ''}
+      {f'<p class="form-error">{ERRORS[error]}</p>' if error else ""}
       <button class="primary" type="submit">{tr("Verbinden")}</button>
     </form>
   </main>
@@ -177,21 +206,31 @@ def authorize_confirm(request: dict, password: str, client: str) -> tuple[str | 
         now = time.time()
         for stale in [key for key, item in _codes.items() if item["exp"] < now]:
             del _codes[stale]
-        _codes[code] = {"client_id": request["client_id"], "redirect_uri": request["redirect_uri"],
-                        "challenge": request["code_challenge"], "exp": now + CODE_SECONDS}
+        _codes[code] = {
+            "client_id": request["client_id"],
+            "redirect_uri": request["redirect_uri"],
+            "challenge": request["code_challenge"],
+            "exp": now + CODE_SECONDS,
+        }
     query = {"code": code, **({"state": request["state"]} if request["state"] else {})}
     return request["redirect_uri"] + ("&" if "?" in request["redirect_uri"] else "?") + urlencode(query), None
 
 
 def _tokens() -> dict:
-    return {"access_token": _sign("access", ACCESS_SECONDS), "token_type": "Bearer", "expires_in": ACCESS_SECONDS,
-            "refresh_token": _sign("refresh", REFRESH_SECONDS)}
+    return {
+        "access_token": _sign("access", ACCESS_SECONDS),
+        "token_type": "Bearer",
+        "expires_in": ACCESS_SECONDS,
+        "refresh_token": _sign("refresh", REFRESH_SECONDS),
+    }
 
 
 def token(form: dict) -> dict:
     """Token endpoint; raises ValueError with the OAuth error code."""
-    value = {key: str(form.get(key, [""])[0]) for key in
-             ("grant_type", "code", "redirect_uri", "client_id", "code_verifier", "refresh_token")}
+    value = {
+        key: str(form.get(key, [""])[0])
+        for key in ("grant_type", "code", "redirect_uri", "client_id", "code_verifier", "refresh_token")
+    }
     if not enabled():
         raise ValueError("invalid_client")
     if value["grant_type"] == "refresh_token":
@@ -203,8 +242,12 @@ def token(form: dict) -> dict:
     with _codes_lock:
         issued = _codes.pop(value["code"], None)
     challenge = _b64(hashlib.sha256(value["code_verifier"].encode()).digest())
-    if (issued is None or issued["exp"] < time.time() or issued["client_id"] != value["client_id"]
-            or issued["redirect_uri"] != value["redirect_uri"]
-            or not hmac.compare_digest(challenge, issued["challenge"])):
+    if (
+        issued is None
+        or issued["exp"] < time.time()
+        or issued["client_id"] != value["client_id"]
+        or issued["redirect_uri"] != value["redirect_uri"]
+        or not hmac.compare_digest(challenge, issued["challenge"])
+    ):
         raise ValueError("invalid_grant")
     return _tokens()

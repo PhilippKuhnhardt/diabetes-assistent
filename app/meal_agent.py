@@ -7,6 +7,7 @@ catalogue is part of what it is told, and it looks up past meals and dish histor
 . A dish that keeps needing
 more insulin than usual is estimated higher next time; that adjustment is named separately
 (`history_adjustment_g`)."""
+
 from __future__ import annotations
 
 import json
@@ -32,11 +33,21 @@ MEAL_LABELS = {"breakfast": tr("Frühstück"), "lunch": tr("Mittagessen"), "dinn
 SCHEMA = {
     "type": "object",
     "properties": {
-        "items": {"type": "array", "items": {
-            "type": "object",
-            "properties": {"name": {"type": "string"}, "amount": {"type": "string"}, "carbs_g": {"type": "number"},
-                           "fat_g": {"type": "number"}, "protein_g": {"type": "number"}},
-            "required": ["name", "amount", "carbs_g", "fat_g", "protein_g"], "additionalProperties": False}},
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "amount": {"type": "string"},
+                    "carbs_g": {"type": "number"},
+                    "fat_g": {"type": "number"},
+                    "protein_g": {"type": "number"},
+                },
+                "required": ["name", "amount", "carbs_g", "fat_g", "protein_g"],
+                "additionalProperties": False,
+            },
+        },
         "carbs_g": {"type": "number"},
         "carbs_low_g": {"type": "number"},
         "carbs_high_g": {"type": "number"},
@@ -52,13 +63,28 @@ SCHEMA = {
         "reasoning": {"type": "string"},
         "question": {"type": "string"},
     },
-    "required": ["items", "carbs_g", "carbs_low_g", "carbs_high_g", "history_adjustment_g", "fat_g",
-                 "protein_g", "certainty", "fat_protein", "fast", "dish_name", "dish_category", "description", "reasoning", "question"],
+    "required": [
+        "items",
+        "carbs_g",
+        "carbs_low_g",
+        "carbs_high_g",
+        "history_adjustment_g",
+        "fat_g",
+        "protein_g",
+        "certainty",
+        "fat_protein",
+        "fast",
+        "dish_name",
+        "dish_category",
+        "description",
+        "reasoning",
+        "question",
+    ],
     "additionalProperties": False,
 }
 
 SYSTEM = pick(
-"""Du bist der Essens-Agent im Diabetes-Tagebuch des Nutzers (Typ 1, Insulin per Pen). Deine Aufgabe: \
+    """Du bist der Essens-Agent im Diabetes-Tagebuch des Nutzers (Typ 1, Insulin per Pen). Deine Aufgabe: \
 die Kohlenhydrate (KH) einer Mahlzeit so gut wie möglich einschätzen, aus Fotos, der Beschreibung des Nutzers und \
 allem, was du nachschlagen kannst. Deine Zahl füllt das Eintragsformular; die Insulindosis rechnet danach \
 allein die App. Nenne deshalb nie Insulineinheiten, Faktoren oder Dosisratschläge.
@@ -118,7 +144,7 @@ Quellen der Websuche selbst,
 - question: höchstens eine Rückfrage, wenn die Antwort die KH deutlich ändern würde, sonst leer. Schätze \
 trotzdem immer.
 Kein Text vor oder nach dem JSON.""",
-"""You are the meal agent in the user's diabetes diary (type 1, insulin by pen). Your task: \
+    """You are the meal agent in the user's diabetes diary (type 1, insulin by pen). Your task: \
 estimate the carbohydrates (carbs) of a meal as well as you can, from photos, the user's description and \
 everything you can look up. Your number fills the entry form; the app alone calculates the insulin dose \
 afterwards. So never name insulin units, factors or dosing advice.
@@ -177,43 +203,73 @@ meals or sources) and what makes it uncertain; without links, URLs or Markdown, 
 sources of the web search itself,
 - question: at most one follow-up question if the answer would change the carbs considerably, otherwise empty. \
 Estimate anyway, always.
-No text before or after the JSON.""")
+No text before or after the JSON.""",
+)
 
 MEAL_KINDS = ["breakfast", "lunch", "dinner"]
 TOOLS = [
-    {"name": "search_meals",
-     "description": pick(
-         "Frühere Kohlenhydrat-Einträge durchsuchen, neueste zuerst (höchstens 40). Je Eintrag: Tag, "
-         "Uhrzeit, Mahlzeitenart, Gericht, Beschreibung, KH, Ort, KH-Sicherheit, agent (die damaligen items "
-         "mit Menge und KH und user_said, die eigenen Worte des Nutzers zur Einschätzung, etwa Nährwerte und "
-         "Gewichte) und meal_outcome der Hauptmahlzeit, zu der er gehört (factor, reference_factor, ratio, carbs_g und rapid_units "
-         "der ganzen Mahlzeit, BZ g0_mgdl vorher und g_end_mgdl nachher, delta_mgdl).",
-         "Search earlier carb entries, newest first (at most 40). Per entry: day, time, meal kind, dish, "
-         "description, carbs, place, carb certainty, agent (the items back then with amount and carbs, and "
-         "user_said, the user's own words on the estimate, such as nutrition facts and weights) and meal_outcome "
-         "of the main meal it belongs to (factor, reference_factor, ratio, carbs_g and rapid_units of the whole meal, "
-         "BG g0_mgdl before and g_end_mgdl after, delta_mgdl)."),
-     "parameters": {"type": "object", "properties": {
-         "query": {"type": "string", "description": pick(
-             "Stichworte, die alle in Gericht, Beschreibung, items oder den Worten des Nutzers vorkommen müssen, z. B. \"Reis\". Leer = alle.",
-             "Keywords that must all appear in dish, description, items or the user's words, e.g. \"rice\". Empty = all.")},
-         "meal": {"type": "string", "enum": MEAL_KINDS, "description": tr("Nur diese Mahlzeitenart.")},
-         "place": {"type": "string", "description": tr("Nur dieser Ort (Name wie im Kontext).")},
-         "dish": {"type": "string", "description": tr("Nur dieses Gericht (Name aus dem Katalog).")},
-         "days": {"type": "integer", "minimum": 1, "maximum": 730, "description": tr("Zeitraum in Tagen, Standard 120.")},
-     }, "additionalProperties": False}},
-    {"name": "dish_history",
-     "description": pick(
-         "Ein Gericht aus dem Katalog im Detail: Kategorie, Anzahl, übliche KH, Ergebnis (ratio mit "
-         "Spanne, effective_carbs = übliche KH × ratio) und seine letzten Hauptmahlzeiten mit KH, IE, "
-         "Faktor, ratio, BZ vorher und nachher und Ort.",
-         "One dish from the catalogue in detail: category, count, usual carbs, outcome (ratio with range, "
-         "effective_carbs = usual carbs × ratio) and its latest main meals with carbs, units, factor, ratio, "
-         "BG before and after, and place."),
-     "parameters": {"type": "object", "properties": {
-         "dish": {"type": "string", "description": tr("Name des Gerichts.")},
-         "days": {"type": "integer", "minimum": 1, "maximum": 730, "description": tr("Zeitraum in Tagen, Standard 120.")},
-     }, "required": ["dish"], "additionalProperties": False}},
+    {
+        "name": "search_meals",
+        "description": pick(
+            "Frühere Kohlenhydrat-Einträge durchsuchen, neueste zuerst (höchstens 40). Je Eintrag: Tag, "
+            "Uhrzeit, Mahlzeitenart, Gericht, Beschreibung, KH, Ort, KH-Sicherheit, agent (die damaligen items "
+            "mit Menge und KH und user_said, die eigenen Worte des Nutzers zur Einschätzung, etwa Nährwerte und "
+            "Gewichte) und meal_outcome der Hauptmahlzeit, zu der er gehört (factor, reference_factor, ratio, carbs_g und rapid_units "
+            "der ganzen Mahlzeit, BZ g0_mgdl vorher und g_end_mgdl nachher, delta_mgdl).",
+            "Search earlier carb entries, newest first (at most 40). Per entry: day, time, meal kind, dish, "
+            "description, carbs, place, carb certainty, agent (the items back then with amount and carbs, and "
+            "user_said, the user's own words on the estimate, such as nutrition facts and weights) and meal_outcome "
+            "of the main meal it belongs to (factor, reference_factor, ratio, carbs_g and rapid_units of the whole meal, "
+            "BG g0_mgdl before and g_end_mgdl after, delta_mgdl).",
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": pick(
+                        'Stichworte, die alle in Gericht, Beschreibung, items oder den Worten des Nutzers vorkommen müssen, z. B. "Reis". Leer = alle.',
+                        'Keywords that must all appear in dish, description, items or the user\'s words, e.g. "rice". Empty = all.',
+                    ),
+                },
+                "meal": {"type": "string", "enum": MEAL_KINDS, "description": tr("Nur diese Mahlzeitenart.")},
+                "place": {"type": "string", "description": tr("Nur dieser Ort (Name wie im Kontext).")},
+                "dish": {"type": "string", "description": tr("Nur dieses Gericht (Name aus dem Katalog).")},
+                "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 730,
+                    "description": tr("Zeitraum in Tagen, Standard 120."),
+                },
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "dish_history",
+        "description": pick(
+            "Ein Gericht aus dem Katalog im Detail: Kategorie, Anzahl, übliche KH, Ergebnis (ratio mit "
+            "Spanne, effective_carbs = übliche KH × ratio) und seine letzten Hauptmahlzeiten mit KH, IE, "
+            "Faktor, ratio, BZ vorher und nachher und Ort.",
+            "One dish from the catalogue in detail: category, count, usual carbs, outcome (ratio with range, "
+            "effective_carbs = usual carbs × ratio) and its latest main meals with carbs, units, factor, ratio, "
+            "BG before and after, and place.",
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "dish": {"type": "string", "description": tr("Name des Gerichts.")},
+                "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 730,
+                    "description": tr("Zeitraum in Tagen, Standard 120."),
+                },
+            },
+            "required": ["dish"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -224,24 +280,35 @@ def catalogue_text(catalogue: list[dict], examples: dict[int, list[dict]]) -> st
         line = f"- {dish['name']}" + (f" [{dish['category']}]" if dish.get("category") else "") + f": {dish['hint']}"
         for example in examples.get(dish["id"], [])[-DISH_EXAMPLES:]:
             carbs = f"{example['carbs_g']:g} g" if example.get("carbs_g") else "?"
-            line += f"\n    · {example['day']}: {carbs}" + (f", {example['description']}" if example.get("description") else "")
+            line += f"\n    · {example['day']}: {carbs}" + (
+                f", {example['description']}" if example.get("description") else ""
+            )
         lines.append(line)
     return "\n".join(lines) if lines else tr("(noch keine Gerichte)")
 
 
-def context_text(local_time: str, meal: str | None, place: str | None, catalogue: str,
-                 places: list[str] | None = None) -> str:
-    return (tr("Zeitpunkt der Mahlzeit: {time}", time=local_time) + (f" ({MEAL_LABELS[meal]})" if meal in MEAL_LABELS else "")
-            + "\n" + tr("Ort: {place}", place=place or tr("nicht angegeben"))
-            + ("\n" + tr("Orte des Nutzers: {places}", places=", ".join(places)) if places else "")
-            + "\n\n" + tr("Gerichte-Katalog des Nutzers (je Gericht der Verlauf, darunter der letzte Eintrag; mehr über "
-                          "dish_history und search_meals):") + f"\n{catalogue}")
+def context_text(
+    local_time: str, meal: str | None, place: str | None, catalogue: str, places: list[str] | None = None
+) -> str:
+    return (
+        tr("Zeitpunkt der Mahlzeit: {time}", time=local_time)
+        + (f" ({MEAL_LABELS[meal]})" if meal in MEAL_LABELS else "")
+        + "\n"
+        + tr("Ort: {place}", place=place or tr("nicht angegeben"))
+        + ("\n" + tr("Orte des Nutzers: {places}", places=", ".join(places)) if places else "")
+        + "\n\n"
+        + tr(
+            "Gerichte-Katalog des Nutzers (je Gericht der Verlauf, darunter der letzte Eintrag; mehr über "
+            "dish_history und search_meals):"
+        )
+        + f"\n{catalogue}"
+    )
 
 
 def _number(value, low: float = 0, high: float = 500) -> float:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise ValueError(tr("Antwort des Modells ist unvollständig")) from None
     if number != number:
         raise ValueError(tr("Antwort des Modells ist unvollständig"))
@@ -280,21 +347,40 @@ def check(data: dict, catalogue: list[dict]) -> dict:
     items = []
     for item in data.get("items") or []:
         if isinstance(item, dict) and str(item.get("name") or "").strip():
-            items.append({"name": str(item["name"]).strip()[:80], "amount": str(item.get("amount") or "").strip()[:40],
-                          "carbs_g": round(_number(item.get("carbs_g") or 0), 1),
-                          "fat_g": round(_number(item.get("fat_g") or 0), 1),
-                          "protein_g": round(_number(item.get("protein_g") or 0), 1)})
-    name = " ".join(str(data.get("dish_name") or "").split())[:dishes.NAME_MAX]
+            items.append(
+                {
+                    "name": str(item["name"]).strip()[:80],
+                    "amount": str(item.get("amount") or "").strip()[:40],
+                    "carbs_g": round(_number(item.get("carbs_g") or 0), 1),
+                    "fat_g": round(_number(item.get("fat_g") or 0), 1),
+                    "protein_g": round(_number(item.get("protein_g") or 0), 1),
+                }
+            )
+    name = " ".join(str(data.get("dish_name") or "").split())[: dishes.NAME_MAX]
     known = next((dish for dish in catalogue if dish["name"].casefold() == name.casefold()), None) if name else None
     certainty = data.get("certainty") if data.get("certainty") in CERTAINTIES else "unsure"
     return {
-        "items": items[:30], "carbs_g": carbs, "carbs_low_g": low, "carbs_high_g": high,
+        "items": items[:30],
+        "carbs_g": carbs,
+        "carbs_low_g": low,
+        "carbs_high_g": high,
         "history_adjustment_g": round(_number(data.get("history_adjustment_g") or 0, -200, 200)),
-        "fat_g": _total(data.get("fat_g"), items, "fat_g"), "protein_g": _total(data.get("protein_g"), items, "protein_g"),
-        "certainty": certainty, "fat_protein": data.get("fat_protein") is True, "fast": data.get("fast") is True,
-        "dish": ({"id": known["id"] if known else None, "name": known["name"] if known else name, "new": known is None,
-                  "category": (known or {}).get("category") or dishes.validate_category(data.get("dish_category")),
-                  "hint": (known or {}).get("hint")} if name else None),
+        "fat_g": _total(data.get("fat_g"), items, "fat_g"),
+        "protein_g": _total(data.get("protein_g"), items, "protein_g"),
+        "certainty": certainty,
+        "fat_protein": data.get("fat_protein") is True,
+        "fast": data.get("fast") is True,
+        "dish": (
+            {
+                "id": known["id"] if known else None,
+                "name": known["name"] if known else name,
+                "new": known is None,
+                "category": (known or {}).get("category") or dishes.validate_category(data.get("dish_category")),
+                "hint": (known or {}).get("hint"),
+            }
+            if name
+            else None
+        ),
         "description": dishes.validate_description(data.get("description")),
         "reasoning": plain_text(data.get("reasoning"))[:1500],
         "question": plain_text(data.get("question"))[:400],
@@ -303,10 +389,26 @@ def check(data: dict, catalogue: list[dict]) -> dict:
 
 def answer_text(estimate: dict) -> str:
     """The agent's earlier answer as it is replayed to the model in a follow-up turn."""
-    return json.dumps({key: estimate[key] for key in ("items", "carbs_g", "carbs_low_g", "carbs_high_g",
-                                                      "history_adjustment_g", "fat_g", "protein_g", "description", "reasoning",
-                                                      "question") if key in estimate}
-                      | {"dish_name": (estimate.get("dish") or {}).get("name") or ""}, ensure_ascii=False)
+    return json.dumps(
+        {
+            key: estimate[key]
+            for key in (
+                "items",
+                "carbs_g",
+                "carbs_low_g",
+                "carbs_high_g",
+                "history_adjustment_g",
+                "fat_g",
+                "protein_g",
+                "description",
+                "reasoning",
+                "question",
+            )
+            if key in estimate
+        }
+        | {"dish_name": (estimate.get("dish") or {}).get("name") or ""},
+        ensure_ascii=False,
+    )
 
 
 def lookups(calls: list[dict]) -> list[str]:

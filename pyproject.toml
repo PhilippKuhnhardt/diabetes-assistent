@@ -1,0 +1,74 @@
+[project]
+name = "diabetes-assistent"
+version = "0.1.0"
+description = "Private diary and analysis web app for meal-specific insulin factors from CGM data."
+license = "AGPL-3.0-only"
+requires-python = ">=3.14"
+dependencies = [
+    # Vendor SDKs for the meal agent.
+    "anthropic==2.3.0",
+    "openai==3.41.0",
+    # Validation of settings and agent tool arguments.
+    "pydantic==2.13.5",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.17.6",
+    "ty==1.0.0",
+]
+
+# The app is run as `python -m app.server`, not installed as a package.
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["core/target"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes
+    "I",       # import order
+    "UP",      # pyupgrade
+    "B",       # bugbear
+    "SIM",     # simplify
+    "C4",      # comprehensions
+    "PIE",
+    "RUF",
+]
+ignore = [
+    "E501",    # the formatter wraps code; long German strings stay as they are
+    "RUF001", "RUF002", "RUF003",  # –, × and similar characters are intended in texts
+    "E731",    # small lambdas assigned to names are fine
+    "B905",    # zip() without strict=
+    "RUF005",  # [*a, b] instead of a + [b]
+    "RUF012",  # mutable class attributes (pydantic and http.server use them)
+]
+
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "SIM105", "SIM117",  # explicit try/except and nested patches read better in tests
+    "B017",    # assertRaises(Exception) where the HTTP client raises a plain error
+    "E402",    # the e2e server sets the environment before importing the app
+]
+
+[tool.ty.src]
+exclude = ["core/target"]
+
+# Tests build loosely typed fixtures (mixed dicts, ints for Decimal), so these rules are off there;
+# the app code is checked in full.
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+not-subscriptable = "ignore"
+no-matching-overload = "ignore"
+missing-union-attribute = "ignore"

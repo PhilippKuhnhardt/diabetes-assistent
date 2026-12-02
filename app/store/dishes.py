@@ -1,16 +1,17 @@
 """The dish catalogue and the meal record of each diary carb entry (its dish and description).
 Local only, never sent to Nightscout."""
+
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from app.store.db import connect
 from app.i18n import tr
+from app.store.db import connect, inserted_id
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def all_dishes() -> list[dict]:
@@ -32,8 +33,9 @@ def _check_dish(db: sqlite3.Connection, dish_id: int) -> None:
 def create_dish(name: str, category: str = "") -> int:
     with connect() as db:
         _check_name(db, name, None)
-        return db.execute("INSERT INTO dishes(name,category,created_at) VALUES(?,?,?)",
-                          (name, category, _now())).lastrowid
+        return inserted_id(
+            db.execute("INSERT INTO dishes(name,category,created_at) VALUES(?,?,?)", (name, category, _now()))
+        )
 
 
 def dish_named(name: str) -> int | None:
@@ -42,8 +44,9 @@ def dish_named(name: str) -> int | None:
     return row["id"] if row else None
 
 
-def update_dish(dish_id: int, name: str | None = None, category: str | None = None,
-                archived: bool | None = None) -> None:
+def update_dish(
+    dish_id: int, name: str | None = None, category: str | None = None, archived: bool | None = None
+) -> None:
     with connect() as db:
         _check_dish(db, dish_id)
         if name is not None:
@@ -84,9 +87,10 @@ def records() -> dict[str, dict]:
 def dish_records(since: datetime | None = None) -> list[dict]:
     """Every record that names a dish, oldest first: when it was eaten and how many carbs were entered."""
     with connect() as db:
-        rows = db.execute("SELECT event_id,at,dish_id,carbs_g FROM meal_records WHERE dish_id IS NOT NULL "
-                          "AND at>=? ORDER BY at", ((since or datetime.min.replace(tzinfo=timezone.utc))
-                                                    .astimezone(timezone.utc).isoformat(),)).fetchall()
+        rows = db.execute(
+            "SELECT event_id,at,dish_id,carbs_g FROM meal_records WHERE dish_id IS NOT NULL AND at>=? ORDER BY at",
+            ((since or datetime.min.replace(tzinfo=UTC)).astimezone(UTC).isoformat(),),
+        ).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -98,17 +102,21 @@ def set_record(event_id: str, at: datetime, dish_id: int | None, description: st
             return
         if dish_id is not None:
             _check_dish(db, dish_id)
-        db.execute("INSERT INTO meal_records(event_id,at,dish_id,description,carbs_g,updated_at) VALUES(?,?,?,?,?,?) "
-                   "ON CONFLICT(event_id) DO UPDATE SET at=excluded.at,dish_id=excluded.dish_id,"
-                   "description=excluded.description,carbs_g=excluded.carbs_g,updated_at=excluded.updated_at",
-                   (event_id, at.astimezone(timezone.utc).isoformat(), dish_id, description, carbs_g, _now()))
+        db.execute(
+            "INSERT INTO meal_records(event_id,at,dish_id,description,carbs_g,updated_at) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(event_id) DO UPDATE SET at=excluded.at,dish_id=excluded.dish_id,"
+            "description=excluded.description,carbs_g=excluded.carbs_g,updated_at=excluded.updated_at",
+            (event_id, at.astimezone(UTC).isoformat(), dish_id, description, carbs_g, _now()),
+        )
 
 
 def move_record(event_id: str, at: datetime, carbs_g: float | None) -> None:
     """An edited entry keeps its record at the new time and carbs."""
     with connect() as db:
-        db.execute("UPDATE meal_records SET at=?,carbs_g=?,updated_at=? WHERE event_id=?",
-                   (at.astimezone(timezone.utc).isoformat(), carbs_g, _now(), event_id))
+        db.execute(
+            "UPDATE meal_records SET at=?,carbs_g=?,updated_at=? WHERE event_id=?",
+            (at.astimezone(UTC).isoformat(), carbs_g, _now(), event_id),
+        )
 
 
 def delete_record(event_id: str) -> None:

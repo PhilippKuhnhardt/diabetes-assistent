@@ -1,12 +1,13 @@
 """Versioned local settings and the cached current Nightscout profile."""
+
 from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import Any
 
-from app.store.db import connect
-
+from app.store.db import connect, inserted_id
 
 # Suggested glucose drop per sport type in mg/dL; negative values raise glucose
 # (racing adrenaline).
@@ -20,7 +21,12 @@ DEFAULT_BASAL_UNITS = "0"
 
 
 # Split bolus for large main meals: from this many grams, this share now, the rest this many minutes later.
-DEFAULT_SPLIT = {"split_min_grams": 80, "split_min_units": "6.5", "split_first_percent": 60, "split_delay_minutes": 120}
+DEFAULT_SPLIT: dict[str, Any] = {
+    "split_min_grams": 80,
+    "split_min_units": "6.5",
+    "split_first_percent": 60,
+    "split_delay_minutes": 120,
+}
 
 
 # Display units (web/ui/units.js; push messages): glucose in mg/dL or mmol/L, the meal factor as IE per KE
@@ -86,11 +92,14 @@ def current_nightscout_profile() -> dict | None:
     if not row:
         return None
     return {
-        "start_at": row["start_at"], "profile_id": row["profile_id"],
-        "profile_name": row["profile_name"], "timezone": row["timezone"],
+        "start_at": row["start_at"],
+        "profile_id": row["profile_id"],
+        "profile_name": row["profile_name"],
+        "timezone": row["timezone"],
         "isf_schedule": json.loads(row["isf_schedule"]),
         "ic_schedule": json.loads(row["ic_schedule"]),
-        "target_schedule": json.loads(row["target_schedule"]), "synced_at": row["synced_at"],
+        "target_schedule": json.loads(row["target_schedule"]),
+        "synced_at": row["synced_at"],
     }
 
 
@@ -133,10 +142,16 @@ def _with_nightscout_profile(settings: dict) -> dict:
     result["sport_durations_minutes"] = {**DEFAULT_SPORT_DURATIONS, **result.get("sport_durations_minutes", {})}
     result.setdefault("sport_custom", {})
     result.setdefault("sport_hidden", [])
-    result["nightscout_profile"] = ({
-        "start_at": profile["start_at"], "profile_id": profile["profile_id"],
-        "profile_name": profile["profile_name"], "timezone": profile["timezone"],
-    } if profile else None)
+    result["nightscout_profile"] = (
+        {
+            "start_at": profile["start_at"],
+            "profile_id": profile["profile_id"],
+            "profile_name": profile["profile_name"],
+            "timezone": profile["timezone"],
+        }
+        if profile
+        else None
+    )
     if profile:
         result["timezone"] = profile["timezone"]
     return result
@@ -156,23 +171,28 @@ def save_settings(payload: dict, effective_at: datetime | None = None) -> int:
     stored.pop("ic_schedule", None)
     stored.pop("target_schedule", None)
     stored.pop("nightscout_profile", None)
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     with connect() as db:
         existing = db.execute("SELECT COUNT(*) FROM settings_versions").fetchone()[0]
-        effective = (effective_at.astimezone(timezone.utc).isoformat() if effective_at else
-                     now if existing else "1970-01-01T00:00:00+00:00")
+        effective = (
+            effective_at.astimezone(UTC).isoformat()
+            if effective_at
+            else now
+            if existing
+            else "1970-01-01T00:00:00+00:00"
+        )
         cursor = db.execute(
             "INSERT INTO settings_versions(created_at,effective_at,payload) VALUES(?,?,?)",
             (now, effective, json.dumps(stored, ensure_ascii=False, separators=(",", ":"))),
         )
-        return int(cursor.lastrowid)
+        return inserted_id(cursor)
 
 
 def get_settings_at(moment: datetime) -> tuple[int, dict]:
     with connect() as db:
         row = db.execute(
             "SELECT id, payload FROM settings_versions WHERE effective_at<=? ORDER BY effective_at DESC,id DESC LIMIT 1",
-            (moment.astimezone(timezone.utc).isoformat(),),
+            (moment.astimezone(UTC).isoformat(),),
         ).fetchone()
     if row:
         version, settings = row["id"], json.loads(row["payload"])
@@ -183,8 +203,18 @@ def get_settings_at(moment: datetime) -> tuple[int, dict]:
 
 def settings_history() -> list[dict]:
     with connect() as db:
-        rows = db.execute("SELECT id, created_at, effective_at, payload FROM settings_versions ORDER BY id DESC").fetchall()
-    return [{"id": row["id"], "created_at": row["created_at"], "effective_at": row["effective_at"], "settings": json.loads(row["payload"])} for row in rows]
+        rows = db.execute(
+            "SELECT id, created_at, effective_at, payload FROM settings_versions ORDER BY id DESC"
+        ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "created_at": row["created_at"],
+            "effective_at": row["effective_at"],
+            "settings": json.loads(row["payload"]),
+        }
+        for row in rows
+    ]
 
 
 def profile_sync_due(cooldown_minutes: int = 5) -> bool:
@@ -193,12 +223,12 @@ def profile_sync_due(cooldown_minutes: int = 5) -> bool:
     if not row:
         return True
     attempted = datetime.fromisoformat(row["attempted_at"].replace("Z", "+00:00"))
-    age = datetime.now(timezone.utc) - attempted.astimezone(timezone.utc)
+    age = datetime.now(UTC) - attempted.astimezone(UTC)
     return age.total_seconds() >= cooldown_minutes * 60
 
 
 def mark_profile_sync_attempt() -> None:
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     with connect() as db:
         db.execute(
             "INSERT INTO nightscout_profile_sync(id,attempted_at,synced_at) VALUES(1,?,NULL) "
@@ -210,24 +240,35 @@ def mark_profile_sync_attempt() -> None:
 def profile_sync_status() -> dict:
     with connect() as db:
         row = db.execute("SELECT attempted_at,synced_at FROM nightscout_profile_sync WHERE id=1").fetchone()
-    return {"attempted_at": row["attempted_at"], "synced_at": row["synced_at"]} if row else {
-        "attempted_at": None, "synced_at": None,
-    }
+    return (
+        {"attempted_at": row["attempted_at"], "synced_at": row["synced_at"]}
+        if row
+        else {
+            "attempted_at": None,
+            "synced_at": None,
+        }
+    )
 
 
 def mirror_nightscout_profiles(profiles: list[dict]) -> None:
     """Replace the local profile cache with Nightscout's current profile."""
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     with connect() as db:
         db.execute("DELETE FROM nightscout_profiles")
         for profile in profiles:
             db.execute(
                 "INSERT INTO nightscout_profiles(start_at,profile_id,profile_name,timezone,isf_schedule,ic_schedule,target_schedule,synced_at) "
                 "VALUES(?,?,?,?,?,?,?,?)",
-                (profile["start_at"], profile["profile_id"], profile["profile_name"], profile["timezone"],
-                 json.dumps(profile["isf_schedule"], separators=(",", ":")),
-                 json.dumps(profile["ic_schedule"], separators=(",", ":")),
-                 json.dumps(profile.get("target_schedule", []), separators=(",", ":")), now),
+                (
+                    profile["start_at"],
+                    profile["profile_id"],
+                    profile["profile_name"],
+                    profile["timezone"],
+                    json.dumps(profile["isf_schedule"], separators=(",", ":")),
+                    json.dumps(profile["ic_schedule"], separators=(",", ":")),
+                    json.dumps(profile.get("target_schedule", []), separators=(",", ":")),
+                    now,
+                ),
             )
         db.execute(
             "INSERT INTO nightscout_profile_sync(id,attempted_at,synced_at) VALUES(1,?,?) "

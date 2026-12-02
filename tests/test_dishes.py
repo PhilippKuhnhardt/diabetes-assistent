@@ -4,9 +4,19 @@ from app import dishes
 
 
 def meal(day, factor, dish_id=None, kind="breakfast", excluded=False, delta=10, end=120):
-    return {"day": day, "meal": kind, "meal_id": day + kind, "at": day + "T08:00+02:00", "dish_id": dish_id,
-            "carbs_g": "50", "factor": factor, "g0_mgdl": "110", "g_end_mgdl": str(end), "delta_mgdl": str(delta),
-            "excluded": excluded}
+    return {
+        "day": day,
+        "meal": kind,
+        "meal_id": day + kind,
+        "at": day + "T08:00+02:00",
+        "dish_id": dish_id,
+        "carbs_g": "50",
+        "factor": factor,
+        "g0_mgdl": "110",
+        "g_end_mgdl": str(end),
+        "delta_mgdl": str(delta),
+        "excluded": excluded,
+    }
 
 
 class DishRuleTests(unittest.TestCase):
@@ -21,8 +31,11 @@ class DishRuleTests(unittest.TestCase):
 
     def test_reference_is_the_usual_factor_of_the_meal_kind_before_the_meal(self):
         meals = [meal(f"2026-10-{day:02d}", "1.0") for day in range(1, 6)]
-        meals += [meal("2026-10-03", "3.0", kind="lunch"), meal("2026-10-04", "9.0", excluded=True),
-                  meal("2026-10-05", None)]
+        meals += [
+            meal("2026-10-03", "3.0", kind="lunch"),
+            meal("2026-10-04", "9.0", excluded=True),
+            meal("2026-10-05", None),
+        ]
         target = meal("2026-10-06", "1.5", dish_id=1)
         self.assertEqual(dishes.reference_factor(meals + [target], target), 1.0)
         # Fewer than four earlier meals of the kind name no usual factor.
@@ -33,8 +46,10 @@ class DishRuleTests(unittest.TestCase):
 
     def test_outcome_names_how_much_more_insulin_the_dish_needed(self):
         meals = [meal(f"2026-10-{day:02d}", "1.0") for day in range(1, 11)]
-        meals += [meal(f"2026-10-{day}", factor, dish_id=7, kind="lunch")
-                  for day, factor in ((11, "2.4"), (12, "2.6"), (13, "2.2"))]
+        meals += [
+            meal(f"2026-10-{day}", factor, dish_id=7, kind="lunch")
+            for day, factor in ((11, "2.4"), (12, "2.6"), (13, "2.2"))
+        ]
         meals += [meal(f"2026-10-{day:02d}", "2.0", kind="lunch") for day in range(1, 11)]
         rows = dishes.history(meals, 7)
         self.assertEqual([row["ratio"] for row in rows], [1.2, 1.3, 1.1])

@@ -4,6 +4,7 @@
 
 Needs a Rust toolchain (rustup.rs). The Dockerfile and CI build it the same way.
 """
+
 from __future__ import annotations
 
 import shutil

@@ -12,6 +12,7 @@ exactly. A field the Rust result leaves out counts only when the expected value 
     cargo build --release --manifest-path core/Cargo.toml
     python3 core/golden/compare.py [--show N]
 """
+
 from __future__ import annotations
 
 import gzip
@@ -92,7 +93,8 @@ def differences(want, got, path="$"):
 
 def main():
     show = int(sys.argv[sys.argv.index("--show") + 1]) if "--show" in sys.argv else 3
-    calls = [json.loads(line) for line in gzip.open(HERE / "calls.jsonl.gz", "rt", encoding="utf-8")]
+    with gzip.open(HERE / "calls.jsonl.gz", "rt", encoding="utf-8") as file:
+        calls = [json.loads(line) for line in file]
     feed = "".join(json.dumps({"fn": c["fn"], "args": c["args"], "context": c["context"]}) + "\n" for c in calls)
     answers = subprocess.run([str(BINARY)], input=feed, capture_output=True, text=True, check=True).stdout.splitlines()
     totals, failures = defaultdict(int), defaultdict(list)

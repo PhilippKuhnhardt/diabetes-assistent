@@ -1,13 +1,15 @@
 """The user's own decisions on meals and days (enrichment of the Nightscout data)."""
+
 from __future__ import annotations
 
 from datetime import date
 
 from app import core
 from app.common import parse_instant
-from app.services import day_view, settings as settings_service
-from app.store import marks
 from app.i18n import tr
+from app.services import day_view
+from app.services import settings as settings_service
+from app.store import marks
 
 
 def set_sport_session(payload: dict) -> dict:
@@ -17,8 +19,9 @@ def set_sport_session(payload: dict) -> dict:
     date.fromisoformat(day)
     if not isinstance(session_id, str) or not 0 < len(session_id) <= 200:
         raise ValueError(tr("Ungültige Sporteinheit"))
-    if session_id not in {item["id"] for item in day_view.day_payload(day, refresh=False)["timeline"]
-                          if item["kind"] == "exercise"}:
+    if session_id not in {
+        item["id"] for item in day_view.day_payload(day, refresh=False)["timeline"] if item["kind"] == "exercise"
+    }:
         raise ValueError(tr("Sporteinheit nicht gefunden"))
     # The effect duration is optional: "minutes" set (a number) or reset (null) it, absent leaves it.
     if "minutes" in payload:
@@ -53,8 +56,7 @@ def set_window(payload: dict) -> dict:
     settings_service.validate_manual_window(meal_at, start, end)
     marks.set_analysis_window(meal_id, start, end)
     _check_window(day, meal_id)
-    return {"meal_id": meal_id, "manual": True,
-            "start": start.isoformat(), "end": end.isoformat()}
+    return {"meal_id": meal_id, "manual": True, "start": start.isoformat(), "end": end.isoformat()}
 
 
 def _check_window(day: str, meal_id: str) -> None:
@@ -66,7 +68,7 @@ def _check_window(day: str, meal_id: str) -> None:
 
 
 def set_window_check(payload: dict) -> dict:
-    """"Passt" in Verlauf: the meal's current window is right. Holds until the
+    """ "Passt" in Verlauf: the meal's current window is right. Holds until the
     window changes; `checked: false` takes it back. Only a finished meal can be checked."""
     meal_id = payload.get("meal_id")
     day = str(payload.get("day", ""))
@@ -88,7 +90,7 @@ def set_window_check(payload: dict) -> dict:
 
 
 def set_day_check(payload: dict) -> dict:
-    """"Tag prüfen" in Verlauf: every finished meal is checked for its current
+    """ "Tag prüfen" in Verlauf: every finished meal is checked for its current
     window; `checked: false` takes the day's checks back."""
     day = str(payload.get("day", ""))
     date.fromisoformat(day)

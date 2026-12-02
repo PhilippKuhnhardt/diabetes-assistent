@@ -26,13 +26,14 @@ the end. A session entered ahead counts already.
 
 These are model assumptions for a rough forecast, not physiological facts or dosing advice.
 """
+
 from __future__ import annotations
 
-from app import core
 from datetime import datetime, timedelta
 from decimal import Decimal
-from app.calculation import insulin_remaining  # noqa: F401
 
+from app import core
+from app.calculation import insulin_remaining  # noqa: F401
 
 # Stomach: every carb entry reaches the stomach
 # STOMACH_DELAY minutes after it is entered; the stomach passes on at most STOMACH_RATE g/min, less when little is
@@ -55,9 +56,11 @@ FORECAST_SPREAD_MGDL = Decimal(60)
 # Likely range of the expected value (8 of 10 cases, P10..P90 of the miss), by how much still acts in
 # total (insulin + carbs + surcharge, mg/dL): (from, below expected, above expected). Estimated offline
 # from 23 days of the author's data.
-FORECAST_BAND = ((Decimal(150), Decimal(75), Decimal(90)),
-                 (Decimal(40), Decimal(50), Decimal(60)),
-                 (Decimal(0), Decimal(30), Decimal(30)))
+FORECAST_BAND = (
+    (Decimal(150), Decimal(75), Decimal(90)),
+    (Decimal(40), Decimal(50), Decimal(60)),
+    (Decimal(0), Decimal(30), Decimal(30)),
+)
 # Within this time after a main meal the carbs still rise and the forecast is least certain.
 FRESH_MEAL_MINUTES = 90
 # An effect counts as finished once less than this is left.
@@ -112,18 +115,35 @@ def sport_share(item: dict, start: datetime, end: datetime, duration: Decimal = 
     return core.call("on_board.sport_share", item=item, start=start, end=end, duration=duration)
 
 
-def sources(treatments: list[dict], now: datetime, settings: dict, carb_factor, surcharge_mgdl: Decimal | None,
-            keep_all: bool = False, sport_overrides: dict | None = None,
-            fat_surcharge_mgdl: Decimal = Decimal(0), scale=None, sport_minutes_overrides: dict | None = None) -> dict:
+def sources(
+    treatments: list[dict],
+    now: datetime,
+    settings: dict,
+    carb_factor,
+    surcharge_mgdl: Decimal | None,
+    keep_all: bool = False,
+    sport_overrides: dict | None = None,
+    fat_surcharge_mgdl: Decimal = Decimal(0),
+    scale=None,
+    sport_minutes_overrides: dict | None = None,
+) -> dict:
     """The doses, carb entries, surcharges and sport sessions that may still act at `now`, with their full
     effect in mg/dL. carb_factor(at) gives the IE/KE that values a carb entry made at `at`. keep_all keeps
     everything up to `now` however old, for a whole-day timeline. sport_overrides maps a session's id to
     the drop the user set for it, sport_minutes_overrides its effect duration. A fat/protein main meal carries fat_surcharge_mgdl more surcharge;
     scale(item) gives the place factor of an entry (None = 1) for its carbs and surcharge."""
-    return core.sources(treatments=treatments, now=now, settings=settings, carb_factor=carb_factor,
-                        surcharge_mgdl=surcharge_mgdl, keep_all=keep_all,
-                        sport_overrides=sport_overrides, fat_surcharge_mgdl=fat_surcharge_mgdl, scale=scale,
-                        sport_minutes_overrides=sport_minutes_overrides)
+    return core.sources(
+        treatments=treatments,
+        now=now,
+        settings=settings,
+        carb_factor=carb_factor,
+        surcharge_mgdl=surcharge_mgdl,
+        keep_all=keep_all,
+        sport_overrides=sport_overrides,
+        fat_surcharge_mgdl=fat_surcharge_mgdl,
+        scale=scale,
+        sport_minutes_overrides=sport_minutes_overrides,
+    )
 
 
 def effects_at(found: dict, moment: datetime, cutoff: datetime | None = None) -> dict:
@@ -144,10 +164,12 @@ def summary(found: dict, now: datetime) -> dict:
     return core.call("on_board.summary", found=found, now=now)
 
 
-def timeline(found: dict, entries: list[dict], start: datetime, end: datetime,
-             horizon: timedelta = timedelta(hours=3)) -> list[dict]:
+def timeline(
+    found: dict, entries: list[dict], start: datetime, end: datetime, horizon: timedelta = timedelta(hours=3)
+) -> list[dict]:
     """Every STEP from start to end: how fast insulin lowers and carbs plus surcharge raise glucose
     (mg/dL per hour over the step), the measured glucose and the model's value from the glucose
     `horizon` earlier: G(t − h) − insulin acted + carbs and surcharge acted since then."""
-    return core.call("on_board.timeline", found=found, entries=entries, start=start, end=end,
-                     horizon_seconds=horizon.total_seconds())
+    return core.call(
+        "on_board.timeline", found=found, entries=entries, start=start, end=end, horizon_seconds=horizon.total_seconds()
+    )

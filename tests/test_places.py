@@ -1,18 +1,16 @@
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app import places
 
-
-NOW = datetime(2026, 10, 14, 10, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 14, 10, 30, tzinfo=UTC)
 CANTEEN = {"id": 1, "place_id": 1, "lat": 49.0, "lon": 8.4}
 RESTAURANT_A = {"id": 2, "place_id": 2, "lat": 49.01, "lon": 8.41}
 RESTAURANT_B = {"id": 3, "place_id": 2, "lat": 48.99, "lon": 8.38}
 
 
 def position(lat, lon, accuracy=20, captured=NOW):
-    return places.parse_position({"lat": lat, "lon": lon, "accuracy_m": accuracy,
-                                  "captured_at": captured.isoformat()})
+    return places.parse_position({"lat": lat, "lon": lon, "accuracy_m": accuracy, "captured_at": captured.isoformat()})
 
 
 class PlaceRuleTests(unittest.TestCase):
@@ -33,7 +31,9 @@ class PlaceRuleTests(unittest.TestCase):
 
     def test_position_is_used_only_for_an_entry_timed_now_with_a_precise_fresh_fix(self):
         spots = [CANTEEN]
-        self.assertEqual(places.suggestion(position(49.0, 8.4), NOW - timedelta(hours=2), NOW, spots)["status"], "offset")
+        self.assertEqual(
+            places.suggestion(position(49.0, 8.4), NOW - timedelta(hours=2), NOW, spots)["status"], "offset"
+        )
         # A fix taken while typing still counts when the entry is saved minutes later.
         typed = position(49.0, 8.4, captured=NOW - timedelta(minutes=12))
         self.assertEqual(places.suggestion(typed, NOW, NOW, spots)["status"], "matched")

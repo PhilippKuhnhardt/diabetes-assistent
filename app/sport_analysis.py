@@ -12,6 +12,7 @@ physiological measurement or dosing advice.
 The rules live in the Rust core (core/diabetes-core/src/summary.rs sport_analysis); the analysis page
 calls it through summary.compute_summary.
 """
+
 from __future__ import annotations
 
 from decimal import Decimal
@@ -19,13 +20,26 @@ from decimal import Decimal
 from app import core
 
 
-def analyze(meals: list[dict], exercises: list[dict], lookback_minutes: int,
-            window_minutes: int, labels: dict[str, str], standards: dict[str, Decimal] | None = None,
-            own_sessions: set | None = None) -> dict:
+def analyze(
+    meals: list[dict],
+    exercises: list[dict],
+    lookback_minutes: int,
+    window_minutes: int,
+    labels: dict[str, str],
+    standards: dict[str, Decimal] | None = None,
+    own_sessions: set | None = None,
+) -> dict:
     """Link sport sessions to meals and estimate each meal's sport effect."""
-    return core.call("sport_analysis.analyze", meals=meals, exercises=exercises, lookback_minutes=lookback_minutes,
-                     window_minutes=window_minutes, labels=labels, standards=standards,
-                     own_sessions=sorted(own_sessions or ()))
+    return core.call(
+        "sport_analysis.analyze",
+        meals=meals,
+        exercises=exercises,
+        lookback_minutes=lookback_minutes,
+        window_minutes=window_minutes,
+        labels=labels,
+        standards=standards,
+        own_sessions=sorted(own_sessions or ()),
+    )
 
 
 def suggested_drop(standard: Decimal | None, ratios: list[Decimal]) -> str | None:

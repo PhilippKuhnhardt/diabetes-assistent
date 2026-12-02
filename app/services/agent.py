@@ -1,6 +1,7 @@
 """The meal agent: estimate a meal from photos and a description, transcribe a voice note, and the
 agent's settings (provider, model, web search). The rules are in app/meal_agent.py, the provider
 calls in app/ingestion/llm.py; this module joins them with the dish catalogue and stores each estimate."""
+
 from __future__ import annotations
 
 import base64
@@ -10,14 +11,18 @@ import re
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from app import episodes, fpe, meal_agent as rules
+from app import episodes, fpe
+from app import meal_agent as rules
 from app.common import local_zone, parse_instant
+from app.i18n import pick, tr
 from app.ingestion import llm
 from app.services import dishes, factors
-from app.store import agent as store, config, dishes as dish_store, places as place_store
-from app.i18n import pick, tr
+from app.store import agent as store
+from app.store import config
+from app.store import dishes as dish_store
+from app.store import places as place_store
 
 DEFAULT_TRANSCRIBE_MODEL = "google/gemini-2.5-flash"
 TRANSCRIBE_INSTRUCTION = pick(
@@ -26,7 +31,8 @@ TRANSCRIBE_INSTRUCTION = pick(
     "ohne Anführungszeichen und ohne Kommentar. Ist nichts zu verstehen, gib nichts zurück.",
     "Transcribe this voice note word for word, in the language it is spoken in. It is about a meal "
     "(foods, amounts in grams, brands). Return only the spoken text, without quotation marks and "
-    "without comment. If nothing can be understood, return nothing.")
+    "without comment. If nothing can be understood, return nothing.",
+)
 MAX_AUDIO_BYTES = 6_000_000
 AUDIO_FORMATS = ("wav", "mp3")
 
@@ -51,8 +57,16 @@ def view(params: dict | None = None) -> dict:
     return {
         "available": bool(current["provider"] and current["models"][current["provider"]]),
         "provider": current["provider"],
-        "providers": [{"id": name, "label": info["label"], "key": info["key"], "configured": bool(llm.api_key(name)),
-                       "model": current["models"][name]} for name, info in llm.PROVIDERS.items()],
+        "providers": [
+            {
+                "id": name,
+                "label": info["label"],
+                "key": info["key"],
+                "configured": bool(llm.api_key(name)),
+                "model": current["models"][name],
+            }
+            for name, info in llm.PROVIDERS.items()
+        ],
         "web_search": current["web_search"],
         "transcribe_model": current["transcribe_model"],
         "transcribe_available": bool(llm.api_key("openrouter")),
@@ -97,7 +111,7 @@ def _photos(raw) -> list[bytes]:
         text = str(item or "")
         try:
             data = base64.b64decode(text.split(",", 1)[1] if text.startswith("data:") else text, validate=True)
-        except (binascii.Error, ValueError, IndexError):
+        except binascii.Error, ValueError, IndexError:
             raise ValueError(tr("Foto konnte nicht gelesen werden")) from None
         if not data.startswith(b"\xff\xd8") or len(data) > rules.MAX_PHOTO_BYTES:
             raise ValueError(tr("Foto muss ein JPEG bis 3 MB sein"))
@@ -111,9 +125,13 @@ def _examples() -> dict[int, list[dict]]:
     described = dish_store.records()
     result: dict[int, list[dict]] = {}
     for record in dish_store.dish_records():
-        result.setdefault(record["dish_id"], []).append({
-            "day": parse_instant(record["at"]).astimezone(zone).date().isoformat(), "carbs_g": record["carbs_g"],
-            "description": (described.get(record["event_id"]) or {}).get("description") or ""})
+        result.setdefault(record["dish_id"], []).append(
+            {
+                "day": parse_instant(record["at"]).astimezone(zone).date().isoformat(),
+                "carbs_g": record["carbs_g"],
+                "description": (described.get(record["event_id"]) or {}).get("description") or "",
+            }
+        )
     return result
 
 
@@ -121,15 +139,26 @@ def _call_tool(name: str, args: dict) -> str:
     """Answer one of the agent's lookups as JSON text; a bad call gets its reason back, never an exception."""
     try:
         if name == "search_meals":
-            result = dishes.lookup_meals(args.get("query") or "", args.get("meal") or None, args.get("place") or None,
-                                         args.get("dish") or None, args.get("days") or dishes.VIEW_DAYS)
+            result = dishes.lookup_meals(
+                args.get("query") or "",
+                args.get("meal") or None,
+                args.get("place") or None,
+                args.get("dish") or None,
+                args.get("days") or dishes.VIEW_DAYS,
+            )
         elif name == "dish_history":
             wanted = " ".join(str(args.get("dish") or "").split()).casefold()
             days = max(1, min(int(args.get("days") or dishes.VIEW_DAYS), dishes.VIEW_MAX_DAYS))
             catalogue = dishes.view({"days": [str(days)]})["dishes"]
             found = next((dish for dish in catalogue if dish["name"].casefold() == wanted), None)
-            result = found if found else {"error": tr("Unbekanntes Gericht. Vorhandene Gerichte: ")
-                                                   + (", ".join(dish["name"] for dish in catalogue) or tr("keine"))}
+            result = (
+                found
+                if found
+                else {
+                    "error": tr("Unbekanntes Gericht. Vorhandene Gerichte: ")
+                    + (", ".join(dish["name"] for dish in catalogue) or tr("keine"))
+                }
+            )
         else:
             result = {"error": tr("Unbekanntes Werkzeug {name}", name=name)}
     except (TypeError, ValueError) as error:
@@ -181,12 +210,16 @@ def estimate_request(payload: dict) -> dict:
         raise ValueError(tr("Ungültige Anfrage"))
     now = time.monotonic()
     with _jobs_lock:
-        for key in [key for key, job in _jobs.items() if job.get("finished") and now - job["finished"] > JOB_KEEP_SECONDS]:
+        for key in [
+            key for key, job in _jobs.items() if job.get("finished") and now - job["finished"] > JOB_KEEP_SECONDS
+        ]:
             del _jobs[key]
         job = _jobs.get(request_id)
         if job is None:
             job = _jobs[request_id] = {"status": "running", "started": now}
-            threading.Thread(target=_run_job, args=(request_id, payload), daemon=True, name="agent-" + request_id).start()
+            threading.Thread(
+                target=_run_job, args=(request_id, payload), daemon=True, name="agent-" + request_id
+            ).start()
         return _job_view(request_id, dict(job))
 
 
@@ -204,11 +237,15 @@ def estimate(payload: dict) -> dict:
     current = _settings()
     provider = current["provider"]
     if not provider:
-        raise ValueError(tr("Kein Anbieter eingerichtet: ANTHROPIC_API_KEY, OPENAI_API_KEY oder OPENROUTER_API_KEY "
-                            "in der Bereitstellung setzen"))
+        raise ValueError(
+            tr(
+                "Kein Anbieter eingerichtet: ANTHROPIC_API_KEY, OPENAI_API_KEY oder OPENROUTER_API_KEY "
+                "in der Bereitstellung setzen"
+            )
+        )
     model = current["models"][provider]
-    text = str(payload.get("text") or "").strip()[:rules.MAX_TEXT]
-    at = parse_instant(str(payload["at"])) if payload.get("at") else datetime.now(timezone.utc)
+    text = str(payload.get("text") or "").strip()[: rules.MAX_TEXT]
+    at = parse_instant(str(payload["at"])) if payload.get("at") else datetime.now(UTC)
     session = store.session(str(payload["session_id"])) if payload.get("session_id") else None
     if payload.get("session_id") and session is None:
         raise ValueError(tr("Einschätzung nicht gefunden"))
@@ -232,19 +269,28 @@ def estimate(payload: dict) -> dict:
     catalogue = dishes.view()["dishes"]
     place_id = payload.get("place_id")
     place = next((item["name"] for item in place_store.all_places() if str(item["id"]) == str(place_id)), None)
-    context = rules.context_text(at.astimezone(zone).strftime("%A, %d.%m.%Y %H:%M"),
-                                 episodes.meal_kind_at(at, settings)[1], place,
-                                 rules.catalogue_text(catalogue, _examples()),
-                                 [item["name"] for item in place_store.all_places()])
+    context = rules.context_text(
+        at.astimezone(zone).strftime("%A, %d.%m.%Y %H:%M"),
+        episodes.meal_kind_at(at, settings)[1],
+        place,
+        rules.catalogue_text(catalogue, _examples()),
+        [item["name"] for item in place_store.all_places()],
+    )
     turns = history + [{"role": "user", "text": text or tr("(nur Fotos)"), "photos": len(new_photos)}]
     encoded = [base64.b64encode(photo).decode() for photo in photos]
     shares = _photo_shares(turns, len(photos))
-    messages = [{"role": turn["role"],
-                 "text": (context + "\n\n" + tr("Nutzer") + ": " + turn["text"]) if index == 0 else turn["text"],
-                 "images": encoded[shares[index][0]:shares[index][1]]} for index, turn in enumerate(turns)]
+    messages = [
+        {
+            "role": turn["role"],
+            "text": (context + "\n\n" + tr("Nutzer") + ": " + turn["text"]) if index == 0 else turn["text"],
+            "images": encoded[shares[index][0] : shares[index][1]],
+        }
+        for index, turn in enumerate(turns)
+    ]
     try:
-        answer = llm.run(provider, model, rules.SYSTEM, messages, rules.SCHEMA, rules.TOOLS, _call_tool,
-                         current["web_search"])
+        answer = llm.run(
+            provider, model, rules.SYSTEM, messages, rules.SCHEMA, rules.TOOLS, _call_tool, current["web_search"]
+        )
         result = rules.check(answer["data"], catalogue)
     except llm.LLMError as error:
         raise ValueError(str(error)) from None
@@ -254,9 +300,15 @@ def estimate(payload: dict) -> dict:
     turns.append({"role": "assistant", "text": rules.answer_text(result)})
     store.save_session(session_id, at, provider, model, turns, result, len(photos), answer["usage"])
     store.log_usage("estimate", provider, model, answer["usage"])
-    return {"session_id": session_id, "estimate": result, "provider": provider, "model": model,
-            "turns": [turn["text"] for turn in turns if turn["role"] == "user"], "conversation": _conversation(turns, len(photos)),
-            "photos": len(photos)}
+    return {
+        "session_id": session_id,
+        "estimate": result,
+        "provider": provider,
+        "model": model,
+        "turns": [turn["text"] for turn in turns if turn["role"] == "user"],
+        "conversation": _conversation(turns, len(photos)),
+        "photos": len(photos),
+    }
 
 
 def _photo_shares(turns: list[dict], total: int) -> list[tuple[int, int]]:
@@ -279,16 +331,28 @@ def _conversation(messages: list[dict], photos: int = 0) -> list[dict]:
     rows = []
     for (start, end), turn in zip(_photo_shares(messages, photos), messages):
         if turn["role"] == "user":
-            rows.append({"role": "user", "text": "" if turn["text"] == tr("(nur Fotos)") else turn["text"],
-                         "photos": list(range(start, end))})
+            rows.append(
+                {
+                    "role": "user",
+                    "text": "" if turn["text"] == tr("(nur Fotos)") else turn["text"],
+                    "photos": list(range(start, end)),
+                }
+            )
             continue
         try:
             data = json.loads(turn["text"])
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
-        rows.append({"role": "assistant", "carbs_g": data.get("carbs_g"), "carbs_low_g": data.get("carbs_low_g"),
-                     "carbs_high_g": data.get("carbs_high_g"), "reasoning": rules.plain_text(data.get("reasoning")),
-                     "question": rules.plain_text(data.get("question"))})
+        rows.append(
+            {
+                "role": "assistant",
+                "carbs_g": data.get("carbs_g"),
+                "carbs_low_g": data.get("carbs_low_g"),
+                "carbs_high_g": data.get("carbs_high_g"),
+                "reasoning": rules.plain_text(data.get("reasoning")),
+                "question": rules.plain_text(data.get("question")),
+            }
+        )
     return rows
 
 
@@ -300,7 +364,7 @@ def transcribe(payload: dict) -> dict:
     text = str(payload.get("audio") or "")
     try:
         data = base64.b64decode(text, validate=True)
-    except (binascii.Error, ValueError):
+    except binascii.Error, ValueError:
         raise ValueError(tr("Aufnahme konnte nicht gelesen werden")) from None
     if not data or len(data) > MAX_AUDIO_BYTES:
         raise ValueError(tr("Aufnahme ist leer oder zu lang"))
@@ -310,7 +374,7 @@ def transcribe(payload: dict) -> dict:
     except llm.LLMError as error:
         raise ValueError(str(error)) from None
     store.log_usage("transcribe", "openrouter", model, answer["usage"])
-    return {"text": answer["text"][:rules.MAX_TEXT]}
+    return {"text": answer["text"][: rules.MAX_TEXT]}
 
 
 PORTION_MIN, PORTION_MAX = 0.1, 3.0
@@ -320,7 +384,7 @@ def portion_value(raw) -> float | None:
     """A portion factor from a request (0.8 = 0.8× the estimated portion), None when missing or out of range."""
     try:
         value = float(raw)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return round(value, 2) if PORTION_MIN <= value <= PORTION_MAX else None
 
@@ -333,7 +397,12 @@ def scaled(estimate: dict | None, portion: float | None = None) -> dict | None:
         return estimate
     factor = portion if portion is not None else portion_value(estimate.get("portion")) or 1.0
     scale = lambda value: None if value in (None, "") else round(float(value) * factor, 1)
-    return {**estimate, "portion": factor, "fat_g": scale(estimate.get("fat_g")), "protein_g": scale(estimate.get("protein_g"))}
+    return {
+        **estimate,
+        "portion": factor,
+        "fat_g": scale(estimate.get("fat_g")),
+        "protein_g": scale(estimate.get("protein_g")),
+    }
 
 
 def link(session_id, event_id: str, portion=None) -> None:
@@ -375,16 +444,25 @@ def for_entry(params: dict) -> dict:
         session = store.sessions_for([event_id]).get(event_id) if event_id else None
     if not session:
         return {"session": None}
-    return {"session": {
-        "session_id": session["id"], "photos": session["photos"],
-        "estimate": session["estimate"] and {**session["estimate"], "sources": [
-            {**source, "url": llm.clean_url(source["url"])} for source in session["estimate"].get("sources") or []]},
-        "turns": [turn["text"] for turn in session["messages"] if turn["role"] == "user"],
-        "conversation": _conversation(session["messages"], session["photos"]),
-        "can_continue": len(session["messages"]) < rules.MAX_TURNS * 2,
-        # The calculated fat/protein surcharge the meal card offers next to the static one (app/fpe.py).
-        "fpe": _surcharge_view(scaled(session["estimate"], portion)),
-    }}
+    return {
+        "session": {
+            "session_id": session["id"],
+            "photos": session["photos"],
+            "estimate": session["estimate"]
+            and {
+                **session["estimate"],
+                "sources": [
+                    {**source, "url": llm.clean_url(source["url"])}
+                    for source in session["estimate"].get("sources") or []
+                ],
+            },
+            "turns": [turn["text"] for turn in session["messages"] if turn["role"] == "user"],
+            "conversation": _conversation(session["messages"], session["photos"]),
+            "can_continue": len(session["messages"]) < rules.MAX_TURNS * 2,
+            # The calculated fat/protein surcharge the meal card offers next to the static one (app/fpe.py).
+            "fpe": _surcharge_view(scaled(session["estimate"], portion)),
+        }
+    }
 
 
 def _surcharge_view(estimate: dict | None) -> dict | None:
@@ -392,8 +470,13 @@ def _surcharge_view(estimate: dict | None) -> dict | None:
     since the card switches that mark itself."""
     _, settings = config.get_settings()
     view = fpe.view(fpe.estimate(estimate, settings), estimate or {})
-    return view and {**view, "static_mgdl": {"plain": str(factors.meal_surcharge_mgdl(settings, False)),
-                                             "fat": str(factors.meal_surcharge_mgdl(settings, True))}}
+    return view and {
+        **view,
+        "static_mgdl": {
+            "plain": str(factors.meal_surcharge_mgdl(settings, False)),
+            "fat": str(factors.meal_surcharge_mgdl(settings, True)),
+        },
+    }
 
 
 def records(event_ids: list[str]) -> dict[str, dict]:
@@ -402,13 +485,16 @@ def records(event_ids: list[str]) -> dict[str, dict]:
     for event_id, session in store.sessions_for(event_ids).items():
         estimate = session["estimate"] or {}
         result[event_id] = {
-            "agent_carbs_g": estimate.get("carbs_g"), "agent_carbs_low_g": estimate.get("carbs_low_g"),
+            "agent_carbs_g": estimate.get("carbs_g"),
+            "agent_carbs_low_g": estimate.get("carbs_low_g"),
             "agent_carbs_high_g": estimate.get("carbs_high_g"),
             "agent_history_adjustment_g": estimate.get("history_adjustment_g"),
-            "agent_fat_g": estimate.get("fat_g"), "agent_protein_g": estimate.get("protein_g"),
+            "agent_fat_g": estimate.get("fat_g"),
+            "agent_protein_g": estimate.get("protein_g"),
             # The portion the user took the estimate over with (1 = as estimated); carbs_g of the entry already has it.
             "agent_portion": portion_value(estimate.get("portion")) or 1.0,
-            "agent_items": estimate.get("items"), "agent_model": session["provider"] + ":" + session["model"],
+            "agent_items": estimate.get("items"),
+            "agent_model": session["provider"] + ":" + session["model"],
             "photos": [f"/api/v1/photo?session={session['id']}&n={index}" for index in range(session["photos"])],
         }
     return result

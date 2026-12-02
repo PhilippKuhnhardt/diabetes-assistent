@@ -3,15 +3,16 @@
 The rules (limits, which instants the handles snap to, readings, totals) are in the Rust core
 (core/diabetes-core/src/window.rs); this module reads the stored day and settings for it.
 """
+
 from __future__ import annotations
 
 from datetime import date
 
 from app import core
 from app.common import parse_instant
+from app.i18n import tr
 from app.services import day_view
 from app.store import config
-from app.i18n import tr
 
 
 def _inputs(day: str, meal_id) -> dict:
@@ -34,5 +35,6 @@ def editor(params: dict) -> dict:
 def preview(payload: dict) -> dict:
     """What a candidate window counts, with the same half-open rule and full doses as the factor."""
     inputs = _inputs(str(payload.get("day", "")), payload.get("meal_id"))
-    return core.call("window.preview", start=parse_instant(str(payload["start"])),
-                     end=parse_instant(str(payload["end"])), **inputs)
+    return core.call(
+        "window.preview", start=parse_instant(str(payload["start"])), end=parse_instant(str(payload["end"])), **inputs
+    )

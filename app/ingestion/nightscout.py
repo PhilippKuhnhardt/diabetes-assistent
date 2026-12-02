@@ -1,4 +1,5 @@
 """Small Nightscout v1 adapter. Credentials come from the server environment."""
+
 from __future__ import annotations
 
 import hashlib
@@ -8,9 +9,10 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from app.i18n import tr
 
 
@@ -71,18 +73,22 @@ def _request(method: str, path: str, query: dict | None = None, body: object | N
         raise NightscoutError(tr("Nightscout antwortet mit HTTP {status}", status=error.code)) from None
     except urllib.error.URLError:
         raise NightscoutError(tr("Nightscout ist nicht erreichbar")) from None
-    except (ValueError, json.JSONDecodeError):
+    except ValueError, json.JSONDecodeError:
         raise NightscoutError(tr("Ungültige Antwort von Nightscout")) from None
 
 
 def fetch_recent_glucose(now: datetime) -> list[dict]:
     start_ms = int((now - timedelta(hours=1)).timestamp() * 1000)
     end_ms = int(now.timestamp() * 1000)
-    entries = _request("GET", "/api/v1/entries/sgv.json", {
-        "find[date][$gte]": start_ms,
-        "find[date][$lt]": end_ms + 1,
-        "count": 1000,
-    })
+    entries = _request(
+        "GET",
+        "/api/v1/entries/sgv.json",
+        {
+            "find[date][$gte]": start_ms,
+            "find[date][$lt]": end_ms + 1,
+            "count": 1000,
+        },
+    )
     if not isinstance(entries, list):
         raise NightscoutError(tr("Nightscout lieferte unerwartete CGM-Daten"))
     if len(entries) >= 1000:
@@ -97,22 +103,30 @@ def fetch_range(start: datetime, end: datetime) -> tuple[list[dict], list[dict]]
         chunk_end = min(cursor + timedelta(hours=8), end)
         start_ms = int(cursor.timestamp() * 1000)
         end_ms = int(chunk_end.timestamp() * 1000)
-        chunk = _request("GET", "/api/v1/entries/sgv.json", {
-            "find[date][$gte]": start_ms,
-            "find[date][$lt]": end_ms,
-            "count": 1000,
-        })
+        chunk = _request(
+            "GET",
+            "/api/v1/entries/sgv.json",
+            {
+                "find[date][$gte]": start_ms,
+                "find[date][$lt]": end_ms,
+                "count": 1000,
+            },
+        )
         if not isinstance(chunk, list):
             raise NightscoutError(tr("Nightscout lieferte unerwartete CGM-Daten"))
         if len(chunk) >= 1000:
             raise NightscoutError("Zu viele CGM-Werte in einem 8-Stunden-Abschnitt")
         entries.extend(chunk)
         cursor = chunk_end
-    treatments = _request("GET", "/api/v1/treatments.json", {
-        "find[created_at][$gte]": start.isoformat().replace("+00:00", "Z"),
-        "find[created_at][$lt]": end.isoformat().replace("+00:00", "Z"),
-        "count": 1000,
-    })
+    treatments = _request(
+        "GET",
+        "/api/v1/treatments.json",
+        {
+            "find[created_at][$gte]": start.isoformat().replace("+00:00", "Z"),
+            "find[created_at][$lt]": end.isoformat().replace("+00:00", "Z"),
+            "count": 1000,
+        },
+    )
     if not isinstance(entries, list) or not isinstance(treatments, list):
         raise NightscoutError(tr("Nightscout lieferte unerwartete Daten"))
     if len(treatments) >= 1000:
@@ -147,7 +161,7 @@ def fetch_profiles() -> list[dict]:
         start = datetime.fromisoformat(str(record["startDate"]).replace("Z", "+00:00"))
         if start.tzinfo is None:
             raise ValueError
-        start_at = start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        start_at = start.astimezone(UTC).isoformat().replace("+00:00", "Z")
         profile_name = str(record["defaultProfile"])
         profile = record["store"][profile_name]
         profile_timezone = str(profile["timezone"])
@@ -238,18 +252,19 @@ def fetch_profiles() -> list[dict]:
                 upper = high[max(key for key in high if key <= minute_of_day)]
                 if lower > upper:
                     raise ValueError
-                target_schedule.append({"start_minute": minute_of_day,
-                                        "low_mgdl": str(lower), "high_mgdl": str(upper)})
-        return [{
-            "start_at": start_at,
-            "profile_id": str(record.get("_id", "")),
-            "profile_name": profile_name,
-            "timezone": profile_timezone,
-            "isf_schedule": schedule,
-            "ic_schedule": ratio_schedule,
-            "target_schedule": target_schedule,
-        }]
-    except (AttributeError, KeyError, TypeError, ValueError, InvalidOperation, ZoneInfoNotFoundError):
+                target_schedule.append({"start_minute": minute_of_day, "low_mgdl": str(lower), "high_mgdl": str(upper)})
+        return [
+            {
+                "start_at": start_at,
+                "profile_id": str(record.get("_id", "")),
+                "profile_name": profile_name,
+                "timezone": profile_timezone,
+                "isf_schedule": schedule,
+                "ic_schedule": ratio_schedule,
+                "target_schedule": target_schedule,
+            }
+        ]
+    except AttributeError, KeyError, TypeError, ValueError, InvalidOperation, ZoneInfoNotFoundError:
         raise NightscoutError(tr("Nightscout lieferte ein ungültiges Profil")) from None
 
 
@@ -288,18 +303,20 @@ def update_profile_schedule(field: str, values: list[dict], expected_profile_id:
             row["value"] = float(new_values.pop(minute) / conversion)
         if new_values:
             raise ValueError
-    except (KeyError, TypeError, ValueError, InvalidOperation):
+    except KeyError, TypeError, ValueError, InvalidOperation:
         raise NightscoutError(tr("Ungültiger Profil-Zeitplan")) from None
     _request("PUT", "/api/v1/profile/", body=record)
     profiles = fetch_profiles()
     actual = profiles[0]["ic_schedule" if field == "carbratio" else "isf_schedule"] if profiles else []
     requested = {int(item["start_minute"]): Decimal(str(item[value_key])) for item in values}
     if len(actual) != len(requested) or any(
-        requested.get(item["start_minute"]) is None or
-        abs(requested[item["start_minute"]] - Decimal(item[value_key])) > Decimal("0.001") for item in actual
+        requested.get(item["start_minute"]) is None
+        or abs(requested[item["start_minute"]] - Decimal(item[value_key])) > Decimal("0.001")
+        for item in actual
     ):
         raise NightscoutError(tr("Nightscout hat den Profil-Zeitplan nicht bestätigt"))
     return profiles
+
 
 def write_treatment(record: dict) -> None:
     response = _request("POST", "/api/v1/treatments.json", body=[record])
@@ -307,11 +324,15 @@ def write_treatment(record: dict) -> None:
     # against the authoritative treatments endpoint before calling it a rejection.
     if isinstance(response, list) and response:
         at = datetime.fromisoformat(record["created_at"].replace("Z", "+00:00"))
-        found = _request("GET", "/api/v1/treatments.json", {
-            "find[created_at][$gte]": (at - timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
-            "find[created_at][$lt]": (at + timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
-            "count": 100,
-        })
+        found = _request(
+            "GET",
+            "/api/v1/treatments.json",
+            {
+                "find[created_at][$gte]": (at - timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
+                "find[created_at][$lt]": (at + timedelta(minutes=1)).isoformat().replace("+00:00", "Z"),
+                "count": 100,
+            },
+        )
         identifier = record.get("identifier")
         if not isinstance(found, list) or not any(
             item.get("identifier") == identifier or f"[DAE:{identifier}]" in str(item.get("notes") or "")

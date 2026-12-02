@@ -67,9 +67,15 @@ With `API_READ_KEY` set, `GET /api/v1/…` with `Authorization: Bearer <API_READ
 
 ## Development
 
+Python packages and the Python version are managed with [uv](https://docs.astral.sh/uv/) (`pyproject.toml`, `uv.lock`), the Rust version with `rust-toolchain.toml`.
+
 ```sh
-pip install -r requirements.txt
-python3 -m unittest discover -s tests -v
+uv sync                                   # Python 3.14 and the locked packages in .venv
+uv run python core/build.py               # the Rust core
+uv run ruff check . && uv run ruff format --check . && uv run ty check
+cargo fmt --manifest-path core/Cargo.toml --all --check
+cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
+uv run python -m unittest discover -s tests -v
 for f in web/app.js web/ui/*.js web/i18n/*.js; do node --check "$f"; done
 ```
 

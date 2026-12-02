@@ -1,14 +1,15 @@
 """Endpoints that talk to Nightscout directly: profile sync, connection test, current glucose."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app import episodes, glucose
 from app.common import local_day_range, local_zone, parse_instant
-from app.ingestion import nightscout, sync as ingestion_sync
-from app.store import config
 from app.i18n import tr
-
+from app.ingestion import nightscout
+from app.ingestion import sync as ingestion_sync
+from app.store import config
 
 
 def sync_profile(payload: dict) -> dict:
@@ -17,10 +18,15 @@ def sync_profile(payload: dict) -> dict:
     profile_sync = config.profile_sync_status()
     profile = settings.get("nightscout_profile")
     return {
-        "version": version, "settings": settings, "profile": profile,
+        "version": version,
+        "settings": settings,
+        "profile": profile,
         "profile_sync_at": profile_sync["synced_at"],
-        "message": (tr("Nightscout-Profil synchronisiert") if profile else
-                    tr("Nightscout hat kein Korrekturfaktor-Profil geliefert")),
+        "message": (
+            tr("Nightscout-Profil synchronisiert")
+            if profile
+            else tr("Nightscout hat kein Korrekturfaktor-Profil geliefert")
+        ),
     }
 
 
@@ -47,11 +53,14 @@ def current_glucose() -> dict:
     profile_sync = config.profile_sync_status()
     synced_at = profile_sync["synced_at"]
     attempted_at = profile_sync["attempted_at"]
-    profile_current = (profile_current and bool(synced_at) and
-                       (not attempted_at or parse_instant(synced_at) >= parse_instant(attempted_at)))
+    profile_current = (
+        profile_current
+        and bool(synced_at)
+        and (not attempted_at or parse_instant(synced_at) >= parse_instant(attempted_at))
+    )
     if not profile_current:
         settings["target_schedule"] = []
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     raw = nightscout.fetch_recent_glucose(now)
     entries = episodes.normalize_entries(raw)
     return glucose.current_status(entries, settings, now)

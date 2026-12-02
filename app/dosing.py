@@ -1,9 +1,11 @@
 """Transparent carbohydrate and current-glucose arithmetic for the diary."""
+
 from __future__ import annotations
 
-from app import core
 from datetime import datetime
 from decimal import Decimal
+
+from app import core
 
 
 def half_units(units: Decimal) -> Decimal:
@@ -11,12 +13,21 @@ def half_units(units: Decimal) -> Decimal:
     return core.call("dosing.half_units", units=units)
 
 
-def suggest(carbs: object, settings: dict, entries: list[dict],
-            treatments: list[dict], now: datetime | None = None,
-            activity_change: object = 0, units_per_ke: Decimal | None = None,
-            auto_units_per_ke: Decimal | None = None, auto_surcharge_mgdl: Decimal | None = None,
-            surcharge_share=None, on_board: dict | None = None,
-            finger: list[dict] | None = None, hold_rise: bool = False) -> dict:
+def suggest(
+    carbs: object,
+    settings: dict,
+    entries: list[dict],
+    treatments: list[dict],
+    now: datetime | None = None,
+    activity_change: object = 0,
+    units_per_ke: Decimal | None = None,
+    auto_units_per_ke: Decimal | None = None,
+    auto_surcharge_mgdl: Decimal | None = None,
+    surcharge_share=None,
+    on_board: dict | None = None,
+    finger: list[dict] | None = None,
+    hold_rise: bool = False,
+) -> dict:
     """activity_change is a signed, user-estimated BG change in mg/dL from sport
     (negative lowers BG and therefore the dose; positive, e.g. adrenaline, raises it).
     units_per_ke replaces Nightscout's current I:C, e.g. with the breakfast factor of the day type.
@@ -40,4 +51,17 @@ def suggest(carbs: object, settings: dict, entries: list[dict],
     now = core.now_or(now)
     return core.call(
         "dosing.suggest",
-        carbs=carbs, settings=settings, entries=entries, treatments=treatments, now=now, activity_change=activity_change, units_per_ke=units_per_ke, auto_units_per_ke=auto_units_per_ke, auto_surcharge_mgdl=auto_surcharge_mgdl, surcharge_share=surcharge_share, on_board=on_board, finger=finger, hold_rise=hold_rise)
+        carbs=carbs,
+        settings=settings,
+        entries=entries,
+        treatments=treatments,
+        now=now,
+        activity_change=activity_change,
+        units_per_ke=units_per_ke,
+        auto_units_per_ke=auto_units_per_ke,
+        auto_surcharge_mgdl=auto_surcharge_mgdl,
+        surcharge_share=surcharge_share,
+        on_board=on_board,
+        finger=finger,
+        hold_rise=hold_rise,
+    )

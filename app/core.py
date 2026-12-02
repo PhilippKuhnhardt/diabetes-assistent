@@ -9,11 +9,12 @@ core_types.json lists per function and JSON path which values are Decimal, datet
 
 Build the extension with `python3 core/build.py` (it copies the library to app/diabetes_core.abi3.so).
 """
+
 from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -40,8 +41,9 @@ def encode(value):
     if isinstance(value, timedelta):
         return value.total_seconds()
     if isinstance(value, dict):
-        return {"|".join(map(str, key)) if isinstance(key, tuple) else str(key): encode(item)
-                for key, item in value.items()}
+        return {
+            "|".join(map(str, key)) if isinstance(key, tuple) else str(key): encode(item) for key, item in value.items()
+        }
     if isinstance(value, (list, tuple, set, frozenset)):
         return [encode(item) for item in value]
     if callable(value):
@@ -96,10 +98,16 @@ def context() -> str:
     global _context, _context_json
     from app import i18n, insulin
     from app.store import timezones
+
     current = (i18n.LANGUAGE, insulin.ACTIVE.key, timezones.switches())
     if current != _context:
-        _context_json = json.dumps({"language": current[0], "insulin": current[1],
-                                    "switches": [[at.isoformat(), zone] for at, zone in current[2]]})
+        _context_json = json.dumps(
+            {
+                "language": current[0],
+                "insulin": current[1],
+                "switches": [[at.isoformat(), zone] for at, zone in current[2]],
+            }
+        )
         _context = current
     return _context_json
 
@@ -111,7 +119,7 @@ def call(name: str, **args):
 
 
 def now_or(now: datetime | None) -> datetime:
-    return now if now is not None else datetime.now(timezone.utc)
+    return now if now is not None else datetime.now(UTC)
 
 
 def update_in_place(items: list[dict], updated: list[dict]) -> None:
@@ -131,8 +139,19 @@ def share_value(surcharge_share, carbs):
     return surcharge_share(grams) if grams.is_finite() and grams > 0 else None
 
 
-def sources(*, treatments, now, settings, carb_factor, surcharge_mgdl, keep_all, sport_overrides,
-            fat_surcharge_mgdl, scale, sport_minutes_overrides) -> dict:
+def sources(
+    *,
+    treatments,
+    now,
+    settings,
+    carb_factor,
+    surcharge_mgdl,
+    keep_all,
+    sport_overrides,
+    fat_surcharge_mgdl,
+    scale,
+    sport_minutes_overrides,
+) -> dict:
     """on_board.sources with its callables as data: the IE/KE per carb entry time and the place factor per
     treatment."""
     carbs = []
@@ -143,7 +162,16 @@ def sources(*, treatments, now, settings, carb_factor, surcharge_mgdl, keep_all,
             continue
         if grams > 0:
             carbs.append([item["at"], carb_factor(item["at"])])
-    return call("on_board.sources", treatments=treatments, now=now, settings=settings, carb_factors=carbs,
-                scales=[scale(item) for item in treatments] if scale else None, surcharge_mgdl=surcharge_mgdl,
-                keep_all=keep_all, sport_overrides=sport_overrides, fat_surcharge_mgdl=fat_surcharge_mgdl,
-                sport_minutes_overrides=sport_minutes_overrides)
+    return call(
+        "on_board.sources",
+        treatments=treatments,
+        now=now,
+        settings=settings,
+        carb_factors=carbs,
+        scales=[scale(item) for item in treatments] if scale else None,
+        surcharge_mgdl=surcharge_mgdl,
+        keep_all=keep_all,
+        sport_overrides=sport_overrides,
+        fat_surcharge_mgdl=fat_surcharge_mgdl,
+        sport_minutes_overrides=sport_minutes_overrides,
+    )
