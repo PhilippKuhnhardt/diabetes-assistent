@@ -887,7 +887,7 @@ export function EntryForm({
   const preview = current(f);
   const help = doseHelp(f);
   const meal = f.kind === "meal";
-  const choice = meal && help?.surcharge_choice ? help.surcharge_choice : null;
+  const choice = meal && typeof help?.surcharge_choice === "object" ? help.surcharge_choice : null;
   const assignment = meal ? preview?.assignment : null;
   const close = assignment?.close;
   const split = meal ? preview?.split : null;

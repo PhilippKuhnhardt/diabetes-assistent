@@ -16,7 +16,7 @@ use crate::fpe;
 use crate::model::{
     AutoMethod, DayType, Instant, MealKind, Reading, Settings, Treatment, decimal_of,
 };
-use crate::on_board::{self, SourceOptions, Summary};
+use crate::on_board::{self, OnBoard, SourceOptions};
 use crate::split;
 use crate::stats;
 use chrono::{Datelike, Duration, NaiveDate};
@@ -483,7 +483,7 @@ pub struct OnBoardView {
 #[derive(Clone, Debug, Serialize)]
 pub struct DoseHelp {
     #[serde(flatten)]
-    pub suggestion: dosing::Suggestion,
+    pub suggestion: dosing::DoseSuggestion,
     /// Only without carbs (absent with carbs): the ends of what was right after recent meals, null without them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub correction_scale: Option<Option<correction_scale::Scale>>,
@@ -599,7 +599,7 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
         .and_then(|id| factors.scales.get(&id));
     let place_scale = place.and_then(|(_, s)| s.scale).unwrap_or(Decimal::ONE);
     let treatments = &snapshot.treatments;
-    let active: Option<Summary> = factors
+    let active: Option<OnBoard> = factors
         .sources()
         .ok()
         .map(|found| on_board::summary(&found, now));
@@ -726,8 +726,8 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
 }
 
 fn on_board_view(
-    active: &Summary,
-    result: &dosing::Suggestion,
+    active: &OnBoard,
+    result: &dosing::DoseSuggestion,
     split_plan: Option<SplitPlanView>,
 ) -> OnBoardView {
     let e = &active.effects;

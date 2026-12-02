@@ -594,7 +594,7 @@ pub struct SportLeft {
 
 /// The "Wirkt noch" summary: current effects plus when each side has finished acting.
 #[derive(Clone, Debug, Serialize)]
-pub struct Summary {
+pub struct OnBoard {
     #[serde(flatten)]
     pub effects: Effects,
     pub lowering_until: Option<Instant>,
@@ -606,10 +606,10 @@ pub struct Summary {
     pub sports: Vec<SportLeft>,
 }
 
-pub fn summary(found: &Found, now: Instant) -> Summary {
+pub fn summary(found: &Found, now: Instant) -> OnBoard {
     let lowering_until = until(found, now, |e| e.lowering_mgdl);
     let raising_until = until(found, now, |e| e.raising_mgdl);
-    Summary {
+    OnBoard {
         effects: effects_at(found, now, None),
         lowering_until,
         raising_until,
@@ -646,7 +646,7 @@ pub fn summary(found: &Found, now: Instant) -> Summary {
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub struct TimelineRow {
+pub struct EffectStep {
     pub at: Instant,
     pub glucose_mgdl: Option<Decimal>,
     pub model_mgdl: Option<Decimal>,
@@ -663,7 +663,7 @@ pub fn timeline(
     start: Instant,
     end: Instant,
     horizon: Duration,
-) -> Vec<TimelineRow> {
+) -> Vec<EffectStep> {
     let glucose = Interpolator::new(entries, 15);
     let step = Duration::minutes(STEP_MINUTES);
     let per_hour = Decimal::from(60 / STEP_MINUTES);
@@ -678,7 +678,7 @@ pub fn timeline(
             earlier - (before.lowering_mgdl - now.lowering_mgdl)
                 + (before.raising_mgdl - now.raising_mgdl)
         });
-        rows.push(TimelineRow {
+        rows.push(EffectStep {
             at: moment,
             glucose_mgdl: glucose.value(moment),
             model_mgdl: model,
