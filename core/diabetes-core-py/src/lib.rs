@@ -14,14 +14,18 @@ use pyo3::prelude::*;
 fn call(py: Python<'_>, name: &str, args: &str, context: &str) -> PyResult<String> {
     let outcome = py.detach(|| {
         std::panic::catch_unwind(|| {
-            let args: serde_json::Value = serde_json::from_str(args).map_err(|error| core_lib::CoreError::Value(error.to_string()))?;
-            let context: serde_json::Value = serde_json::from_str(context).map_err(|error| core_lib::CoreError::Value(error.to_string()))?;
+            let args: serde_json::Value = serde_json::from_str(args)
+                .map_err(|error| core_lib::CoreError::Value(error.to_string()))?;
+            let context: serde_json::Value = serde_json::from_str(context)
+                .map_err(|error| core_lib::CoreError::Value(error.to_string()))?;
             let context = core_lib::context::Context::from_value(&context)?;
             core_lib::api::call(name, &args, &context).map(|value| value.to_string())
         })
     });
     let outcome = outcome.map_err(|panic| {
-        let message = panic.downcast_ref::<String>().cloned()
+        let message = panic
+            .downcast_ref::<String>()
+            .cloned()
             .or_else(|| panic.downcast_ref::<&str>().map(|text| text.to_string()))
             .unwrap_or_else(|| "panic".to_string());
         PyRuntimeError::new_err(format!("calculation core failed in {name}: {message}"))

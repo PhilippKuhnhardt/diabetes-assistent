@@ -23,7 +23,11 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             core/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('core/Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Rust formatting
+        run: cargo fmt --manifest-path core/Cargo.toml --all --check
+      - name: Rust lints
+        run: cargo clippy --locked --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
       - name: Build the Rust calculation core
         run: python core/build.py
       - name: Rust unit tests

@@ -9,11 +9,11 @@ use crate::context::tr;
 use crate::model::decimal_of;
 use crate::stats;
 use chrono::{Duration, NaiveDate};
-use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
 use rust_decimal_macros::dec;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 /// The usual factor of a meal kind: the median of its valid meals in this many days before the meal.
 pub const REFERENCE_DAYS: i64 = 30;
@@ -36,7 +36,9 @@ fn text<'a>(row: &'a Row, key: &str) -> &'a str {
 }
 
 fn excluded(row: &Row) -> bool {
-    row.get("excluded").and_then(Value::as_bool).unwrap_or(false)
+    row.get("excluded")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 fn median(values: &[Decimal]) -> Option<Decimal> {
@@ -57,7 +59,12 @@ fn whole(value: Decimal) -> i64 {
 
 /// Carbs a new entry of the dish starts with: the median of its last entries (oldest first).
 pub fn typical_carbs(carbs: &[Option<Decimal>]) -> Option<i64> {
-    let positive: Vec<Decimal> = carbs.iter().flatten().copied().filter(|v| v.is_sign_positive() && !v.is_zero()).collect();
+    let positive: Vec<Decimal> = carbs
+        .iter()
+        .flatten()
+        .copied()
+        .filter(|v| v.is_sign_positive() && !v.is_zero())
+        .collect();
     let recent = &positive[positive.len().saturating_sub(TYPICAL_ENTRIES)..];
     median(recent).map(whole)
 }
@@ -68,11 +75,17 @@ pub fn reference_factor(meals: &[Row], meal: &Row) -> Option<Decimal> {
     let day = text(meal, "day");
     let first = NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()? - Duration::days(REFERENCE_DAYS);
     let first = first.to_string();
-    let values: Vec<Decimal> = meals.iter()
+    let values: Vec<Decimal> = meals
+        .iter()
         .filter(|other| other.get("meal") == meal.get("meal") && !excluded(other))
         .filter(|other| first.as_str() <= text(other, "day") && text(other, "day") < day)
-        .filter_map(|other| number(other.get("factor"))).collect();
-    if values.len() >= REFERENCE_MIN_MEALS { median(&values) } else { None }
+        .filter_map(|other| number(other.get("factor")))
+        .collect();
+    if values.len() >= REFERENCE_MIN_MEALS {
+        median(&values)
+    } else {
+        None
+    }
 }
 
 /// The main meal with the usual factor of its kind then and its ratio to it.
@@ -80,15 +93,24 @@ pub fn with_ratio(meals: &[Row], meal: &Row) -> Row {
     let reference = reference_factor(meals, meal).filter(|r| !r.is_zero());
     let factor = number(meal.get("factor")).filter(|_| !excluded(meal));
     let mut row = meal.clone();
-    row.insert("reference_factor".into(), json!(reference.map(|r| round_to(r, 3))));
-    row.insert("ratio".into(), json!(factor.zip(reference).map(|(f, r)| round_to(f / r, 3))));
+    row.insert(
+        "reference_factor".into(),
+        json!(reference.map(|r| round_to(r, 3))),
+    );
+    row.insert(
+        "ratio".into(),
+        json!(factor.zip(reference).map(|(f, r)| round_to(f / r, 3))),
+    );
     row
 }
 
 /// The dish's main meals, oldest first, each with the usual factor then and its ratio to it.
 pub fn history(meals: &[Row], dish_id: i64) -> Vec<Row> {
-    let mut own: Vec<Row> = meals.iter().filter(|meal| meal.get("dish_id").and_then(Value::as_i64) == Some(dish_id))
-        .map(|meal| with_ratio(meals, meal)).collect();
+    let mut own: Vec<Row> = meals
+        .iter()
+        .filter(|meal| meal.get("dish_id").and_then(Value::as_i64) == Some(dish_id))
+        .map(|meal| with_ratio(meals, meal))
+        .collect();
     own.sort_by(|a, b| text(a, "at").cmp(text(b, "at")));
     own
 }
@@ -101,7 +123,10 @@ fn spread(values: &[Decimal]) -> (Decimal, Decimal) {
     if n < 4 {
         return (ordered[0], ordered[n - 1]);
     }
-    (stats::quartile(&ordered, dec!(0.25)), stats::quartile(&ordered, dec!(0.75)))
+    (
+        stats::quartile(&ordered, dec!(0.25)),
+        stats::quartile(&ordered, dec!(0.75)),
+    )
 }
 
 /// How a dish turned out over its main meals.
@@ -126,11 +151,21 @@ pub struct Outcome {
 /// How a dish turned out over its main meals (history rows): how many, the ratio to the usual factor with
 /// its spread, and the carbs the typical entry behaved like.
 pub fn outcome(rows: &[Row], typical: Option<i64>) -> Outcome {
-    let ratios: Vec<Decimal> = rows.iter().filter_map(|row| number(row.get("ratio"))).collect();
-    let valid = |key: &str| -> Vec<Decimal> { rows.iter().filter(|row| !excluded(row)).filter_map(|row| number(row.get(key))).collect() };
+    let ratios: Vec<Decimal> = rows
+        .iter()
+        .filter_map(|row| number(row.get("ratio")))
+        .collect();
+    let valid = |key: &str| -> Vec<Decimal> {
+        rows.iter()
+            .filter(|row| !excluded(row))
+            .filter_map(|row| number(row.get(key)))
+            .collect()
+    };
     let mut result = Outcome {
-        meals: rows.len(), valid: ratios.len(),
-        delta_mgdl: median(&valid("delta_mgdl")).map(whole), end_mgdl: median(&valid("g_end_mgdl")).map(whole),
+        meals: rows.len(),
+        valid: ratios.len(),
+        delta_mgdl: median(&valid("delta_mgdl")).map(whole),
+        end_mgdl: median(&valid("g_end_mgdl")).map(whole),
         ..Outcome::default()
     };
     if ratios.len() >= RATIO_MIN_MEALS {
@@ -151,19 +186,43 @@ pub fn outcome(rows: &[Row], typical: Option<i64>) -> Outcome {
 
 /// One line on a dish for the entry form and the catalogue.
 pub fn hint(count: usize, typical: Option<i64>, result: Option<&Outcome>) -> String {
-    let mut parts = vec![if count > 0 { tr("{count}× eingetragen", &[("count", count.to_string())]) } else { tr("noch nie eingetragen", &[]) }];
+    let mut parts = vec![if count > 0 {
+        tr("{count}× eingetragen", &[("count", count.to_string())])
+    } else {
+        tr("noch nie eingetragen", &[])
+    }];
     let typical = typical.filter(|t| *t != 0);
     if let Some(grams) = typical {
         parts.push(tr("meist {grams} g", &[("grams", grams.to_string())]));
     }
     if let Some((result, ratio)) = result.and_then(|r| r.ratio.map(|ratio| (r, ratio))) {
         let percent = whole((ratio - Decimal::ONE) * dec!(100));
-        let need = if percent.abs() < 5 { tr("wie üblich", &[]) }
-            else if percent > 0 { tr("{percent} % mehr Insulin als üblich", &[("percent", percent.abs().to_string())]) }
-            else { tr("{percent} % weniger Insulin als üblich", &[("percent", percent.abs().to_string())]) };
-        let mut line = tr("brauchte {need} ({count} Mahlzeiten)", &[("need", need), ("count", result.valid.to_string())]);
-        if let Some((low, high)) = result.effective_low.zip(result.effective_high).filter(|_| typical.is_some() && percent.abs() >= 5) {
-            line += &tr(", verhielt sich wie {low}–{high} g", &[("low", low.to_string()), ("high", high.to_string())]);
+        let need = if percent.abs() < 5 {
+            tr("wie üblich", &[])
+        } else if percent > 0 {
+            tr(
+                "{percent} % mehr Insulin als üblich",
+                &[("percent", percent.abs().to_string())],
+            )
+        } else {
+            tr(
+                "{percent} % weniger Insulin als üblich",
+                &[("percent", percent.abs().to_string())],
+            )
+        };
+        let mut line = tr(
+            "brauchte {need} ({count} Mahlzeiten)",
+            &[("need", need), ("count", result.valid.to_string())],
+        );
+        if let Some((low, high)) = result
+            .effective_low
+            .zip(result.effective_high)
+            .filter(|_| typical.is_some() && percent.abs() >= 5)
+        {
+            line += &tr(
+                ", verhielt sich wie {low}–{high} g",
+                &[("low", low.to_string()), ("high", high.to_string())],
+            );
         }
         parts.push(line);
     }
@@ -187,22 +246,43 @@ pub struct CatalogueRow {
 /// The catalogue's numbers for every dish: entries, typical carbs, outcome, hint and its latest main meals
 /// (newest first), in the order of `dish_ids`. `records` are the dish records oldest first (dish_id, carbs_g, at).
 pub fn catalogue(meals: &[Row], dish_ids: &[i64], records: &[Row]) -> Vec<CatalogueRow> {
-    dish_ids.iter().map(|id| {
-        let own: Vec<&Row> = records.iter().filter(|record| record.get("dish_id").and_then(Value::as_i64) == Some(*id)).collect();
-        let typical = typical_carbs(&own.iter().map(|record| number(record.get("carbs_g"))).collect::<Vec<_>>());
-        let history = history(meals, *id);
-        let outcome = outcome(&history, typical);
-        CatalogueRow {
-            id: *id,
-            count: own.len(),
-            typical_carbs: typical,
-            last_at: own.last().and_then(|record| record.get("at")).cloned().unwrap_or(Value::Null),
-            hint: hint(own.len(), typical, Some(&outcome)),
-            outcome,
-            history: history[history.len().saturating_sub(HISTORY_ROWS)..].iter().rev()
-                .map(|row| { let mut row = row.clone(); row.remove("dish_id"); row }).collect(),
-        }
-    }).collect()
+    dish_ids
+        .iter()
+        .map(|id| {
+            let own: Vec<&Row> = records
+                .iter()
+                .filter(|record| record.get("dish_id").and_then(Value::as_i64) == Some(*id))
+                .collect();
+            let typical = typical_carbs(
+                &own.iter()
+                    .map(|record| number(record.get("carbs_g")))
+                    .collect::<Vec<_>>(),
+            );
+            let history = history(meals, *id);
+            let outcome = outcome(&history, typical);
+            CatalogueRow {
+                id: *id,
+                count: own.len(),
+                typical_carbs: typical,
+                last_at: own
+                    .last()
+                    .and_then(|record| record.get("at"))
+                    .cloned()
+                    .unwrap_or(Value::Null),
+                hint: hint(own.len(), typical, Some(&outcome)),
+                outcome,
+                history: history[history.len().saturating_sub(HISTORY_ROWS)..]
+                    .iter()
+                    .rev()
+                    .map(|row| {
+                        let mut row = row.clone();
+                        row.remove("dish_id");
+                        row
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -215,17 +295,41 @@ mod tests {
 
     #[test]
     fn a_dish_that_needed_more_insulin_behaved_like_more_carbs() {
-        let rows: Vec<Row> = ["1.1", "1.2", "1.3"].iter().map(|ratio| row(json!({"ratio": ratio, "delta_mgdl": 10, "g_end_mgdl": 120}))).collect();
+        let rows: Vec<Row> = ["1.1", "1.2", "1.3"]
+            .iter()
+            .map(|ratio| row(json!({"ratio": ratio, "delta_mgdl": 10, "g_end_mgdl": 120})))
+            .collect();
         let result = outcome(&rows, Some(50));
-        assert_eq!((result.ratio, result.ratio_low, result.ratio_high), (Some(dec!(1.2)), Some(dec!(1.1)), Some(dec!(1.3))));
-        assert_eq!((result.effective_carbs, result.effective_low, result.effective_high), (Some(60), Some(55), Some(65)));
-        assert_eq!(hint(3, Some(50), Some(&result)),
-                   "3× eingetragen, meist 50 g, brauchte 20 % mehr Insulin als üblich (3 Mahlzeiten), verhielt sich wie 55–65 g");
+        assert_eq!(
+            (result.ratio, result.ratio_low, result.ratio_high),
+            (Some(dec!(1.2)), Some(dec!(1.1)), Some(dec!(1.3)))
+        );
+        assert_eq!(
+            (
+                result.effective_carbs,
+                result.effective_low,
+                result.effective_high
+            ),
+            (Some(60), Some(55), Some(65))
+        );
+        assert_eq!(
+            hint(3, Some(50), Some(&result)),
+            "3× eingetragen, meist 50 g, brauchte 20 % mehr Insulin als üblich (3 Mahlzeiten), verhielt sich wie 55–65 g"
+        );
     }
 
     #[test]
     fn typical_carbs_are_the_median_of_the_last_five_positive_entries() {
-        let carbs = [Some(dec!(200)), Some(dec!(40)), None, Some(dec!(0)), Some(dec!(50)), Some(dec!(60)), Some(dec!(45)), Some(dec!(55))];
+        let carbs = [
+            Some(dec!(200)),
+            Some(dec!(40)),
+            None,
+            Some(dec!(0)),
+            Some(dec!(50)),
+            Some(dec!(60)),
+            Some(dec!(45)),
+            Some(dec!(55)),
+        ];
         assert_eq!(typical_carbs(&carbs), Some(50));
         assert_eq!(typical_carbs(&[Some(dec!(2.5))]), Some(2));
         assert_eq!(typical_carbs(&[]), None);

@@ -21,7 +21,10 @@ pub fn py_iso<S: serde::Serializer>(at: &Instant, serializer: S) -> Result<S::Ok
 }
 
 /// The same for an optional instant: null when absent.
-pub fn py_iso_opt<S: serde::Serializer>(at: &Option<Instant>, serializer: S) -> Result<S::Ok, S::Error> {
+pub fn py_iso_opt<S: serde::Serializer>(
+    at: &Option<Instant>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
     match at {
         Some(at) => serializer.serialize_str(&iso(at)),
         None => serializer.serialize_none(),
@@ -43,13 +46,19 @@ impl<T: serde::Serialize> serde::Serialize for Py<T> {
 /// profile is passed through as Nightscout wrote it.
 pub fn python_instants(value: &mut Value) {
     match value {
-        Value::String(text) if text.len() >= 20 && text.ends_with('Z') && text.as_bytes().get(10) == Some(&b'T') => {
+        Value::String(text)
+            if text.len() >= 20
+                && text.ends_with('Z')
+                && text.as_bytes().get(10) == Some(&b'T') =>
+        {
             if let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(text) {
                 *text = iso(&parsed.with_timezone(&chrono::Utc));
             }
         }
         Value::Array(items) => items.iter_mut().for_each(python_instants),
-        Value::Object(map) => map.iter_mut().filter(|(key, _)| key.as_str() != "nightscout_profile")
+        Value::Object(map) => map
+            .iter_mut()
+            .filter(|(key, _)| key.as_str() != "nightscout_profile")
             .for_each(|(_, item)| python_instants(item)),
         _ => {}
     }
@@ -85,13 +94,26 @@ mod tests {
         assert_eq!(iso(&at), "2026-11-27T08:15:00+00:00");
         let mut value = json!({"at": "2026-11-27T08:15:00.250Z", "nightscout_profile": {"at": "2026-11-27T08:15:00Z"}});
         python_instants(&mut value);
-        assert_eq!(value, json!({"at": "2026-11-27T08:15:00.250000+00:00", "nightscout_profile": {"at": "2026-11-27T08:15:00Z"}}));
+        assert_eq!(
+            value,
+            json!({"at": "2026-11-27T08:15:00.250000+00:00", "nightscout_profile": {"at": "2026-11-27T08:15:00Z"}})
+        );
     }
 
     #[test]
     fn truthiness_follows_python() {
-        for (value, set) in [(json!(null), false), (json!(0), false), (json!(0.0), false), (json!(""), false), (json!([]), false),
-                             (json!({}), false), (json!(false), false), (json!(1), true), (json!("x"), true), (json!([0]), true)] {
+        for (value, set) in [
+            (json!(null), false),
+            (json!(0), false),
+            (json!(0.0), false),
+            (json!(""), false),
+            (json!([]), false),
+            (json!({}), false),
+            (json!(false), false),
+            (json!(1), true),
+            (json!("x"), true),
+            (json!([0]), true),
+        ] {
             assert_eq!(truthy(&value), set, "{value}");
         }
     }

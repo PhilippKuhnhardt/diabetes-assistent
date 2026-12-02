@@ -6,17 +6,19 @@
 //! calendar day). The Automatik, the place factor, "Wirkt noch", the split plan and the dose options
 //! are computed here exactly as on the server.
 
-use crate::calculation::{schedule_value_at, ScheduleKey};
+use crate::Res;
+use crate::calculation::{ScheduleKey, schedule_value_at};
 use crate::context::local_zone;
 use crate::correction_scale;
 use crate::dosing::{self, DoseOptions, Finger};
 use crate::forecast::{self, MealKey, MealPoint, PlaceScale};
 use crate::fpe;
-use crate::model::{decimal_of, AutoMethod, DayType, Instant, MealKind, Reading, Settings, Treatment};
+use crate::model::{
+    AutoMethod, DayType, Instant, MealKind, Reading, Settings, Treatment, decimal_of,
+};
 use crate::on_board::{self, SourceOptions, Summary};
 use crate::split;
 use crate::stats;
-use crate::Res;
 use chrono::{Datelike, Duration, NaiveDate};
 use rust_decimal::Decimal;
 use rust_decimal_macros::dec;
@@ -76,31 +78,57 @@ pub struct Snapshot {
 }
 
 pub fn in_vacation(day: NaiveDate, periods: &[VacationPeriod]) -> bool {
-    periods.iter().any(|p| p.start_day <= day && p.end_day.is_none_or(|end| day <= end))
+    periods
+        .iter()
+        .any(|p| p.start_day <= day && p.end_day.is_none_or(|end| day <= end))
 }
 
 /// (day type, source): a manual choice wins, then vacation, then Mon–Fri work; (None, "off") while off.
-pub fn day_type_for(day: NaiveDate, overrides: Option<&HashMap<NaiveDate, DayType>>, periods: &[VacationPeriod]) -> (Option<DayType>, &'static str) {
-    let Some(overrides) = overrides else { return (None, "off") };
+pub fn day_type_for(
+    day: NaiveDate,
+    overrides: Option<&HashMap<NaiveDate, DayType>>,
+    periods: &[VacationPeriod],
+) -> (Option<DayType>, &'static str) {
+    let Some(overrides) = overrides else {
+        return (None, "off");
+    };
     if let Some(kind) = overrides.get(&day) {
         return (Some(*kind), "manual");
     }
     if in_vacation(day, periods) {
         return (Some(DayType::Free), "vacation");
     }
-    (Some(if day.weekday().number_from_monday() >= 6 { DayType::Free } else { DayType::Work }), "weekday")
+    (
+        Some(if day.weekday().number_from_monday() >= 6 {
+            DayType::Free
+        } else {
+            DayType::Work
+        }),
+        "weekday",
+    )
 }
 
 /// (calendar day, day as the Automatik counts it) from today back over days_back days, newest
 /// first: outside a vacation, "separate" and "vacation_only" skip vacation days and move the days
 /// before them up; during one, "vacation_only" counts only vacation days.
-pub fn counted_days(today: NaiveDate, days_back: i64, periods: &[VacationPeriod], mode: &str) -> Vec<(NaiveDate, NaiveDate)> {
-    let calendar: Vec<NaiveDate> = (0..=days_back).map(|offset| today - Duration::days(offset)).collect();
+pub fn counted_days(
+    today: NaiveDate,
+    days_back: i64,
+    periods: &[VacationPeriod],
+    mode: &str,
+) -> Vec<(NaiveDate, NaiveDate)> {
+    let calendar: Vec<NaiveDate> = (0..=days_back)
+        .map(|offset| today - Duration::days(offset))
+        .collect();
     if !matches!(mode, "separate" | "vacation_only") || periods.is_empty() {
         return calendar.into_iter().map(|day| (day, day)).collect();
     }
     if in_vacation(today, periods) {
-        return calendar.into_iter().filter(|day| mode != "vacation_only" || in_vacation(*day, periods)).map(|day| (day, day)).collect();
+        return calendar
+            .into_iter()
+            .filter(|day| mode != "vacation_only" || in_vacation(*day, periods))
+            .map(|day| (day, day))
+            .collect();
     }
     let mut result = Vec::new();
     let mut offset = 0;
@@ -116,7 +144,9 @@ pub fn counted_days(today: NaiveDate, days_back: i64, periods: &[VacationPeriod]
 
 impl Snapshot {
     fn mode(&self) -> &str {
-        self.auto_vacation.as_deref().unwrap_or(DEFAULT_AUTO_VACATION)
+        self.auto_vacation
+            .as_deref()
+            .unwrap_or(DEFAULT_AUTO_VACATION)
     }
 
     fn real_day(point: &MealPoint) -> NaiveDate {
@@ -128,24 +158,48 @@ impl Snapshot {
         let days = counted_days(today, days_back, &self.vacation_periods, self.mode());
         let mut result = Vec::new();
         for (real, counted) in days {
-            for point in self.meal_points.iter().filter(|p| Self::real_day(p) == real) {
-                result.push(MealPoint { day: counted, real_day: Some(real), ..point.clone() });
+            for point in self
+                .meal_points
+                .iter()
+                .filter(|p| Self::real_day(p) == real)
+            {
+                result.push(MealPoint {
+                    day: counted,
+                    real_day: Some(real),
+                    ..point.clone()
+                });
             }
         }
         result
     }
 
     /// factors.meal_factor_values: sorted IE/KE of one meal kind over the past 28 days.
-    fn meal_factor_values(&self, kind: MealKind, day_type: Option<DayType>, today: NaiveDate) -> Vec<Decimal> {
-        let days = counted_days(today, BREAKFAST_FACTOR_DAYS, &self.vacation_periods, self.mode());
+    fn meal_factor_values(
+        &self,
+        kind: MealKind,
+        day_type: Option<DayType>,
+        today: NaiveDate,
+    ) -> Vec<Decimal> {
+        let days = counted_days(
+            today,
+            BREAKFAST_FACTOR_DAYS,
+            &self.vacation_periods,
+            self.mode(),
+        );
         let mut values = Vec::new();
         for (real, _) in days.into_iter().skip(1) {
-            if let Some(wanted) = day_type {
-                if day_type_for(real, self.day_types.as_ref(), &self.vacation_periods).0 != Some(wanted) {
-                    continue;
-                }
+            if let Some(wanted) = day_type
+                && day_type_for(real, self.day_types.as_ref(), &self.vacation_periods).0
+                    != Some(wanted)
+            {
+                continue;
             }
-            values.extend(self.meal_points.iter().filter(|p| Self::real_day(p) == real && p.key.0 == kind).map(|p| p.value));
+            values.extend(
+                self.meal_points
+                    .iter()
+                    .filter(|p| Self::real_day(p) == real && p.key.0 == kind)
+                    .map(|p| p.value),
+            );
         }
         values.sort();
         values
@@ -158,7 +212,14 @@ fn fat_surcharge(settings: &Settings) -> Decimal {
 
 /// Surcharge of one main meal as the dose help uses it; None without the surcharge method.
 pub fn meal_surcharge_mgdl(settings: &Settings, fat: bool) -> Option<Decimal> {
-    settings.surcharge_method().then(|| settings.auto_surcharge_mgdl + if fat { fat_surcharge(settings) } else { Decimal::ZERO })
+    settings.surcharge_method().then(|| {
+        settings.auto_surcharge_mgdl
+            + if fat {
+                fat_surcharge(settings)
+            } else {
+                Decimal::ZERO
+            }
+    })
 }
 
 /// The Automatik factors of `today` as "Wirkt noch" values carb entries with them (factors.carb_factor), and
@@ -176,38 +237,108 @@ impl<'a> Factors<'a> {
     pub fn new(snapshot: &'a Snapshot) -> Factors<'a> {
         let settings = &snapshot.settings;
         let today = local_zone(&settings.timezone).local(&snapshot.now).date();
-        let day_type = day_type_for(today, snapshot.day_types.as_ref(), &snapshot.vacation_periods).0;
-        let (percentile, half_life, lookback) = (settings.auto_percentile, settings.auto_half_life_days, settings.auto_lookback_days);
+        let day_type = day_type_for(
+            today,
+            snapshot.day_types.as_ref(),
+            &snapshot.vacation_periods,
+        )
+        .0;
+        let (percentile, half_life, lookback) = (
+            settings.auto_percentile,
+            settings.auto_half_life_days,
+            settings.auto_lookback_days,
+        );
         let points = snapshot.points(today, lookback);
         let chosen: Vec<&Place> = snapshot.places.iter().filter(|p| p.adjust).collect();
-        let scales = if chosen.is_empty() { HashMap::new() } else {
+        let scales = if chosen.is_empty() {
+            HashMap::new()
+        } else {
             let place_points = snapshot.points(today, lookback + forecast::PLACE_LOOKBACK_DAYS);
-            chosen.iter().map(|place| (place.id, (place.name.clone(), forecast::place_scale(&place_points, place.id, today, percentile,
-                half_life, lookback, settings.auto_method, settings.auto_surcharge_mgdl, fat_surcharge(settings))))).collect()
+            chosen
+                .iter()
+                .map(|place| {
+                    (
+                        place.id,
+                        (
+                            place.name.clone(),
+                            forecast::place_scale(
+                                &place_points,
+                                place.id,
+                                today,
+                                percentile,
+                                half_life,
+                                lookback,
+                                settings.auto_method,
+                                settings.auto_surcharge_mgdl,
+                                fat_surcharge(settings),
+                            ),
+                        ),
+                    )
+                })
+                .collect()
         };
-        Factors { snapshot, today, day_type, points, predictions: RefCell::new(HashMap::new()), scales }
+        Factors {
+            snapshot,
+            today,
+            day_type,
+            points,
+            predictions: RefCell::new(HashMap::new()),
+            scales,
+        }
     }
 
     /// The Automatik suggestion of one meal key today.
     pub fn prediction(&self, key: &MealKey) -> forecast::Prediction {
         let settings = &self.snapshot.settings;
-        self.predictions.borrow_mut().entry(*key).or_insert_with(|| forecast::predict_method(
-            &self.points, key, self.today, settings.auto_percentile, settings.auto_half_life_days, settings.auto_lookback_days,
-            settings.auto_method, settings.auto_surcharge_mgdl, fat_surcharge(settings))).clone()
+        self.predictions
+            .borrow_mut()
+            .entry(*key)
+            .or_insert_with(|| {
+                forecast::predict_method(
+                    &self.points,
+                    key,
+                    self.today,
+                    settings.auto_percentile,
+                    settings.auto_half_life_days,
+                    settings.auto_lookback_days,
+                    settings.auto_method,
+                    settings.auto_surcharge_mgdl,
+                    fat_surcharge(settings),
+                )
+            })
+            .clone()
     }
 
     /// IE/KE that values a carb entry at `at`: the Automatik factor of its clock-time meal kind, else Nightscout's I:C.
     pub fn carb_factor(&self, at: Instant) -> Option<Decimal> {
         let settings = &self.snapshot.settings;
         let kind = MealKind::at_minute(local_zone(&settings.timezone).minute_of_day(&at), settings);
-        let key: MealKey = (kind, if kind == MealKind::Breakfast { self.day_type } else { None });
-        self.prediction(&key).units_per_ke
-            .or_else(|| schedule_value_at(at, &settings.ic_schedule, &settings.timezone, ScheduleKey::GramsPerUnit).ok().map(|ratio| dec!(10) / ratio))
+        let key: MealKey = (
+            kind,
+            if kind == MealKind::Breakfast {
+                self.day_type
+            } else {
+                None
+            },
+        );
+        self.prediction(&key).units_per_ke.or_else(|| {
+            schedule_value_at(
+                at,
+                &settings.ic_schedule,
+                &settings.timezone,
+                ScheduleKey::GramsPerUnit,
+            )
+            .ok()
+            .map(|ratio| dec!(10) / ratio)
+        })
     }
 
     /// The place factor of the place recorded for a diary entry.
     pub fn entry_scale(&self, item: &Treatment) -> Option<Decimal> {
-        let place = self.snapshot.entry_places.get(item.event_id.as_deref().unwrap_or_default())?;
+        let place = self
+            .snapshot
+            .entry_places
+            .get(item.event_id.as_deref().unwrap_or_default())?;
         self.scales.get(place).and_then(|(_, s)| s.scale)
     }
 
@@ -219,12 +350,28 @@ impl<'a> Factors<'a> {
         let entry_scale = |item: &Treatment| self.entry_scale(item);
         let options = SourceOptions {
             carb_factor: &carb_factor,
-            surcharge_mgdl: settings.surcharge_method().then_some(settings.auto_surcharge_mgdl),
-            fat_surcharge_mgdl: fat_surcharge(settings), keep_all: false,
-            sport_overrides: snapshot.sport_overrides.iter().filter_map(|(k, v)| decimal_of(v).map(|v| (k.clone(), v))).collect(),
-            sport_minutes_overrides: snapshot.sport_minutes_overrides.iter()
-                .filter_map(|(k, v)| decimal_of(v).map(|v| (k.clone(), v.trunc().try_into().unwrap_or(0)))).collect(),
-            scale: if self.scales.values().any(|(_, s)| s.scale.is_some()) { Some(&entry_scale) } else { None },
+            surcharge_mgdl: settings
+                .surcharge_method()
+                .then_some(settings.auto_surcharge_mgdl),
+            fat_surcharge_mgdl: fat_surcharge(settings),
+            keep_all: false,
+            sport_overrides: snapshot
+                .sport_overrides
+                .iter()
+                .filter_map(|(k, v)| decimal_of(v).map(|v| (k.clone(), v)))
+                .collect(),
+            sport_minutes_overrides: snapshot
+                .sport_minutes_overrides
+                .iter()
+                .filter_map(|(k, v)| {
+                    decimal_of(v).map(|v| (k.clone(), v.trunc().try_into().unwrap_or(0)))
+                })
+                .collect(),
+            scale: if self.scales.values().any(|(_, s)| s.scale.is_some()) {
+                Some(&entry_scale)
+            } else {
+                None
+            },
         };
         on_board::sources(&snapshot.treatments, snapshot.now, settings, &options)
     }
@@ -232,7 +379,11 @@ impl<'a> Factors<'a> {
 
 /// The place factor of every place switched on for it, by place id (the place settings show it).
 pub fn place_scales(snapshot: &Snapshot) -> HashMap<i64, PlaceScale> {
-    Factors::new(snapshot).scales.into_iter().map(|(id, (_, scale))| (id, scale)).collect()
+    Factors::new(snapshot)
+        .scales
+        .into_iter()
+        .map(|(id, (_, scale))| (id, scale))
+        .collect()
 }
 
 /// The second part of an open split plan and whether it fits now (split::timing).
@@ -371,7 +522,11 @@ impl DoseHelp {
     /// The normal option (to the target) with the factor the options use: IE now and where glucose likely ends.
     pub fn normal(&self) -> (Option<Decimal>, Option<Decimal>) {
         let s = &self.suggestion;
-        if self.uses_auto() { (s.auto_entry_units, s.auto_expected_glucose_mgdl) } else { (s.entry_units, s.expected_glucose_mgdl) }
+        if self.uses_auto() {
+            (s.auto_entry_units, s.auto_expected_glucose_mgdl)
+        } else {
+            (s.entry_units, s.expected_glucose_mgdl)
+        }
     }
 
     /// The correction scale of an entry without carbs.
@@ -382,7 +537,11 @@ impl DoseHelp {
     /// The carbs-only option (no correction) with the factor the options use.
     pub fn carbs_only(&self) -> (Option<Decimal>, Option<Decimal>) {
         let s = &self.suggestion;
-        if self.uses_auto() { (s.auto_carbs_entry_units, s.auto_carbs_expected_glucose_mgdl) } else { (s.carbs_entry_units, s.carbs_expected_glucose_mgdl) }
+        if self.uses_auto() {
+            (s.auto_carbs_entry_units, s.auto_carbs_expected_glucose_mgdl)
+        } else {
+            (s.carbs_entry_units, s.carbs_expected_glucose_mgdl)
+        }
     }
 }
 
@@ -393,11 +552,25 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
     let zone = local_zone(&settings.timezone);
     let today = zone.local(&now).date();
     let payload = &snapshot.payload;
-    let mut finger: Vec<Finger> = snapshot.treatments.iter().filter_map(|t| t.finger_mgdl.filter(|v| !v.is_zero()).map(|mgdl| Finger { at: t.at, mgdl })).collect();
+    let mut finger: Vec<Finger> = snapshot
+        .treatments
+        .iter()
+        .filter_map(|t| {
+            t.finger_mgdl
+                .filter(|v| !v.is_zero())
+                .map(|mgdl| Finger { at: t.at, mgdl })
+        })
+        .collect();
     if let Some(mgdl) = payload.get("finger_mgdl").and_then(decimal_of) {
         // A value typed in the entry form counts before it is saved, at the entry's time.
-        let at = payload.get("finger_at").and_then(|v| serde_json::from_value::<Instant>(v.clone()).ok()).unwrap_or(now);
-        finger.push(Finger { at: at.min(now), mgdl });
+        let at = payload
+            .get("finger_at")
+            .and_then(|v| serde_json::from_value::<Instant>(v.clone()).ok())
+            .unwrap_or(now);
+        finger.push(Finger {
+            at: at.min(now),
+            mgdl,
+        });
     }
     let periods = &snapshot.vacation_periods;
     let (day_type, day_type_source) = day_type_for(today, snapshot.day_types.as_ref(), periods);
@@ -405,79 +578,146 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
     let is_breakfast = minute < settings.breakfast_end_minute;
     let kind = MealKind::at_minute(minute, settings);
     let key: MealKey = (kind, if is_breakfast { day_type } else { None });
-    let meal_values = snapshot.meal_factor_values(kind, if is_breakfast { day_type } else { None }, today);
+    let meal_values =
+        snapshot.meal_factor_values(kind, if is_breakfast { day_type } else { None }, today);
     let breakfast_median = stats::median(&meal_values);
-    let use_factor = is_breakfast && meal_values.len() >= BREAKFAST_FACTOR_MIN_MEALS && breakfast_median.is_some_and(|m| m > Decimal::ZERO);
-    let (percentile, half_life, lookback) = (settings.auto_percentile, settings.auto_half_life_days, settings.auto_lookback_days);
+    let use_factor = is_breakfast
+        && meal_values.len() >= BREAKFAST_FACTOR_MIN_MEALS
+        && breakfast_median.is_some_and(|m| m > Decimal::ZERO);
+    let (percentile, half_life, lookback) = (
+        settings.auto_percentile,
+        settings.auto_half_life_days,
+        settings.auto_lookback_days,
+    );
     let fat_mgdl = fat_surcharge(settings);
     let factors = Factors::new(snapshot);
     let prediction = factors.prediction(&key);
     let auto_value = prediction.units_per_ke;
-    let place = payload.get("place_id").and_then(Value::as_i64).and_then(|id| factors.scales.get(&id));
+    let place = payload
+        .get("place_id")
+        .and_then(Value::as_i64)
+        .and_then(|id| factors.scales.get(&id));
     let place_scale = place.and_then(|(_, s)| s.scale).unwrap_or(Decimal::ONE);
     let treatments = &snapshot.treatments;
-    let active: Option<Summary> = factors.sources().ok().map(|found| on_board::summary(&found, now));
+    let active: Option<Summary> = factors
+        .sources()
+        .ok()
+        .map(|found| on_board::summary(&found, now));
 
     // The surcharge follows the stomach: this entry gets the share its carbs add to what is in it.
     let surcharge = settings.surcharge_method() && auto_value.is_some();
-    let carbs = payload.get("carbs").and_then(decimal_of).unwrap_or(Decimal::ZERO);
+    let carbs = payload
+        .get("carbs")
+        .and_then(decimal_of)
+        .unwrap_or(Decimal::ZERO);
     let before = on_board::stomach_grams(treatments, now);
     let added_share = forecast::surcharge_share(before + carbs) - forecast::surcharge_share(before);
     let fat = payload.get("fat_protein").and_then(Value::as_bool) == Some(true);
     let mut meal_surcharge = meal_surcharge_mgdl(settings, fat);
-    let calculated = if surcharge && meal_surcharge.is_some() { fpe::estimate(payload, settings) } else { None };
+    let calculated = if surcharge && meal_surcharge.is_some() {
+        fpe::estimate(payload, settings)
+    } else {
+        None
+    };
     let use_fpe = fpe::chosen(calculated.as_ref(), payload);
     if use_fpe {
         meal_surcharge = calculated.as_ref().map(|c| c.mgdl);
     }
     let plan = split::open_plan(treatments, now);
     let dose = DoseOptions {
-        activity_change: payload.get("activity_change_mgdl").and_then(decimal_of).unwrap_or(Decimal::ZERO),
+        activity_change: payload
+            .get("activity_change_mgdl")
+            .and_then(decimal_of)
+            .unwrap_or(Decimal::ZERO),
         units_per_ke: if use_factor { breakfast_median } else { None },
         auto_units_per_ke: auto_value.map(|v| v * place_scale),
-        auto_surcharge_mgdl: if surcharge { meal_surcharge.map(|m| m * place_scale) } else { None },
+        auto_surcharge_mgdl: if surcharge {
+            meal_surcharge.map(|m| m * place_scale)
+        } else {
+            None
+        },
         surcharge_share: Some(added_share),
-        on_board: active.as_ref().map(|a| (a.effects.lowering_mgdl, a.effects.raising_mgdl)),
-        finger, hold_rise: plan.is_some() && carbs > Decimal::ZERO,
+        on_board: active
+            .as_ref()
+            .map(|a| (a.effects.lowering_mgdl, a.effects.raising_mgdl)),
+        finger,
+        hold_rise: plan.is_some() && carbs > Decimal::ZERO,
     };
     let suggestion = dosing::suggest(carbs, settings, &snapshot.entries, treatments, now, &dose)?;
     // A correction without food also shows the ends of what was right after recent meals.
     let correction_scale = carbs.is_zero().then(|| {
-        let normal = correction_scale::Normal { forecast_mgdl: suggestion.forecast_mgdl, correction_units: suggestion.correction_units,
-            entry_units: suggestion.entry_units, isf_mgdl_per_unit: suggestion.isf_mgdl_per_unit };
+        let normal = correction_scale::Normal {
+            forecast_mgdl: suggestion.forecast_mgdl,
+            correction_units: suggestion.correction_units,
+            entry_units: suggestion.entry_units,
+            isf_mgdl_per_unit: suggestion.isf_mgdl_per_unit,
+        };
         let rise = correction_scale::meal_rise(&snapshot.entries, treatments, now);
         correction_scale::scale(&normal, rise.as_ref())
     });
     let split_plan = plan.as_ref().map(|plan| {
         let when = split::timing(plan, &snapshot.entries, settings, now);
-        SplitPlanView { meal_at: plan.meal_at, units: plan.units, due_at: plan.due_at, state: when.state, latest_at: when.latest_at }
+        SplitPlanView {
+            meal_at: plan.meal_at,
+            units: plan.units,
+            due_at: plan.due_at,
+            state: when.state,
+            latest_at: when.latest_at,
+        }
     });
-    let on_board = active.as_ref().map(|a| on_board_view(a, &suggestion, split_plan.clone()));
-    let q1 = (meal_values.len() >= forecast::MIN_MEALS).then(|| stats::quartile(&meal_values, dec!(0.25)));
+    let on_board = active
+        .as_ref()
+        .map(|a| on_board_view(a, &suggestion, split_plan.clone()));
+    let q1 = (meal_values.len() >= forecast::MIN_MEALS)
+        .then(|| stats::quartile(&meal_values, dec!(0.25)));
     let surcharge_choice = calculated.as_ref().map(|c| match c.level {
         Some(_) => SurchargeOffer::Level(false),
         None => SurchargeOffer::Choice(Box::new(SurchargeChoice {
             mode: if use_fpe { "fpe" } else { "static" },
-            static_mgdl: meal_surcharge_mgdl(settings, fat), static_fat: fat,
-            fpe: c.fpe.round_dp_with_strategy(1, rust_decimal::RoundingStrategy::MidpointNearestEven),
-            fpe_mgdl: c.mgdl, fpe_minutes: c.minutes, per_fpe_mgdl: settings.fpe_surcharge_mgdl,
+            static_mgdl: meal_surcharge_mgdl(settings, fat),
+            static_fat: fat,
+            fpe: c
+                .fpe
+                .round_dp_with_strategy(1, rust_decimal::RoundingStrategy::MidpointNearestEven),
+            fpe_mgdl: c.mgdl,
+            fpe_minutes: c.minutes,
+            per_fpe_mgdl: settings.fpe_surcharge_mgdl,
             fat_g: payload.get("fat_g").cloned().unwrap_or(Value::Null),
             protein_g: payload.get("protein_g").cloned().unwrap_or(Value::Null),
         })),
     });
     Ok(DoseHelp {
-        suggestion, correction_scale, split_plan, on_board,
-        auto_meal: kind, auto_factor_count: prediction.count, auto_method: settings.auto_method,
+        suggestion,
+        correction_scale,
+        split_plan,
+        on_board,
+        auto_meal: kind,
+        auto_factor_count: prediction.count,
+        auto_method: settings.auto_method,
         auto_fat_surcharge_mgdl: (surcharge && fat && !use_fpe).then_some(fat_mgdl),
         surcharge_levels: surcharge && meal_surcharge.is_some(),
         surcharge_choice,
-        place_factor: place.map(|(name, s)| PlaceFactorView { name: name.clone(), count: s.count, min_meals: s.min_meals, days: s.days, scale: s.scale }),
-        auto_factor_min_meals: forecast::MIN_MEALS, auto_percentile: percentile,
-        auto_half_life_days: half_life, auto_factor_days: lookback,
+        place_factor: place.map(|(name, s)| PlaceFactorView {
+            name: name.clone(),
+            count: s.count,
+            min_meals: s.min_meals,
+            days: s.days,
+            scale: s.scale,
+        }),
+        auto_factor_min_meals: forecast::MIN_MEALS,
+        auto_percentile: percentile,
+        auto_half_life_days: half_life,
+        auto_factor_days: lookback,
         auto_median_units_per_ke: breakfast_median.filter(|_| !meal_values.is_empty()),
         auto_q1_units_per_ke: q1,
-        day_type, day_type_source, breakfast: is_breakfast,
-        factor_source: if use_factor { "breakfast_day_type" } else { "nightscout" },
+        day_type,
+        day_type_source,
+        breakfast: is_breakfast,
+        factor_source: if use_factor {
+            "breakfast_day_type"
+        } else {
+            "nightscout"
+        },
         breakfast_factor_count: is_breakfast.then_some(meal_values.len()),
         breakfast_factor_days: is_breakfast.then_some(BREAKFAST_FACTOR_DAYS),
         breakfast_factor_min_meals: BREAKFAST_FACTOR_MIN_MEALS,
@@ -485,25 +725,64 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
     })
 }
 
-fn on_board_view(active: &Summary, result: &dosing::Suggestion, split_plan: Option<SplitPlanView>) -> OnBoardView {
+fn on_board_view(
+    active: &Summary,
+    result: &dosing::Suggestion,
+    split_plan: Option<SplitPlanView>,
+) -> OnBoardView {
     let e = &active.effects;
-    let expected = result.glucose_mgdl.filter(|_| result.glucose_fresh).map(|g| g - e.lowering_mgdl + e.raising_mgdl);
+    let expected = result
+        .glucose_mgdl
+        .filter(|_| result.glucose_fresh)
+        .map(|g| g - e.lowering_mgdl + e.raising_mgdl);
     let (below, above) = on_board::forecast_band(e.lowering_mgdl, e.raising_mgdl);
     OnBoardView {
-        glucose_mgdl: result.glucose_mgdl, glucose_fresh: result.glucose_fresh, glucose_source: result.glucose_source,
+        glucose_mgdl: result.glucose_mgdl,
+        glucose_fresh: result.glucose_fresh,
+        glucose_source: result.glucose_source,
         insulin_units: e.insulin_units,
-        lowering_mgdl: e.lowering_mgdl, lowering_until: active.lowering_until,
-        raising_mgdl: e.raising_mgdl, raising_until: active.raising_until,
-        carbs_mgdl: e.carbs_mgdl, surcharge_mgdl: e.surcharge_mgdl, sport_mgdl: e.sport_mgdl,
-        sports: active.sports.iter().map(|row| SportRest { at: row.session.at, end: row.session.end, kind: row.session.kind.clone(),
-            mgdl: row.session.mgdl, remaining_mgdl: row.remaining_mgdl }).collect(),
+        lowering_mgdl: e.lowering_mgdl,
+        lowering_until: active.lowering_until,
+        raising_mgdl: e.raising_mgdl,
+        raising_until: active.raising_until,
+        carbs_mgdl: e.carbs_mgdl,
+        surcharge_mgdl: e.surcharge_mgdl,
+        sport_mgdl: e.sport_mgdl,
+        sports: active
+            .sports
+            .iter()
+            .map(|row| SportRest {
+                at: row.session.at,
+                end: row.session.end,
+                kind: row.session.kind.clone(),
+                mgdl: row.session.mgdl,
+                remaining_mgdl: row.remaining_mgdl,
+            })
+            .collect(),
         carbs_remaining_g: active.carbs.iter().map(|row| row.remaining_grams).sum(),
         expected_mgdl: expected,
         expected_low_mgdl: expected.map(|x| x - below),
         expected_high_mgdl: expected.map(|x| x + above),
-        expected_at: active.settled_at, fresh_meal_at: active.fresh_meal_at,
+        expected_at: active.settled_at,
+        fresh_meal_at: active.fresh_meal_at,
         split_plan,
-        doses: active.doses.iter().map(|d| DoseRest { at: d.at, units: d.units, remaining_units: d.remaining_units }).collect(),
-        carbs: active.carbs.iter().map(|c| CarbRest { at: c.at, grams: c.grams, remaining_grams: c.remaining_grams }).collect(),
+        doses: active
+            .doses
+            .iter()
+            .map(|d| DoseRest {
+                at: d.at,
+                units: d.units,
+                remaining_units: d.remaining_units,
+            })
+            .collect(),
+        carbs: active
+            .carbs
+            .iter()
+            .map(|c| CarbRest {
+                at: c.at,
+                grams: c.grams,
+                remaining_grams: c.remaining_grams,
+            })
+            .collect(),
     }
 }

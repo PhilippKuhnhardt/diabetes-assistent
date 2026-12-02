@@ -25,8 +25,16 @@ fn zone_utc(zone: Tz, wall: NaiveDateTime, later: bool) -> NaiveDateTime {
     match zone.from_local_datetime(&wall) {
         LocalResult::Single(at) => at.naive_utc(),
         LocalResult::Ambiguous(a, b) => {
-            let (early, late) = if a.naive_utc() <= b.naive_utc() { (a, b) } else { (b, a) };
-            if later { late.naive_utc() } else { early.naive_utc() }
+            let (early, late) = if a.naive_utc() <= b.naive_utc() {
+                (a, b)
+            } else {
+                (b, a)
+            };
+            if later {
+                late.naive_utc()
+            } else {
+                early.naive_utc()
+            }
         }
         LocalResult::None => {
             let before = offset_seconds(zone, wall - Duration::hours(12));
@@ -45,8 +53,15 @@ pub struct Zone {
 impl Zone {
     pub fn new(home: &str, switches: &[(Instant, String)]) -> Zone {
         let mut zones = vec![tz(home)];
-        zones.extend(switches.iter().map(|(_, name)| tz(if name.is_empty() { home } else { name })));
-        Zone { zones, starts: switches.iter().map(|(at, _)| at.naive_utc()).collect() }
+        zones.extend(
+            switches
+                .iter()
+                .map(|(_, name)| tz(if name.is_empty() { home } else { name })),
+        );
+        Zone {
+            zones,
+            starts: switches.iter().map(|(at, _)| at.naive_utc()).collect(),
+        }
     }
 
     fn index(&self, utc: NaiveDateTime) -> usize {
@@ -73,12 +88,19 @@ impl Zone {
     fn instants(&self, wall: NaiveDateTime) -> Vec<NaiveDateTime> {
         let mut found: Vec<NaiveDateTime> = Vec::new();
         for (index, zone) in self.zones.iter().enumerate() {
-            let low = if index > 0 { Some(self.starts[index - 1]) } else { None };
+            let low = if index > 0 {
+                Some(self.starts[index - 1])
+            } else {
+                None
+            };
             let high = self.starts.get(index).copied();
             for later in [false, true] {
                 let utc = zone_utc(*zone, wall, later);
-                if low.is_none_or(|low| utc >= low) && high.is_none_or(|high| utc < high)
-                    && wall_of(*zone, utc) == wall && !found.contains(&utc) {
+                if low.is_none_or(|low| utc >= low)
+                    && high.is_none_or(|high| utc < high)
+                    && wall_of(*zone, utc) == wall
+                    && !found.contains(&utc)
+                {
                     found.push(utc);
                 }
             }
@@ -94,9 +116,16 @@ impl Zone {
         } else if let Some(first) = self.instants(wall).first() {
             *first
         } else {
-            self.starts.iter().enumerate()
-                .find(|(index, start)| wall_of(self.zones[*index], **start) <= wall && wall < wall_of(self.zones[index + 1], **start))
-                .map(|(index, start)| wall - Duration::seconds(offset_seconds(self.zones[index], *start)))
+            self.starts
+                .iter()
+                .enumerate()
+                .find(|(index, start)| {
+                    wall_of(self.zones[*index], **start) <= wall
+                        && wall < wall_of(self.zones[index + 1], **start)
+                })
+                .map(|(index, start)| {
+                    wall - Duration::seconds(offset_seconds(self.zones[index], *start))
+                })
                 .unwrap_or_else(|| wall - Duration::seconds(offset_seconds(self.zones[0], wall)))
         };
         utc.and_utc()

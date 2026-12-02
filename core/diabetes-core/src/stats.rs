@@ -26,5 +26,8 @@ pub fn strong_outlier_flags(values: &[Decimal]) -> Vec<bool> {
     let mut distances: Vec<Decimal> = values.iter().map(|v| (v - center).abs()).collect();
     distances.sort();
     let threshold = (dec!(3) * median(&distances).unwrap()).max(center * dec!(0.5));
-    values.iter().map(|v| (v - center).abs() > threshold).collect()
+    values
+        .iter()
+        .map(|v| (v - center).abs() > threshold)
+        .collect()
 }

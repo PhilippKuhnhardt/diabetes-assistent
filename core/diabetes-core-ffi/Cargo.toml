@@ -1,9 +1,10 @@
 [package]
 name = "diabetes-core-ffi"
-version = "0.1.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = "C interface of the calculation core for native apps (Swift): one JSON call."
-license = "AGPL-3.0-only"
+license.workspace = true
 
 [lib]
 crate-type = ["staticlib", "rlib"]
@@ -11,3 +12,6 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 diabetes-core = { path = "../diabetes-core" }
 serde_json = "1"
+
+[lints]
+workspace = true

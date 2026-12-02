@@ -30,7 +30,10 @@ pub fn offer(carbs: Decimal, snack: bool, settings: &Settings, fat: bool) -> Opt
     if snack || minimum <= 0 || carbs <= Decimal::ZERO || (carbs < Decimal::from(minimum) && !fat) {
         return None;
     }
-    Some(Offer { first_percent: settings.split_first_percent, delay_minutes: settings.split_delay_minutes })
+    Some(Offer {
+        first_percent: settings.split_first_percent,
+        delay_minutes: settings.split_delay_minutes,
+    })
 }
 
 /// Whether the meal's full dose is large enough to split.
@@ -39,7 +42,11 @@ pub fn worth_it(full_units: Option<Decimal>, settings: &Settings) -> bool {
 }
 
 /// The injectable first part and the rest; with later_units (calculated surcharge) the rest is that.
-pub fn parts(full_units: Decimal, first_percent: i64, later_units: Option<Decimal>) -> (Decimal, Decimal) {
+pub fn parts(
+    full_units: Decimal,
+    first_percent: i64,
+    later_units: Option<Decimal>,
+) -> (Decimal, Decimal) {
     if let Some(later) = later_units {
         let later = later.max(Decimal::ZERO).min(full_units);
         return (full_units - later, later);
@@ -57,20 +64,36 @@ pub struct Plan {
 
 /// The latest planned second part that has not been injected yet.
 pub fn open_plan(treatments: &[Treatment], now: Instant) -> Option<Plan> {
-    let meal = treatments.iter().filter(|item| item.split.is_some() && item.is_main_meal() && item.at <= now)
-        .fold(None::<&Treatment>, |best, item| if best.is_none_or(|b| item.at > b.at) { Some(item) } else { best })?;
+    let meal = treatments
+        .iter()
+        .filter(|item| item.split.is_some() && item.is_main_meal() && item.at <= now)
+        .fold(None::<&Treatment>, |best, item| {
+            if best.is_none_or(|b| item.at > b.at) {
+                Some(item)
+            } else {
+                best
+            }
+        })?;
     let split = meal.split.as_ref().unwrap();
     let due = meal.at + Duration::minutes(split.delay_minutes);
     if now > due + Duration::hours(OPEN_AFTER_DUE_HOURS) {
         return None;
     }
     // A dose with carbs of its own covers those carbs only, so the second part stays open.
-    let injected = treatments.iter().any(|item| meal.at + Duration::minutes(FIRST_PART_MINUTES) < item.at && item.at <= now
-        && item.has_rapid_dose() && item.carbs <= Decimal::ZERO);
+    let injected = treatments.iter().any(|item| {
+        meal.at + Duration::minutes(FIRST_PART_MINUTES) < item.at
+            && item.at <= now
+            && item.has_rapid_dose()
+            && item.carbs <= Decimal::ZERO
+    });
     if injected {
         return None;
     }
-    Some(Plan { meal_at: meal.at, units: split.units, due_at: due })
+    Some(Plan {
+        meal_at: meal.at,
+        units: split.units,
+        due_at: due,
+    })
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -88,9 +111,17 @@ pub fn timing(plan: &Plan, entries: &[Reading], settings: &Settings, now: Instan
     if now < plan.due_at {
         let early = plan.meal_at + Duration::minutes(EARLY_FROM_MINUTES) <= now
             && now < plan.due_at - Duration::minutes(EARLY_BEFORE_DUE_MINUTES)
-            && value.is_some_and(|v| v >= EARLY_MGDL) && rise.is_some_and(|r| r >= EARLY_RISE_MGDL);
-        return Timing { state: if early { "early" } else { "later" }, latest_at: latest };
+            && value.is_some_and(|v| v >= EARLY_MGDL)
+            && rise.is_some_and(|r| r >= EARLY_RISE_MGDL);
+        return Timing {
+            state: if early { "early" } else { "later" },
+            latest_at: latest,
+        };
     }
-    let waiting = now < latest && value.is_some_and(|v| v < WAIT_BELOW_MGDL || rise.is_some_and(|r| r < -WAIT_FALL_MGDL));
-    Timing { state: if waiting { "wait" } else { "due" }, latest_at: latest }
+    let waiting = now < latest
+        && value.is_some_and(|v| v < WAIT_BELOW_MGDL || rise.is_some_and(|r| r < -WAIT_FALL_MGDL));
+    Timing {
+        state: if waiting { "wait" } else { "due" },
+        latest_at: latest,
+    }
 }

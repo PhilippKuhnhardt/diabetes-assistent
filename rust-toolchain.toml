@@ -1,0 +1,5 @@
+# One Rust version for local builds and CI; the Dockerfile pins the same one in its rust: image tag.
+[toolchain]
+channel = "1.91.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
