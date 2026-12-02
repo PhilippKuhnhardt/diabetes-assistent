@@ -1,6 +1,6 @@
 """Push reminders over Pushover: a forgotten basal and a due second split part;
-since 2026-10-11 also early warnings of a low or high within the next hour (app/glucose_alerts.py), and since
-2026-11-14 a reminder to look at glucose and maybe correct after a meal (app/correction_check.py).
+since 2026-10-11 also early warnings of a low or high within the next hour (core glucose_alerts.rs), and since
+2026-11-14 a reminder to look at glucose and maybe correct after a meal (core correction_check.rs).
 
 The background job checks them after each sync round; each reminder is sent once (its key is stored)
 and only after a successful Nightscout sync, so a dose already given but not yet mirrored cannot
@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
-from app import core, glucose_alerts
+from app import core
 from app.common import local_zone
 from app.i18n import tr
 from app.ingestion import pushover
@@ -45,7 +45,7 @@ PRIORITY_LABELS = {
 }
 PRIORITIES = dict.fromkeys(KINDS, pushover.PRIORITY)
 # Minutes without a warning: low after a carb entry, high after rapid insulin.
-PAUSES = {"low": glucose_alerts.LOW_PAUSE_MINUTES, "high": glucose_alerts.HIGH_PAUSE_MINUTES}
+PAUSES = dict(core.defaults()["warning_pause_minutes"])
 MAX_PAUSE_MINUTES = 180
 
 

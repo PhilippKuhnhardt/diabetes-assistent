@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator, model_validator
 
-from app import auth, calculation, core, episodes, forecast, fpe
+from app import auth, calculation, core, episodes, forecast
 from app.common import local_zone, parse_instant, unit_text, zone_name_at
 from app.i18n import tr
 from app.ingestion import nightscout, sync
@@ -54,6 +54,10 @@ MESSAGES = {
 SportKind = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 
 
+# Every default once (app/store/config.py: the core's for what it reads, the server's own for the rest).
+DEFAULTS = config.defaults()
+
+
 class SettingsInput(BaseModel):
     """The local calculation settings: types and ranges per field, rules between fields below."""
 
@@ -65,29 +69,29 @@ class SettingsInput(BaseModel):
     lunch_end_minute: Annotated[int, Field(lt=1440)]
     sport_lookback_minutes: Annotated[int, Field(ge=0, le=1440)]
     dose_target_mgdl: Annotated[Decimal, Field(ge=60, le=140)]
-    dose_cautious_target_mgdl: Annotated[Decimal, Field(le=250)]
+    dose_cautious_target_mgdl: Annotated[Decimal, Field(ge=60, le=250)]
     auto_percentile: Annotated[Decimal, Field(ge=25, le=50)]
     auto_lookback_days: int
     auto_half_life_days: Annotated[Decimal, Field(ge=1, le=28)]
     auto_method: Literal[forecast.METHODS] = "percentile"  # ty: ignore[invalid-type-form]
-    auto_surcharge_mgdl: Annotated[Decimal, Field(ge=5, le=150)] = forecast.SURCHARGE_MGDL
-    auto_fat_surcharge_mgdl: Annotated[Decimal, Field(ge=0, le=200)] = forecast.FAT_SURCHARGE_MGDL
-    fpe_surcharge_mgdl: Annotated[Decimal, Field(ge=5, le=60)] = fpe.PER_FPE_MGDL
-    auto_vacation: Literal[config.AUTO_VACATION_MODES] = config.DEFAULT_AUTO_VACATION  # ty: ignore[invalid-type-form]
-    day_types: StrictBool = False
-    glucose_unit: Literal[config.GLUCOSE_UNITS] = "mgdl"  # ty: ignore[invalid-type-form]
-    carb_unit: Literal[config.CARB_UNITS] = "ke"  # ty: ignore[invalid-type-form]
-    low_limit_mgdl: Annotated[Decimal, Field(ge=54, le=90)] = Decimal(config.DEFAULT_LIMITS["low_limit_mgdl"])
-    high_limit_mgdl: Annotated[Decimal, Field(ge=180, le=400)] = Decimal(config.DEFAULT_LIMITS["high_limit_mgdl"])
+    auto_surcharge_mgdl: Annotated[Decimal, Field(ge=5, le=150)] = Decimal(DEFAULTS["auto_surcharge_mgdl"])
+    auto_fat_surcharge_mgdl: Annotated[Decimal, Field(ge=0, le=200)] = Decimal(DEFAULTS["auto_fat_surcharge_mgdl"])
+    fpe_surcharge_mgdl: Annotated[Decimal, Field(ge=5, le=60)] = Decimal(DEFAULTS["fpe_surcharge_mgdl"])
+    auto_vacation: Literal[config.AUTO_VACATION_MODES] = DEFAULTS["auto_vacation"]  # ty: ignore[invalid-type-form]
+    day_types: StrictBool = DEFAULTS["day_types"]
+    glucose_unit: Literal[config.GLUCOSE_UNITS] = DEFAULTS["glucose_unit"]  # ty: ignore[invalid-type-form]
+    carb_unit: Literal[config.CARB_UNITS] = DEFAULTS["carb_unit"]  # ty: ignore[invalid-type-form]
+    low_limit_mgdl: Annotated[Decimal, Field(ge=54, le=90)] = Decimal(DEFAULTS["low_limit_mgdl"])
+    high_limit_mgdl: Annotated[Decimal, Field(ge=180, le=400)] = Decimal(DEFAULTS["high_limit_mgdl"])
     basal_default_units: Annotated[Decimal, Field(ge=0, le=100, multiple_of=Decimal("0.5"))] = Decimal(  # ty: ignore[invalid-argument-type]
-        str(config.DEFAULT_BASAL_UNITS)
+        DEFAULTS["basal_default_units"]
     )
-    split_min_grams: Annotated[int, Field(ge=0, le=300)] = config.DEFAULT_SPLIT["split_min_grams"]
+    split_min_grams: Annotated[int, Field(ge=0, le=300)] = DEFAULTS["split_min_grams"]
     split_min_units: Annotated[Decimal, Field(ge=0, le=30, multiple_of=Decimal("0.5"))] = Decimal(  # ty: ignore[invalid-argument-type]
-        config.DEFAULT_SPLIT["split_min_units"]
+        DEFAULTS["split_min_units"]
     )
-    split_first_percent: Annotated[int, Field(ge=30, le=90)] = config.DEFAULT_SPLIT["split_first_percent"]
-    split_delay_minutes: Annotated[int, Field(ge=30, le=300)] = config.DEFAULT_SPLIT["split_delay_minutes"]
+    split_first_percent: Annotated[int, Field(ge=30, le=90)] = DEFAULTS["split_first_percent"]
+    split_delay_minutes: Annotated[int, Field(ge=30, le=300)] = DEFAULTS["split_delay_minutes"]
     sport_effects_mgdl: dict[SportKind, Annotated[Decimal, Field(ge=-500, le=500)]]
     # Whole minutes: 300 and "300" pass, a fraction is refused instead of cut.
     sport_durations_minutes: dict[SportKind, Annotated[int, Field(ge=30, le=1440)]] | None = None
@@ -188,7 +192,9 @@ def validate_settings(value: dict) -> dict:
                     "glucose_unit",
                     "carb_unit",
                     "sport_custom",
-                    *config.DEFAULT_SPLIT,
+                    "split_min_grams",
+                    "split_first_percent",
+                    "split_delay_minutes",
                 }
             ),
             **{
@@ -304,6 +310,17 @@ def set_timezone(payload: dict, now: datetime | None = None) -> dict:
     return travel_state(now)
 
 
+def settings_ranges() -> dict[str, dict]:
+    """Smallest and largest value per numeric setting, read from SettingsInput, so the settings page states
+    no range of its own."""
+    ranges = {}
+    for name, field in SettingsInput.model_json_schema()["properties"].items():
+        number = next((part for part in field.get("anyOf", [field]) if part.get("type") in ("number", "integer")), {})
+        if "minimum" in number or "maximum" in number:
+            ranges[name] = {key: number[key] for key in ("minimum", "maximum") if key in number}
+    return ranges
+
+
 def settings_view() -> dict:
     profile_sync_error = None
     if nightscout.is_configured():
@@ -316,6 +333,7 @@ def settings_view() -> dict:
     return {
         "version": version,
         "settings": settings,
+        "ranges": settings_ranges(),
         "connected": nightscout.is_configured(),
         "login_required": bool(auth.password()),
         "profile_sync_at": profile_sync["synced_at"],

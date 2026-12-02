@@ -1,4 +1,20 @@
-//! Split bolus for large main meals: a share now, the rest later (app/split.py).
+//! Split bolus for large main meals: a share of the dose now, the rest later.
+//!
+//! Rapid insulin is mostly done after 2 h while a large meal and its fat/protein still raise glucose for
+//! hours, so the full dose up front means too much insulin early and too little late. The plan is stored with
+//! the meal entry in Nightscout (`[DASP:<IE>@<minutes>]`); any later rapid dose without carbs counts as its
+//! second part, which the dose help suggests from the current forecast next to the planned amount. Carbs
+//! eaten while it is open (a dessert) get a dose for themselves only: the forecast's rise stays with the
+//! second part.
+//!
+//! When the second part fits best follows the glucose course: 60 to 105 min after the meal, glucose from
+//! 180 mg/dL rising by 15 mg/dL per 15 min or more means the carbs act faster or were more, so it is due
+//! early; at the planned time, glucose below 110 or falling by more than 5 mg/dL per 15 min means the first
+//! part still lowers enough, so it waits (checked again every round) until 60 min past the planned time. Its
+//! amount is always the current forecast's correction; the planned IE stay as orientation.
+//!
+//! `worth_it`: a small second part hardly acts and costs an extra injection (user choice 2026-11-06: not
+//! under 5 IE, raised to 6.5 IE 2026-11-17, setting `split_min_units`).
 
 use crate::dosing::half_units;
 use crate::glucose::current_status;
@@ -8,14 +24,21 @@ use rust_decimal::Decimal;
 use rust_decimal_macros::dec;
 use serde::Serialize;
 
+/// A plan stays open this long past its due time, then it is no longer offered.
 pub const OPEN_AFTER_DUE_HOURS: i64 = 3;
+/// A dose this soon after the meal still belongs to its first part.
 pub const FIRST_PART_MINUTES: i64 = 15;
+/// Early second part: from this long after the meal until EARLY_BEFORE_DUE before the planned time
+/// ...
 pub const EARLY_FROM_MINUTES: i64 = 60;
 pub const EARLY_BEFORE_DUE_MINUTES: i64 = 15;
+/// ... with glucose at least this high and rising at least this much per 15 minutes.
 pub const EARLY_MGDL: Decimal = dec!(180);
 pub const EARLY_RISE_MGDL: Decimal = dec!(15);
+/// Waiting at the planned time: glucose below this or falling by more than this per 15 minutes ...
 pub const WAIT_BELOW_MGDL: Decimal = dec!(110);
 pub const WAIT_FALL_MGDL: Decimal = dec!(5);
+/// ... for at most this long past the planned time.
 pub const WAIT_AT_MOST_MINUTES: i64 = 60;
 
 #[derive(Clone, Debug, Serialize)]

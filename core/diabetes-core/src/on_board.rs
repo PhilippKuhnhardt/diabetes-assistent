@@ -1,6 +1,31 @@
-//! What still acts on glucose right now (app/on_board.py): rapid insulin, carbs in one shared
-//! stomach, the meal surcharge still to come and sport sessions. A rough forecast model, not
-//! physiological facts or dosing advice.
+//! What still acts on glucose right now: rapid insulin, carbs in one shared stomach, the meal
+//! surcharge still to come and sport sessions.
+//!
+//! Insulin: the active profile's activity curve (insulin.rs). Remaining effect = Σ rapid IE × still-active
+//! share × KF at the dose.
+//!
+//! Carbs: every carb entry, meal, snack or carbs alone, goes into one stomach STOMACH_DELAY minutes after it is
+//! entered. The stomach passes on at most STOMACH_RATE g/min, less when little is in it, so a large meal or a
+//! second one while the first is still there digests more slowly. Alone, 40 g are half absorbed after about 1 h
+//! and 90 % after 2.4 h, 120 g after 1.7 h and 3.6 h. Remaining effect = remaining KE × meal factor × KF at the
+//! entry (one KE raises glucose by factor × KF; the factor follows the clock time of the entry).
+//!
+//! Surcharge (surcharge method only): each entry carries the share its carbs add to what is still in the
+//! stomach, of the full surcharge (plus the fat surcharge with the fat/protein mark, or the calculated
+//! fat/protein surcharge, fpe.rs), linearly from the entry over 5 h (6 h fat/protein, calculated: its own
+//! time). Backtest over 60 days (3-h forecast, 8–23 h): MAE 50.5 instead of 51.7 with the former rules
+//! (linear 2–3 h absorption, surcharge from 2–5 h, breakfast 1–4 h, meals grouped by 60 min). A place switched
+//! on for the place factor scales the carbs and surcharge of its entries.
+//!
+//! Sport: each session lowers glucose by its effect (the setting of its kind, or the session's own value;
+//! negative raises, e.g. racing), linearly from the session's end over its duration (default 5 h). After gym
+//! the glucose fell about 130 mg/dL more than on days without sport by 6 h after the start, mostly 1–5 h after
+//! the end. A session entered ahead counts already.
+//!
+//! FORECAST_SPREAD_MGDL comes from 11 post-meal corrections (analysis 2026-10-08); FORECAST_BAND (P10..P90 of
+//! the miss) was estimated offline from 23 days of the author's data.
+//!
+//! These are model assumptions for a rough forecast, not physiological facts or dosing advice.
 
 use crate::calculation::{Interpolator, insulin_remaining, isf_at, minutes_between};
 use crate::forecast::surcharge_share;
@@ -18,10 +43,15 @@ pub const STOMACH_DELAY: i64 = 15;
 pub const STOMACH_RATE: f64 = 1.0;
 pub const STOMACH_HALF_GRAMS: f64 = 40.0;
 pub const CARBS_LOOKBACK: Decimal = dec!(720);
+/// A carb entry with less than this left no longer shows as acting.
 pub const NEGLIGIBLE_GRAMS: Decimal = dec!(0.5);
+/// The surcharge of an entry acts linearly from the entry over this time (fat/protein mark:
+/// longer).
 pub const SURCHARGE_MINUTES: Decimal = dec!(300);
 pub const SURCHARGE_MINUTES_FAT: Decimal = dec!(360);
+/// default; settings sport_durations_minutes per kind
 pub const SPORT_MINUTES: Decimal = dec!(300);
+/// Sessions entered for later count once they start within this time.
 pub const SPORT_AHEAD_HOURS: i64 = 6;
 /// Typical forecast miss after a post-meal correction.
 pub const FORECAST_SPREAD_MGDL: Decimal = dec!(60);
@@ -31,7 +61,9 @@ pub const FORECAST_BAND: [(Decimal, Decimal, Decimal); 3] = [
     (dec!(40), dec!(50), dec!(60)),
     (dec!(0), dec!(30), dec!(30)),
 ];
+/// Within this time after a main meal the carbs still rise and the forecast is least certain.
 pub const FRESH_MEAL_MINUTES: Decimal = dec!(90);
+/// An effect counts as finished once less than this is left.
 pub const NEGLIGIBLE_MGDL: Decimal = dec!(5);
 pub const STEP_MINUTES: i64 = 5;
 pub const HORIZON_HOURS: i64 = 8;
@@ -562,7 +594,7 @@ pub struct SportLeft {
 
 /// The "Wirkt noch" summary: current effects plus when each side has finished acting.
 #[derive(Clone, Debug, Serialize)]
-pub struct Summary {
+pub struct OnBoard {
     #[serde(flatten)]
     pub effects: Effects,
     pub lowering_until: Option<Instant>,
@@ -574,10 +606,10 @@ pub struct Summary {
     pub sports: Vec<SportLeft>,
 }
 
-pub fn summary(found: &Found, now: Instant) -> Summary {
+pub fn summary(found: &Found, now: Instant) -> OnBoard {
     let lowering_until = until(found, now, |e| e.lowering_mgdl);
     let raising_until = until(found, now, |e| e.raising_mgdl);
-    Summary {
+    OnBoard {
         effects: effects_at(found, now, None),
         lowering_until,
         raising_until,
@@ -614,7 +646,7 @@ pub fn summary(found: &Found, now: Instant) -> Summary {
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub struct TimelineRow {
+pub struct EffectStep {
     pub at: Instant,
     pub glucose_mgdl: Option<Decimal>,
     pub model_mgdl: Option<Decimal>,
@@ -631,7 +663,7 @@ pub fn timeline(
     start: Instant,
     end: Instant,
     horizon: Duration,
-) -> Vec<TimelineRow> {
+) -> Vec<EffectStep> {
     let glucose = Interpolator::new(entries, 15);
     let step = Duration::minutes(STEP_MINUTES);
     let per_hour = Decimal::from(60 / STEP_MINUTES);
@@ -646,7 +678,7 @@ pub fn timeline(
             earlier - (before.lowering_mgdl - now.lowering_mgdl)
                 + (before.raising_mgdl - now.raising_mgdl)
         });
-        rows.push(TimelineRow {
+        rows.push(EffectStep {
             at: moment,
             glucose_mgdl: glucose.value(moment),
             model_mgdl: model,

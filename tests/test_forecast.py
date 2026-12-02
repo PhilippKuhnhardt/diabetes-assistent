@@ -158,7 +158,7 @@ class SurchargeTests(unittest.TestCase):
         result = forecast.backtest(
             [*history, target],
             TODAY - timedelta(days=1),
-            [(8, Decimal(3), Decimal(50)), (8, Decimal(3), forecast.SURCHARGE)],
+            [(8, Decimal(3), Decimal(50)), (8, Decimal(3), "surcharge")],
             Decimal(120),
             Decimal(50),
         )
@@ -208,13 +208,13 @@ class SurchargeTests(unittest.TestCase):
             item = next(meal for meal in history if (TODAY - meal["day"]).days == age)
             item["value"] *= Decimal(share)
             item["place_id"] = 7
-        result = forecast.place_scale(history, 7, TODAY, Decimal(50), Decimal(7), 30, forecast.SURCHARGE, Decimal(40))
+        result = forecast.place_scale(history, 7, TODAY, Decimal(50), Decimal(7), 30, "surcharge", Decimal(40))
         self.assertEqual(result["count"], 3)
         self.assertGreater(result["scale"], Decimal("0.7"))
         self.assertLess(result["scale"], Decimal("0.85"))
-        # Fewer than PLACE_MIN_MEALS meals: no scale yet.
+        # Fewer than 3 meals: no scale yet.
         fewer = forecast.place_scale(
-            history, 7, TODAY - timedelta(days=8), Decimal(50), Decimal(7), 30, forecast.SURCHARGE, Decimal(40)
+            history, 7, TODAY - timedelta(days=8), Decimal(50), Decimal(7), 30, "surcharge", Decimal(40)
         )
         self.assertEqual(fewer["count"], 2)
         self.assertIsNone(fewer["scale"])
@@ -232,7 +232,7 @@ class SurchargeTests(unittest.TestCase):
             forecast.predict(history, KEY, TODAY, Decimal(50), Decimal(7), 30)["count"],
             sum(not meal.get("own_place") for meal in history),
         )
-        scale = forecast.place_scale(history, 5, TODAY, Decimal(50), Decimal(7), 30, forecast.SURCHARGE, Decimal(40))
+        scale = forecast.place_scale(history, 5, TODAY, Decimal(50), Decimal(7), 30, "surcharge", Decimal(40))
         self.assertEqual(scale["scale"].quantize(Decimal("0.0001")), Decimal("0.6"))
 
     def test_place_scale_is_clamped(self):
@@ -243,18 +243,18 @@ class SurchargeTests(unittest.TestCase):
             item["place_id"] = 1
         self.assertEqual(
             forecast.place_scale(history, 1, TODAY, Decimal(50), Decimal(7), 30, "percentile")["scale"],
-            forecast.PLACE_SCALE_MAX,
+            Decimal("1.5"),
         )
 
     def test_backtest_surcharge_needs_the_meal_size(self):
         history = [self.sized(age, 50, 1500) for age in range(2, 10)]
         result = forecast.backtest(
-            [*history, point(1, "1.0")], TODAY - timedelta(days=1), [(8, Decimal(3), forecast.SURCHARGE)]
+            [*history, point(1, "1.0")], TODAY - timedelta(days=1), [(8, Decimal(3), "surcharge")]
         )
         self.assertEqual(result["stats"][0]["count"], 0)
 
     def test_dose_adds_the_surcharge_once_scaled_by_the_carbs(self):
-        from app import dosing
+        from tests.rules import dosing
 
         now = datetime(2026, 10, 4, 10, tzinfo=UTC)
         settings = {
@@ -357,7 +357,10 @@ class TuningTests(unittest.TestCase):
         }
         self.assertEqual(rows["percentile"]["meal_count"], 2)
         self.assertEqual(rows["lookback"]["meal_count"], 0)
-        self.assertEqual([option["value"] for option in rows["surcharge"]["options"]], list(forecast.TUNING_SURCHARGES))
+        self.assertEqual(
+            [option["value"] for option in rows["surcharge"]["options"]],
+            [Decimal(value) for value in (0, 20, 40, 60, 80)],
+        )
         self.assertEqual(sum(option["active"] for option in rows["percentile"]["options"]), 1)
 
     def test_verdicts(self):

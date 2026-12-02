@@ -1,9 +1,35 @@
-//! Suggested meal factor (Automatik) from recent calculated meal factors (app/forecast.py).
+//! Suggested meal factor (Automatik) from recent calculated meal factors.
 //!
-//! The suggestion is a weighted percentile of the meal factors of the same meal kind from the last
-//! `lookback` days, each meal weighted 0.5^(age / half-life). The surcharge method subtracts a fixed
-//! meal surcharge from past factors and adds the meal's own share to the dose. The backtest replays
-//! every option combination on past meals. Model choices for experimentation, not dosing advice.
+//! The suggestion is a percentile of the meal factors of the same meal kind from the last
+//! `lookback` days (8, 15 or 30; 8 so that on Sunday the previous Saturday still counts), each meal
+//! weighted by 0.5 ** (age in days / half-life). A percentile depends on the order of values, not
+//! their size, so one odd day can move it by at most its weight share, however extreme it is.
+//!
+//! The backtest recomputes, for every past meal, what each combination of lookback, half-life and
+//! percentile would have suggested from the meals before it, and estimates where the endpoint
+//! glucose would have landed with that factor and a dose corrected to the target (below, inside or
+//! above 80–160 mg/dL): target + (F − P) × Σ[g × KF] / 10. The surcharge method splits each meal
+//! into a factor per KE and a fixed surcharge per main meal: the meal's own fat and protein raise
+//! glucose by a configured amount (default 40 mg/dL) regardless of its carbs, growing linearly up
+//! to the full amount at 40 g so small meals get less. Past factors are reduced by the surcharge's
+//! share, F − 10 × Z × share / Σ[g × KF], before the weighted percentile; the dose then adds the
+//! surcharge once per main meal (Z × share / KF IE). Snacks get no surcharge. A surcharge of 0 is
+//! the plain percentile. A meal marked fat/protein carries 120 mg/dL more (setting
+//! auto_fat_surcharge_mgdl): fat meals no longer pull up the factor of the others, so non-fat meals
+//! (e.g. in the canteen) get less and fat ones more.
+//!
+//! Place factor: for a place switched on for it, the dose of a main meal there is scaled by the
+//! weighted median of actual ÷ suggested factor of the main meals eaten there in the last 60 days
+//! (at least 3, half-life 14 days, clamped to 0.5..1.5). Each past suggestion is recomputed as the
+//! Automatik would have given it on that day, without any place factor. Meals at such a place
+//! (`own_place`) stay out of every history the Automatik draws on (user question 2026-11-06):
+//! otherwise the canteen's lower factors would pull down the factor of all other meals and,
+//! measured against that lowered factor, shrink their own place factor again. The base factor comes
+//! from the other meals only, and the place factor is measured against it.
+//!
+//! The tuning rows vary one setting at a time around the configured ones (percentile, surcharge,
+//! half-life, lookback), each replayed on the largest set of meals all its options can predict.
+//! These are model choices for experimentation, not dosing advice.
 
 use crate::model::{AutoMethod, DayType, Instant, MealKind, opt_amount};
 use chrono::NaiveDate;
@@ -16,10 +42,16 @@ use std::collections::HashMap;
 pub const LOOKBACKS: [i64; 3] = [8, 15, 30];
 pub const MIN_MEALS: usize = 4;
 pub const HALF: Decimal = dec!(0.5);
+/// Half-lives compared in the backtest: four stronger weightings, the default and one weaker.
 pub const HALF_LIVES: [Decimal; 6] = [dec!(1), dec!(2), dec!(3), dec!(5), dec!(7), dec!(14)];
+/// Range for the endpoint glucose three hours after a meal; deliberately tighter than the
+/// Nightscout target range (80–180), which also covers the post-meal rise.
 pub const GLUCOSE_LOW: Decimal = dec!(80);
 pub const GLUCOSE_HIGH: Decimal = dec!(160);
+/// Work-stress surcharge: last 30 days, each free-day meal against the two nearest work-day meals
+/// before and the two after it, searched at most 7 days away.
 pub const RATIO_DAYS: i64 = 30;
+/// The backtest matrix always replays the last 90 days, whatever period the analysis page shows.
 pub const BACKTEST_DAYS: i64 = 90;
 pub const RATIO_NEIGHBOURS: usize = 2;
 pub const RATIO_REFERENCE_DAYS: i64 = 7;
@@ -32,9 +64,11 @@ pub const PLACE_MIN_MEALS: usize = 3;
 pub const PLACE_HALF_LIFE: Decimal = dec!(14);
 pub const PLACE_SCALE_MIN: Decimal = dec!(0.5);
 pub const PLACE_SCALE_MAX: Decimal = dec!(1.5);
+/// Options of the tuning rows; the configured value is always added.
 pub const TUNING_PERCENTILES: [Decimal; 6] =
     [dec!(25), dec!(30), dec!(35), dec!(40), dec!(45), dec!(50)];
 pub const TUNING_SURCHARGES: [Decimal; 5] = [dec!(0), dec!(20), dec!(40), dec!(60), dec!(80)];
+/// Differences up to this many meals (or this share of the tested meals) count as chance.
 pub const NOISE_MEALS: Decimal = dec!(2);
 pub const NOISE_SHARE: Decimal = dec!(0.05);
 

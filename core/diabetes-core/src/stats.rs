@@ -1,4 +1,4 @@
-//! Order statistics on sorted values (app/analysis/stats.py).
+//! Order statistics on sorted values.
 
 use rust_decimal::Decimal;
 use rust_decimal_macros::dec;

@@ -24,7 +24,7 @@ def counted_days(today: date, days_back: int, periods: list[dict], mode: str) ->
 
 
 def vacation_mode(settings: dict) -> str:
-    return settings.get("auto_vacation", config.DEFAULT_AUTO_VACATION)
+    return settings.get("auto_vacation", config.OWN_DEFAULTS["auto_vacation"])
 
 
 def meal_points(
@@ -33,7 +33,7 @@ def meal_points(
     overrides: dict[str, str] | None,
     periods: list[dict],
     loaded: dict[str, dict] | None = None,
-    mode: str = config.DEFAULT_AUTO_VACATION,
+    mode: str = config.OWN_DEFAULTS["auto_vacation"],
 ) -> list[dict]:
     """Valid, non-excluded meal factors from today back to days_back days, for the suggestion.
     Breakfast is keyed by the day type of its day. `day` is the day as the Automatik counts it

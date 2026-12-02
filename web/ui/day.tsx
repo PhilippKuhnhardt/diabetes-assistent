@@ -39,6 +39,7 @@ import {
   errorText,
   FactorIcons,
   factorNum,
+  factorOf,
   gl,
   glNum,
   Icon,
@@ -248,7 +249,7 @@ function MealCard({
   const range = mealWindow(meal);
   const calc = meal.calculation;
   const review = meal.review;
-  const factor = calc.factor_units_per_ke;
+  const factor = factorOf(calc);
   const entries = items.filter(item => item.kind !== "exercise");
   const running = !review.checkable;
   const task = review.open.length > 0 && !review.checked && !meal.excluded;

@@ -29,6 +29,7 @@ import {
   api,
   appUpdateWaiting,
   errorText,
+  factorOf,
   gl,
   glNum,
   isOnline,
@@ -697,7 +698,7 @@ function editEntry(id: string) {
   if (!data || !item || item.kind === "other" || item.kind === "finger") return;
   state.editing = item;
   const meal = item.kind === "meal" ? data.meals.find(row => row.source_id === item.id) : null;
-  const factor = meal?.calculation?.factor_units_per_ke;
+  const factor = meal ? factorOf(meal.calculation) : null;
   const sportDefaults: Record<string, { effect?: Num | null; minutes?: Num | null }> = Object.fromEntries(
     Object.keys(sportNames).map(kind => [
       kind,

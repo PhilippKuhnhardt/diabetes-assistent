@@ -1,5 +1,19 @@
-//! A correction without food as a scale by how fast the last main meal rose, and the dose slider
-//! (app/correction_scale.py).
+//! A correction without food as a scale by how fast the last main meal rose, and the dose slider.
+//!
+//! Personal analysis (21.09.–07.11., 51 corrections and 74 "BZ prüfen" moments, glucose without the
+//! corrections recomputed with the app's KF and insulin curve): after a flat rise the dose help's correction
+//! was too small (median +1.8 IE), after a steep one too large (−0.6 IE); a steep rise is fast carbs, not
+//! more of them, and falls steeply again. The spread per meal is far larger than that effect: over all 122
+//! moments the right correction was in the median 0.96 × the dose help's, with quartiles 0.55 and 1.45. So
+//! the scale runs ×0.6 / ×1 / ×1.4 and only marks the end the rise leans to (flat: median 1.45, steep:
+//! median 0.85); the user picks. The rise is the steepest 15-min slope of the smoothed CGM within the first
+//! hour after the meal (the analysis' tertiles: below 1.0 flat, above about 2.0 steep).
+//!
+//! Dose slider: one scale for every dose, from little to much need, with the recommendation marked.
+//! Correction: ×0.6 but at least 1 IE less, ×1.4. Meal: ×0.75 but at least 1 IE less, ×1.2 (quartiles of
+//! what the meal needed against the dose given: 0.75 / 1.16). The corridor (where glucose ended about 4 h
+//! later relative to the expected value, 10/25/50/75/90 %) comes from 122 corrections and "BZ prüfen"
+//! moments at the dose help's dose by the rise after the meal, and from 117 main meals.
 
 use crate::calculation::Interpolator;
 use crate::dosing::half_units;
@@ -11,12 +25,15 @@ use serde::Serialize;
 
 pub const FAST_FACTOR: Decimal = dec!(0.6);
 pub const SLOW_FACTOR: Decimal = dec!(1.4);
+/// IE
 pub const FAST_MIN_GAP: Decimal = dec!(1);
 pub const STEEP_MGDL_PER_MIN: Decimal = dec!(2.0);
 pub const FLAT_MGDL_PER_MIN: Decimal = dec!(1.0);
+/// the slope is measured over the first hour after the meal start
 pub const RISE_MINUTES: i64 = 60;
 pub const SLOPE_MINUTES: i64 = 15;
 pub const STEP_MINUTES: i64 = 5;
+/// a meal counts until 7.5 h after its start, as the "BZ prüfen" reminder
 pub const TO_MINUTES: i64 = 450;
 
 #[derive(Clone, Debug, Serialize, serde::Deserialize)]
@@ -136,6 +153,8 @@ pub fn scale(result: &Normal, rise: Option<&Rise>) -> Option<Scale> {
     })
 }
 
+/// The dose slider: one scale for every dose, from little to much need, with the recommendation
+/// marked and where glucose likely ends. Lower / cautious options were dropped for it.
 pub const MEAL_LOW_FACTOR: Decimal = dec!(0.75);
 pub const MEAL_HIGH_FACTOR: Decimal = dec!(1.2);
 pub const SLIDER_MIN_SPAN: Decimal = dec!(0.5);
