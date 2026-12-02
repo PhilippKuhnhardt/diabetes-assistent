@@ -65,6 +65,19 @@ stdin/stdout (a line's `context` holds until another line brings one):
 python3 core/build.py              # cargo build -p diabetes-core-py, copies it to app/diabetes_core.abi3.so
 ```
 
+The Rust version is pinned in `rust-toolchain.toml` at the repository root (rustup installs it on the
+first build); the Dockerfile's `rust:` image tag names the same version, so change both together.
+
+## Formatting and lints
+
+```
+cargo fmt --manifest-path core/Cargo.toml --all
+cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
+```
+
+CI fails on unformatted code and on any clippy warning. The crates share edition, version and lints
+through `[workspace.package]` and `[workspace.lints]` in `core/Cargo.toml`.
+
 The Dockerfile builds it in a Rust stage. `app/core_types.json` tells `app/core.py` which result paths
 are Decimal, datetime, date, int, float or tuple; a new core function gets its entry there by hand.
 

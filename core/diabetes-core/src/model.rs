@@ -25,8 +25,14 @@ pub fn decimal_of(value: &Value) -> Option<Decimal> {
     if text.is_empty() {
         return None;
     }
-    Decimal::from_str(&text).ok().or_else(|| Decimal::from_scientific(&text).ok())
-        .or_else(|| text.parse::<f64>().ok().and_then(|v| Decimal::try_from(v).ok()))
+    Decimal::from_str(&text)
+        .ok()
+        .or_else(|| Decimal::from_scientific(&text).ok())
+        .or_else(|| {
+            text.parse::<f64>()
+                .ok()
+                .and_then(|v| Decimal::try_from(v).ok())
+        })
 }
 
 /// Amount that defaults to 0 when missing, null, empty or not a number (`item.get(k) or 0`).
@@ -42,7 +48,8 @@ pub fn opt_amount<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<D
 
 pub fn int<'de, D: Deserializer<'de>>(deserializer: D) -> Result<i64, D::Error> {
     let value = Value::deserialize(deserializer)?;
-    decimal_of(&value).map(|v| v.trunc().try_into().unwrap_or(0))
+    decimal_of(&value)
+        .map(|v| v.trunc().try_into().unwrap_or(0))
         .ok_or_else(|| serde::de::Error::custom(format!("expected an integer, got {value}")))
 }
 
@@ -57,7 +64,11 @@ pub fn truthy<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Err
     Ok(match value {
         Value::Null => false,
         Value::Bool(flag) => flag,
-        Value::Number(number) => number.to_string().parse::<f64>().map(|v| v != 0.0).unwrap_or(true),
+        Value::Number(number) => number
+            .to_string()
+            .parse::<f64>()
+            .map(|v| v != 0.0)
+            .unwrap_or(true),
         Value::String(text) => !text.is_empty(),
         Value::Array(items) => !items.is_empty(),
         Value::Object(items) => !items.is_empty(),
@@ -65,7 +76,9 @@ pub fn truthy<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Err
 }
 
 /// A value of the expected shape, else its default: stored payloads may come from older versions.
-pub fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned + Default>(deserializer: D) -> Result<T, D::Error> {
+pub fn lenient<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned + Default>(
+    deserializer: D,
+) -> Result<T, D::Error> {
     let value = Value::deserialize(deserializer)?;
     Ok(T::deserialize(value).unwrap_or_default())
 }
@@ -168,13 +181,19 @@ impl Treatment {
 
     /// calculation.is_rapid_insulin: a bolus by role or Nightscout event type.
     pub fn is_rapid(&self) -> bool {
-        matches!(self.role, Some(Role::Meal | Role::MealDose | Role::Correction))
-            || matches!(self.event_type.as_str(), "Meal Bolus" | "Correction Bolus" | "Snack Bolus" | "Bolus")
+        matches!(
+            self.role,
+            Some(Role::Meal | Role::MealDose | Role::Correction)
+        ) || matches!(
+            self.event_type.as_str(),
+            "Meal Bolus" | "Correction Bolus" | "Snack Bolus" | "Bolus"
+        )
     }
 
     /// on_board.is_main_meal / calculation._is_main_meal.
     pub fn is_main_meal(&self) -> bool {
-        (self.role == Some(Role::Meal) || self.event_type == "Meal Bolus") && self.carbs > Decimal::ZERO
+        (self.role == Some(Role::Meal) || self.event_type == "Meal Bolus")
+            && self.carbs > Decimal::ZERO
     }
 
     pub fn has_rapid_dose(&self) -> bool {
@@ -207,7 +226,7 @@ fn d(value: i64) -> Decimal {
 }
 
 macro_rules! default_fns {
-    ($($name:ident: $ty:ty = $value:expr;)*) => {$(fn $name() -> $ty { $value })*};
+    ($($name:ident: $ty:ty = $value:expr_2021;)*) => {$(fn $name() -> $ty { $value })*};
 }
 
 default_fns! {

@@ -6,7 +6,7 @@
 use crate::context::{local_zone, t, tr};
 use crate::insulin;
 use crate::model::{Instant, IsfRow, Reading, Settings, Treatment};
-use crate::{value_error, Res};
+use crate::{Res, value_error};
 use chrono::Duration;
 use rust_decimal::Decimal;
 use rust_decimal_macros::dec;
@@ -23,11 +23,18 @@ pub fn insulin_remaining(minutes: Decimal) -> Decimal {
 }
 
 /// Value of a profile schedule at the local clock time of `moment`.
-pub fn schedule_value_at(moment: Instant, schedule: &[IsfRow], timezone: &str, key: ScheduleKey) -> Res<Decimal> {
+pub fn schedule_value_at(
+    moment: Instant,
+    schedule: &[IsfRow],
+    timezone: &str,
+    key: ScheduleKey,
+) -> Res<Decimal> {
     let minute = local_zone(timezone).minute_of_day(&moment);
     let mut rows: Vec<&IsfRow> = schedule.iter().collect();
     rows.sort_by_key(|row| row.start_minute);
-    let Some(last) = rows.last() else { return value_error(t("Profil-Zeitplan fehlt")) };
+    let Some(last) = rows.last() else {
+        return value_error(t("Profil-Zeitplan fehlt"));
+    };
     let mut chosen = *last;
     for row in &rows {
         if row.start_minute <= minute {
@@ -73,15 +80,25 @@ pub struct Interpolator {
 
 impl Interpolator {
     pub fn new(entries: &[Reading], max_gap_minutes: i64) -> Interpolator {
-        let mut points: Vec<(Instant, Decimal)> = entries.iter().filter_map(|e| e.sgv.map(|v| (e.at, v))).collect();
+        let mut points: Vec<(Instant, Decimal)> = entries
+            .iter()
+            .filter_map(|e| e.sgv.map(|v| (e.at, v)))
+            .collect();
         points.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-        Interpolator { points, max_gap: Decimal::from(max_gap_minutes) }
+        Interpolator {
+            points,
+            max_gap: Decimal::from(max_gap_minutes),
+        }
     }
 
     pub fn at(&self, moment: Instant) -> Res<GlucosePoint> {
         let index = self.points.partition_point(|(at, _)| *at < moment);
         if index < self.points.len() && self.points[index].0 == moment {
-            return Ok(GlucosePoint { value: self.points[index].1, before: moment, after: moment });
+            return Ok(GlucosePoint {
+                value: self.points[index].1,
+                before: moment,
+                after: moment,
+            });
         }
         if index == 0 || index == self.points.len() {
             return value_error(t("CGM-Werte um den Messzeitpunkt fehlen"));
@@ -92,7 +109,11 @@ impl Interpolator {
             return value_error(t("CGM-Lücke am Messzeitpunkt ist zu groß"));
         }
         let fraction = minutes_between(moment, before.0) / gap;
-        Ok(GlucosePoint { value: before.1 + (after.1 - before.1) * fraction, before: before.0, after: after.0 })
+        Ok(GlucosePoint {
+            value: before.1 + (after.1 - before.1) * fraction,
+            before: before.0,
+            after: after.0,
+        })
     }
 
     pub fn value(&self, moment: Instant) -> Option<Decimal> {
@@ -105,12 +126,25 @@ pub fn interpolate_glucose(entries: &[Reading], moment: Instant) -> Res<GlucoseP
 }
 
 /// The blood glucose measured by hand nearest to `moment`, within the gap.
-pub fn finger_glucose(treatments: &[Treatment], moment: Instant, max_gap_minutes: i64) -> Option<GlucosePoint> {
-    treatments.iter()
-        .filter_map(|item| item.finger_mgdl.filter(|v| !v.is_zero()).map(|v| (minutes_between(item.at, moment).abs(), item, v)))
+pub fn finger_glucose(
+    treatments: &[Treatment],
+    moment: Instant,
+    max_gap_minutes: i64,
+) -> Option<GlucosePoint> {
+    treatments
+        .iter()
+        .filter_map(|item| {
+            item.finger_mgdl
+                .filter(|v| !v.is_zero())
+                .map(|v| (minutes_between(item.at, moment).abs(), item, v))
+        })
         .filter(|(gap, _, _)| *gap <= Decimal::from(max_gap_minutes))
         .min_by(|a, b| a.0.cmp(&b.0))
-        .map(|(_, item, value)| GlucosePoint { value, before: item.at, after: item.at })
+        .map(|(_, item, value)| GlucosePoint {
+            value,
+            before: item.at,
+            after: item.at,
+        })
 }
 
 /// A rapid dose without carbs at most this long before a main meal whose own entry carries no rapid
@@ -133,36 +167,73 @@ fn own_index(episode: &Episode, treatments: &[Treatment]) -> Option<usize> {
 }
 
 fn is_own(episode: &Episode, item: &Treatment) -> bool {
-    episode.source_id.as_deref().is_some_and(|source| item.id == source)
+    episode
+        .source_id
+        .as_deref()
+        .is_some_and(|source| item.id == source)
 }
 
 /// The earliest pre-bolus of the meal, or None.
-pub fn prebolus_start(episode: &Episode, treatments: &[Treatment], entries: &[Reading], settings: &Settings) -> Option<Instant> {
+pub fn prebolus_start(
+    episode: &Episode,
+    treatments: &[Treatment],
+    entries: &[Reading],
+    settings: &Settings,
+) -> Option<Instant> {
     let meal_at = episode.at;
     let own = own_index(episode, treatments);
-    if let Some(index) = own {
-        if treatments[index].has_rapid_dose() {
-            return None;
-        }
-    }
-    let lead = Duration::minutes(PREBOLUS_LEAD_MINUTES);
-    let first = treatments.iter().enumerate()
-        .filter(|(index, item)| !item.is_exercise() && Some(*index) != own && meal_at - lead <= item.at && item.at < meal_at
-            && item.has_rapid_dose() && item.carbs <= Decimal::ZERO)
-        .map(|(_, item)| item.at)
-        .min()?;
-    if treatments.iter().enumerate().any(|(index, item)| !item.is_exercise() && Some(index) != own
-        && first <= item.at && item.at < meal_at && item.carbs > Decimal::ZERO) {
+    if let Some(index) = own
+        && treatments[index].has_rapid_dose()
+    {
         return None;
     }
-    let previous = treatments.iter().enumerate()
+    let lead = Duration::minutes(PREBOLUS_LEAD_MINUTES);
+    let first = treatments
+        .iter()
+        .enumerate()
+        .filter(|(index, item)| {
+            !item.is_exercise()
+                && Some(*index) != own
+                && meal_at - lead <= item.at
+                && item.at < meal_at
+                && item.has_rapid_dose()
+                && item.carbs <= Decimal::ZERO
+        })
+        .map(|(_, item)| item.at)
+        .min()?;
+    if treatments.iter().enumerate().any(|(index, item)| {
+        !item.is_exercise()
+            && Some(index) != own
+            && first <= item.at
+            && item.at < meal_at
+            && item.carbs > Decimal::ZERO
+    }) {
+        return None;
+    }
+    let previous = treatments
+        .iter()
+        .enumerate()
         .filter(|(index, item)| item.is_main_meal() && item.at < first && Some(*index) != own)
         .map(|(_, item)| item)
-        .fold(None::<&Treatment>, |best, item| if best.is_none_or(|b| item.at > b.at) { Some(item) } else { best });
+        .fold(None::<&Treatment>, |best, item| {
+            if best.is_none_or(|b| item.at > b.at) {
+                Some(item)
+            } else {
+                best
+            }
+        });
     if let Some(previous) = previous {
         let span = automatic_window(
-            &Episode { at: previous.at, source_id: Some(previous.id.clone()).filter(|id| !id.is_empty()), carbs: previous.carbs },
-            treatments, entries, settings, false);
+            &Episode {
+                at: previous.at,
+                source_id: Some(previous.id.clone()).filter(|id| !id.is_empty()),
+                carbs: previous.carbs,
+            },
+            treatments,
+            entries,
+            settings,
+            false,
+        );
         if span.end > first {
             return None;
         }
@@ -181,14 +252,25 @@ pub struct Window {
 
 /// Default meal window: from the meal (or its pre-bolus) for a fixed time, extended by doses,
 /// bounded by the next main meal.
-pub fn automatic_window(episode: &Episode, treatments: &[Treatment], entries: &[Reading], settings: &Settings,
-                        prebolus: bool) -> Window {
+pub fn automatic_window(
+    episode: &Episode,
+    treatments: &[Treatment],
+    entries: &[Reading],
+    settings: &Settings,
+    prebolus: bool,
+) -> Window {
     let meal_at = episode.at;
-    let start = if prebolus { prebolus_start(episode, treatments, entries, settings) } else { None }.unwrap_or(meal_at);
+    let start = if prebolus {
+        prebolus_start(episode, treatments, entries, settings)
+    } else {
+        None
+    }
+    .unwrap_or(meal_at);
     let window = Duration::minutes(settings.window_minutes);
     let nominal_end = meal_at + window;
     let mut end = nominal_end;
-    let next_main_meal_at = treatments.iter()
+    let next_main_meal_at = treatments
+        .iter()
         .filter(|item| !is_own(episode, item) && item.is_main_meal() && meal_at < item.at)
         .map(|item| item.at)
         .min();
@@ -200,29 +282,49 @@ pub fn automatic_window(episode: &Episode, treatments: &[Treatment], entries: &[
         if item.at >= end {
             break;
         }
-        if item.at >= start && next_main_meal_at.is_none_or(|next| item.at < next) && item.has_rapid_dose() {
+        if item.at >= start
+            && next_main_meal_at.is_none_or(|next| item.at < next)
+            && item.has_rapid_dose()
+        {
             end = end.max(item.at + window);
         }
     }
     let extended_end = end;
-    if let Some(next) = next_main_meal_at {
-        if next < end && minutes_between(next, meal_at) > dec!(120) {
-            let candidate = entries.iter()
-                .filter(|item| item.sgv.is_some() && meal_at + Duration::minutes(120) <= item.at && item.at < next
-                    && minutes_between(next, item.at) <= dec!(15))
-                .map(|item| item.at)
-                .max();
-            if let Some(candidate) = candidate {
-                end = candidate;
-            }
+    if let Some(next) = next_main_meal_at
+        && next < end
+        && minutes_between(next, meal_at) > dec!(120)
+    {
+        let candidate = entries
+            .iter()
+            .filter(|item| {
+                item.sgv.is_some()
+                    && meal_at + Duration::minutes(120) <= item.at
+                    && item.at < next
+                    && minutes_between(next, item.at) <= dec!(15)
+            })
+            .map(|item| item.at)
+            .max();
+        if let Some(candidate) = candidate {
+            end = candidate;
         }
     }
-    Window { start, end, nominal_end, extended_end, next_main_meal_at }
+    Window {
+        start,
+        end,
+        nominal_end,
+        extended_end,
+        next_main_meal_at,
+    }
 }
 
 /// Carbs and rapid insulin a window counts: half-open [start, end), every dose in full, the
 /// meal's own entry always.
-pub fn window_totals(episode: &Episode, treatments: &[Treatment], start: Instant, end: Instant) -> (Decimal, Decimal) {
+pub fn window_totals(
+    episode: &Episode,
+    treatments: &[Treatment],
+    start: Instant,
+    end: Instant,
+) -> (Decimal, Decimal) {
     let mut carbs = episode.carbs;
     let mut units = Decimal::ZERO;
     for item in treatments.iter().filter(|item| !item.is_exercise()) {
@@ -331,8 +433,14 @@ pub struct MealCalculation {
 
 /// Solve one endpoint balance for every carb and rapid dose in a meal window:
 /// IE/KE = 10 × (ΔG + sport + Σ[IE × KF]) / Σ[g × KF].
-pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &[Reading], settings: &Settings,
-                         sport_effect_mgdl: Decimal, manual_window: Option<&ManualWindow>) -> Res<MealCalculation> {
+pub fn calculate_episode(
+    episode: &Episode,
+    treatments: &[Treatment],
+    entries: &[Reading],
+    settings: &Settings,
+    sport_effect_mgdl: Decimal,
+    manual_window: Option<&ManualWindow>,
+) -> Res<MealCalculation> {
     let meal_at = episode.at;
     let automatic = automatic_window(episode, treatments, entries, settings, true);
     let (auto_start, auto_end) = (automatic.start, automatic.end);
@@ -364,11 +472,19 @@ pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &
     let isf = |at: Instant| isf_at(at, &settings.isf_schedule, &settings.timezone);
     let meal_isf = isf(meal_at)?;
     let mut carb_events = vec![CarbEvent {
-        id: episode.source_id.clone(), at: meal_at, carbs, isf: meal_isf, carbs_times_isf: carbs * meal_isf, kind: "meal",
+        id: episode.source_id.clone(),
+        at: meal_at,
+        carbs,
+        isf: meal_isf,
+        carbs_times_isf: carbs * meal_isf,
+        kind: "meal",
     }];
     let mut blockers = Vec::new();
     let mut extra_carb_count = 0;
-    for item in treatments.iter().filter(|item| !item.is_exercise() && !is_own(episode, item)) {
+    for item in treatments
+        .iter()
+        .filter(|item| !item.is_exercise() && !is_own(episode, item))
+    {
         if !(start <= item.at && item.at < end && item.carbs > Decimal::ZERO) {
             continue;
         }
@@ -380,15 +496,28 @@ pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &
         let sensitivity = isf(item.at)?;
         extra_carb_count += 1;
         carb_events.push(CarbEvent {
-            id: Some(item.id.clone()), at: item.at, carbs: item.carbs, isf: sensitivity,
-            carbs_times_isf: item.carbs * sensitivity, kind,
+            id: Some(item.id.clone()),
+            at: item.at,
+            carbs: item.carbs,
+            isf: sensitivity,
+            carbs_times_isf: item.carbs * sensitivity,
+            kind,
         });
         if kind == "meal" {
             let time = zone.local(&item.at).format("%H:%M").to_string();
             blockers.push(Blocker {
-                kind, at: item.at, carbs: Some(item.carbs), units: None,
-                message: tr("{label} um {time} ({carbs} g KH) im Auswertungsfenster",
-                            &[("label", t("Weitere Hauptmahlzeit")), ("time", time), ("carbs", item.carbs.normalize().to_string())]),
+                kind,
+                at: item.at,
+                carbs: Some(item.carbs),
+                units: None,
+                message: tr(
+                    "{label} um {time} ({carbs} g KH) im Auswertungsfenster",
+                    &[
+                        ("label", t("Weitere Hauptmahlzeit")),
+                        ("time", time),
+                        ("carbs", item.carbs.normalize().to_string()),
+                    ],
+                ),
             });
         }
     }
@@ -403,9 +532,17 @@ pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &
         if !item.is_rapid() {
             let time = zone.local(&item.at).format("%H:%M").to_string();
             blockers.push(Blocker {
-                kind: "unknown_insulin", at: item.at, carbs: None, units: Some(item.insulin),
-                message: tr("Insulinereignis unbekannten Typs um {time} ({units} IE)",
-                            &[("time", time), ("units", item.insulin.normalize().to_string())]),
+                kind: "unknown_insulin",
+                at: item.at,
+                carbs: None,
+                units: Some(item.insulin),
+                message: tr(
+                    "Insulinereignis unbekannten Typs um {time} ({units} IE)",
+                    &[
+                        ("time", time),
+                        ("units", item.insulin.normalize().to_string()),
+                    ],
+                ),
             });
             continue;
         }
@@ -414,10 +551,19 @@ pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &
         rapid_units += item.insulin;
         insulin_effect += effect;
         doses.push(DoseEffect {
-            id: Some(item.id.clone()), at: item.at, units: item.insulin,
-            role: item.role.map(|role| role.to_string())
-                .unwrap_or_else(|| if item.event_type.is_empty() { "Bolus".into() } else { item.event_type.clone() }),
-            event_type: item.event_type.clone(), isf: sensitivity, effect_mgdl: effect,
+            id: Some(item.id.clone()),
+            at: item.at,
+            units: item.insulin,
+            role: item.role.map(|role| role.to_string()).unwrap_or_else(|| {
+                if item.event_type.is_empty() {
+                    "Bolus".into()
+                } else {
+                    item.event_type.clone()
+                }
+            }),
+            event_type: item.event_type.clone(),
+            isf: sensitivity,
+            effect_mgdl: effect,
         });
     }
     // Rapid insulin from before the window still lowers glucose inside it; the dose help subtracts it
@@ -425,17 +571,29 @@ pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &
     let mut prior_doses = Vec::new();
     let mut prior_effect = Decimal::ZERO;
     for item in treatments.iter().filter(|item| !item.is_exercise()) {
-        if item.insulin <= Decimal::ZERO || is_own(episode, item) || item.at >= start || !item.is_rapid() {
+        if item.insulin <= Decimal::ZERO
+            || is_own(episode, item)
+            || item.at >= start
+            || !item.is_rapid()
+        {
             continue;
         }
-        let share = insulin_remaining(minutes_between(start, item.at)) - insulin_remaining(minutes_between(end, item.at));
+        let share = insulin_remaining(minutes_between(start, item.at))
+            - insulin_remaining(minutes_between(end, item.at));
         if share <= Decimal::ZERO {
             continue;
         }
         let sensitivity = isf(item.at)?;
         let effect = item.insulin * share * sensitivity;
         prior_effect += effect;
-        prior_doses.push(PriorDose { id: Some(item.id.clone()), at: item.at, units: item.insulin, share, isf: sensitivity, effect_mgdl: effect });
+        prior_doses.push(PriorDose {
+            id: Some(item.id.clone()),
+            at: item.at,
+            units: item.insulin,
+            share,
+            isf: sensitivity,
+            effect_mgdl: effect,
+        });
     }
     insulin_effect += prior_effect;
     if !(dec!(-500)..=dec!(500)).contains(&sport_effect_mgdl) {
@@ -446,11 +604,29 @@ pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &
     let carbs_total: Decimal = carb_events.iter().map(|item| item.carbs).sum();
     let carbs_isf_total: Decimal = carb_events.iter().map(|item| item.carbs_times_isf).sum();
     let (ratio, factor, reason) = if !blockers.is_empty() {
-        (None, None, Some(blockers.iter().map(|item| item.message.as_str()).collect::<Vec<_>>().join("; ")))
+        (
+            None,
+            None,
+            Some(
+                blockers
+                    .iter()
+                    .map(|item| item.message.as_str())
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            ),
+        )
     } else if denominator <= Decimal::ZERO {
-        (None, None, Some(t("Kein positiver endlicher Faktor für diese Eingaben")))
+        (
+            None,
+            None,
+            Some(t("Kein positiver endlicher Faktor für diese Eingaben")),
+        )
     } else {
-        (Some(carbs_isf_total / denominator), Some(dec!(10) * denominator / carbs_isf_total), None)
+        (
+            Some(carbs_isf_total / denominator),
+            Some(dec!(10) * denominator / carbs_isf_total),
+            None,
+        )
     };
     let manual = manual_window.is_some();
     let prebolus = !manual && auto_start < meal_at;
@@ -466,23 +642,61 @@ pub fn calculate_episode(episode: &Episode, treatments: &[Treatment], entries: &
         assumptions.push(t("manuell gewählter Zeitraum statt automatischem Endpunkt"));
     }
     if prebolus {
-        assumptions.push(t("Beginn bei der Injektion vor dem Essen (Spritz-Ess-Abstand)"));
+        assumptions.push(t(
+            "Beginn bei der Injektion vor dem Essen (Spritz-Ess-Abstand)",
+        ));
     }
     if g0_source == "finger" {
-        assumptions.push(t("Startwert blutig gemessen, weil am Beginn kein CGM-Wert vorlag"));
+        assumptions.push(t(
+            "Startwert blutig gemessen, weil am Beginn kein CGM-Wert vorlag",
+        ));
     }
     Ok(MealCalculation {
-        algorithm: "endpoint-full-dose-v2", start, end, nominal_end: automatic.nominal_end,
-        window_minutes: settings.window_minutes, actual_window_minutes: minutes_between(end, start),
+        algorithm: "endpoint-full-dose-v2",
+        start,
+        end,
+        nominal_end: automatic.nominal_end,
+        window_minutes: settings.window_minutes,
+        actual_window_minutes: minutes_between(end, start),
         extended_end: automatic.extended_end,
-        end_reason: if manual { "manual" } else if end < automatic.extended_end { "before_next_meal" }
-                    else if automatic.extended_end > automatic.nominal_end { "after_last_injection" } else { "fixed_window" },
-        manual_window: manual, auto_start, auto_end, prebolus, next_main_meal_at: automatic.next_main_meal_at,
-        carbs, carbs_total, carbs_times_isf_total: carbs_isf_total, extra_carb_count,
-        g0: g0.value, g3: g1.value, g0_sources: [g0.before, g0.after], g0_source, g3_sources: [g1.before, g1.after],
-        delta_mgdl: delta, adjusted_delta_mgdl: adjusted_delta, sport_effect_mgdl, meal_isf,
-        rapid_units_in_window: rapid_units, insulin_effect_mgdl: insulin_effect, prior_insulin_effect_mgdl: prior_effect,
-        prior_doses, denominator_mgdl: denominator, doses, carb_events, blockers,
-        ratio_g_per_unit: ratio, factor_units_per_ke: factor, reason, assumptions,
+        end_reason: if manual {
+            "manual"
+        } else if end < automatic.extended_end {
+            "before_next_meal"
+        } else if automatic.extended_end > automatic.nominal_end {
+            "after_last_injection"
+        } else {
+            "fixed_window"
+        },
+        manual_window: manual,
+        auto_start,
+        auto_end,
+        prebolus,
+        next_main_meal_at: automatic.next_main_meal_at,
+        carbs,
+        carbs_total,
+        carbs_times_isf_total: carbs_isf_total,
+        extra_carb_count,
+        g0: g0.value,
+        g3: g1.value,
+        g0_sources: [g0.before, g0.after],
+        g0_source,
+        g3_sources: [g1.before, g1.after],
+        delta_mgdl: delta,
+        adjusted_delta_mgdl: adjusted_delta,
+        sport_effect_mgdl,
+        meal_isf,
+        rapid_units_in_window: rapid_units,
+        insulin_effect_mgdl: insulin_effect,
+        prior_insulin_effect_mgdl: prior_effect,
+        prior_doses,
+        denominator_mgdl: denominator,
+        doses,
+        carb_events,
+        blockers,
+        ratio_g_per_unit: ratio,
+        factor_units_per_ke: factor,
+        reason,
+        assumptions,
     })
 }

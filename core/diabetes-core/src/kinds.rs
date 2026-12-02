@@ -110,7 +110,9 @@ names!(Certainty { Weighed = "weighed", Known = "known", Unsure = "unsure" });
 
 /// One of the names, else None: a name the core does not know (typed by hand, from an older version)
 /// counts as not set, as an unknown marker always did.
-pub fn opt_name<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(deserializer: D) -> Result<Option<T>, D::Error> {
+pub fn opt_name<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(serde_json::from_value(value).ok())
 }
@@ -132,7 +134,10 @@ mod tests {
         }
         assert_eq!(serde_json::to_value(Role::MealDose).unwrap(), "meal-dose");
         assert_eq!(Role::parse("meal-dose"), Some(Role::MealDose));
-        assert_eq!(least_certain([Certainty::Known, Certainty::Weighed]), Some(Certainty::Known));
+        assert_eq!(
+            least_certain([Certainty::Known, Certainty::Weighed]),
+            Some(Certainty::Known)
+        );
         assert_eq!(least_certain([]), None);
     }
 }

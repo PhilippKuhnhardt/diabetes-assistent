@@ -4,8 +4,8 @@
 use crate::context::t;
 use crate::model::decimal_of;
 use crate::{CoreError, Res};
-use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
 use rust_decimal_macros::dec;
 use serde_json::Value;
 use std::ops::RangeInclusive;
@@ -32,8 +32,16 @@ fn invalid(message: String) -> CoreError {
 /// A basal dose: more than 0, at most MAX_UNITS, in BASAL_STEP_UNITS.
 pub fn basal_units(value: &Value) -> Res<Decimal> {
     match decimal_of(value) {
-        Some(units) if Decimal::ZERO < units && units <= MAX_UNITS && (units % BASAL_STEP_UNITS).is_zero() => Ok(units.normalize()),
-        _ => Err(invalid(t("Basal muss zwischen 0,5 und 100 IE in 0,5er-Schritten liegen"))),
+        Some(units)
+            if Decimal::ZERO < units
+                && units <= MAX_UNITS
+                && (units % BASAL_STEP_UNITS).is_zero() =>
+        {
+            Ok(units.normalize())
+        }
+        _ => Err(invalid(t(
+            "Basal muss zwischen 0,5 und 100 IE in 0,5er-Schritten liegen",
+        ))),
     }
 }
 
@@ -42,16 +50,24 @@ pub fn sport_effect_minutes(value: &Value) -> Res<Option<i64>> {
     if value.is_null() {
         return Ok(None);
     }
-    let minutes = decimal_of(value).and_then(|m| m.trunc().to_i64()).ok_or_else(|| invalid(t("Ungültige Wirkdauer")))?;
+    let minutes = decimal_of(value)
+        .and_then(|m| m.trunc().to_i64())
+        .ok_or_else(|| invalid(t("Ungültige Wirkdauer")))?;
     if !SPORT_EFFECT_MINUTES.contains(&minutes) {
-        return Err(invalid(t("Sport-Wirkdauer muss zwischen 30 und 1440 Minuten liegen")));
+        return Err(invalid(t(
+            "Sport-Wirkdauer muss zwischen 30 und 1440 Minuten liegen",
+        )));
     }
     Ok(Some(minutes))
 }
 
 /// A sport session's own glucose effect as stored (a drop in mg/dL; missing is 0).
 pub fn sport_effect_mgdl(value: &Value) -> Res<Decimal> {
-    let effect = if value.is_null() { Some(Decimal::ZERO) } else { decimal_of(value) };
+    let effect = if value.is_null() {
+        Some(Decimal::ZERO)
+    } else {
+        decimal_of(value)
+    };
     match effect {
         Some(effect) if effect.abs() <= SPORT_EFFECT_MAX_MGDL => Ok(effect.normalize()),
         _ => Err(invalid(t("Ungültiger Sporteffekt"))),
@@ -62,7 +78,9 @@ pub fn sport_effect_mgdl(value: &Value) -> Res<Decimal> {
 pub fn finger_mgdl(value: &Value) -> Res<Decimal> {
     match decimal_of(value) {
         Some(mgdl) if FINGER_MGDL.contains(&mgdl) => Ok(mgdl),
-        _ => Err(invalid(t("Blutzucker muss zwischen 20 und 600 mg/dL liegen"))),
+        _ => Err(invalid(t(
+            "Blutzucker muss zwischen 20 und 600 mg/dL liegen",
+        ))),
     }
 }
 
@@ -75,7 +93,13 @@ mod tests {
     fn basal_takes_half_units_up_to_the_maximum() {
         assert_eq!(basal_units(&json!("12.5")).unwrap(), dec!(12.5));
         assert_eq!(basal_units(&json!(100)).unwrap(), dec!(100));
-        for refused in [json!(0), json!("12.3"), json!(100.5), json!("x"), json!(null)] {
+        for refused in [
+            json!(0),
+            json!("12.3"),
+            json!(100.5),
+            json!("x"),
+            json!(null),
+        ] {
             assert!(basal_units(&refused).is_err(), "{refused}");
         }
     }

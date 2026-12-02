@@ -3,13 +3,13 @@
 //! The adapter (app/services/window_editor.py, annotations.py, entry.py) reads the stored day (meal,
 //! readings, treatments) and the settings; storing a chosen window stays there.
 
-use crate::calculation::{window_totals, Episode, Interpolator};
+use crate::calculation::{Episode, Interpolator, window_totals};
 use crate::context::t;
 use crate::glucose::{tone, trend};
-use crate::model::{lenient, Instant, Reading, Settings, Treatment};
+use crate::model::{Instant, Reading, Settings, Treatment, lenient};
 use crate::wire::py_iso;
 use chrono::{Duration, Timelike};
-use rust_decimal::{prelude::ToPrimitive, Decimal, RoundingStrategy};
+use rust_decimal::{Decimal, RoundingStrategy, prelude::ToPrimitive};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -34,16 +34,27 @@ pub struct Limits {
 }
 
 pub fn limits() -> Limits {
-    Limits { lead_minutes: LEAD_MINUTES, lag_minutes: LAG_MINUTES, min_minutes: MIN_MINUTES, max_minutes: MAX_MINUTES }
+    Limits {
+        lead_minutes: LEAD_MINUTES,
+        lag_minutes: LAG_MINUTES,
+        min_minutes: MIN_MINUTES,
+        max_minutes: MAX_MINUTES,
+    }
 }
 
 /// Why a manual window is not allowed, or None.
 pub fn problem(meal_at: Instant, start: Instant, end: Instant) -> Option<String> {
-    if !(meal_at - Duration::minutes(LEAD_MINUTES) <= start && start <= meal_at + Duration::minutes(LAG_MINUTES)) {
-        return Some(t("Beginn muss höchstens zwei Stunden vor oder nach dem Mahlzeitbeginn liegen"));
+    if !(meal_at - Duration::minutes(LEAD_MINUTES) <= start
+        && start <= meal_at + Duration::minutes(LAG_MINUTES))
+    {
+        return Some(t(
+            "Beginn muss höchstens zwei Stunden vor oder nach dem Mahlzeitbeginn liegen",
+        ));
     }
     if end < start.max(meal_at) + Duration::minutes(MIN_MINUTES) {
-        return Some(t("Ende muss mindestens 30 Minuten nach Mahlzeit- und Fensterbeginn liegen"));
+        return Some(t(
+            "Ende muss mindestens 30 Minuten nach Mahlzeit- und Fensterbeginn liegen",
+        ));
     }
     if end - start > Duration::minutes(MAX_MINUTES) {
         return Some(t("Zeitraum darf höchstens zehn Stunden lang sein"));
@@ -87,19 +98,36 @@ pub struct EditorReading {
     pub trend: Option<&'static str>,
 }
 
-fn reading(entries: &[Reading], interpolator: &Interpolator, at: Instant, settings: &Settings) -> EditorReading {
+fn reading(
+    entries: &[Reading],
+    interpolator: &Interpolator,
+    at: Instant,
+    settings: &Settings,
+) -> EditorReading {
     let Ok(point) = interpolator.at(at) else {
-        return EditorReading { t: at, value: None, tone: "none", trend: None };
+        return EditorReading {
+            t: at,
+            value: None,
+            tone: "none",
+            trend: None,
+        };
     };
     let value = point.value;
-    let mut course: Vec<(Instant, Decimal)> = entries.iter()
+    let mut course: Vec<(Instant, Decimal)> = entries
+        .iter()
         .filter(|row| at - Duration::minutes(16) <= row.at && row.at < at)
-        .filter_map(|row| row.sgv.map(|sgv| (row.at, sgv))).collect();
+        .filter_map(|row| row.sgv.map(|sgv| (row.at, sgv)))
+        .collect();
     course.push((at, value));
     // Decimal.quantize(Decimal("0.1")): always one decimal.
     let mut shown = value.round_dp_with_strategy(1, RoundingStrategy::MidpointNearestEven);
     shown.rescale(1);
-    EditorReading { t: at, value: Some(shown), tone: tone(Some(value), at, settings), trend: trend(&course).and_then(|t| t.trend_direction) }
+    EditorReading {
+        t: at,
+        value: Some(shown),
+        tone: tone(Some(value), at, settings),
+        trend: trend(&course).and_then(|t| t.trend_direction),
+    }
 }
 
 fn sorted(entries: &[Reading]) -> Vec<Reading> {
@@ -117,11 +145,19 @@ pub struct Editor {
     pub readings: Vec<EditorReading>,
 }
 
-pub fn editor(meal: &Meal, entries: &[Reading], treatments: &[Treatment], settings: &Settings) -> Editor {
+pub fn editor(
+    meal: &Meal,
+    entries: &[Reading],
+    treatments: &[Treatment],
+    settings: &Settings,
+) -> Editor {
     let entries = sorted(entries);
     let interpolator = Interpolator::new(&entries, MAX_GAP_MINUTES);
     let lead = meal.at - Duration::minutes(VIEW_LEAD_MINUTES);
-    let start = lead.with_second(0).and_then(|at| at.with_nanosecond(0)).unwrap_or(lead);
+    let start = lead
+        .with_second(0)
+        .and_then(|at| at.with_nanosecond(0))
+        .unwrap_or(lead);
     let end = meal.at + Duration::minutes(VIEW_LAG_MINUTES);
     let mut moments = BTreeSet::new();
     let mut at = start;
@@ -130,15 +166,34 @@ pub fn editor(meal: &Meal, entries: &[Reading], treatments: &[Treatment], settin
         at += Duration::minutes(1);
     }
     let handles = &meal.window;
-    moments.extend([handles.auto_start, handles.auto_end, handles.start, handles.end].into_iter().flatten());
-    for item in treatments.iter().filter(|item| start <= item.at && item.at <= end) {
+    moments.extend(
+        [
+            handles.auto_start,
+            handles.auto_end,
+            handles.start,
+            handles.end,
+        ]
+        .into_iter()
+        .flatten(),
+    );
+    for item in treatments
+        .iter()
+        .filter(|item| start <= item.at && item.at <= end)
+    {
         moments.insert(item.at);
         if item.event_type == "Exercise" {
-            moments.insert(item.at + Duration::minutes(item.duration.trunc().to_i64().unwrap_or(0)));
+            moments
+                .insert(item.at + Duration::minutes(item.duration.trunc().to_i64().unwrap_or(0)));
         }
     }
-    Editor { meal_id: meal.id.clone(), limits: limits(),
-             readings: moments.into_iter().map(|moment| reading(&entries, &interpolator, moment, settings)).collect() }
+    Editor {
+        meal_id: meal.id.clone(),
+        limits: limits(),
+        readings: moments
+            .into_iter()
+            .map(|moment| reading(&entries, &interpolator, moment, settings))
+            .collect(),
+    }
 }
 
 /// What a candidate window counts.
@@ -155,10 +210,21 @@ pub struct WindowPreview {
 }
 
 /// What a candidate window counts, with the same half-open rule and full doses as the factor.
-pub fn preview(meal: &Meal, entries: &[Reading], treatments: &[Treatment], settings: &Settings, start: Instant, end: Instant) -> WindowPreview {
+pub fn preview(
+    meal: &Meal,
+    entries: &[Reading],
+    treatments: &[Treatment],
+    settings: &Settings,
+    start: Instant,
+    end: Instant,
+) -> WindowPreview {
     let entries = sorted(entries);
     let interpolator = Interpolator::new(&entries, MAX_GAP_MINUTES);
-    let episode = Episode { at: meal.at, source_id: meal.source_id.clone(), carbs: meal.carbs };
+    let episode = Episode {
+        at: meal.at,
+        source_id: meal.source_id.clone(),
+        carbs: meal.carbs,
+    };
     let (carbs, insulin) = window_totals(&episode, treatments, start, end);
     let first = reading(&entries, &interpolator, start, settings);
     let last = reading(&entries, &interpolator, end, settings);

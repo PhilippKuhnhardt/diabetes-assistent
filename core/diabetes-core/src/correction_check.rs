@@ -3,7 +3,7 @@
 
 use crate::calculation::Interpolator;
 use crate::model::{Instant, Reading, Treatment};
-use crate::on_board::{effects_at, Found};
+use crate::on_board::{Found, effects_at};
 use crate::split::open_plan;
 use chrono::Duration;
 use rust_decimal::Decimal;
@@ -35,22 +35,44 @@ pub struct Check {
 }
 
 /// The reminder's numbers when it is due now, else None.
-pub fn due(entries: &[Reading], found: &Found, treatments: &[Treatment], now: Instant) -> Option<Check> {
-    let meal_at = treatments.iter().filter(|item| item.is_main_meal() && item.at <= now).map(|item| item.at).max()?;
+pub fn due(
+    entries: &[Reading],
+    found: &Found,
+    treatments: &[Treatment],
+    now: Instant,
+) -> Option<Check> {
+    let meal_at = treatments
+        .iter()
+        .filter(|item| item.is_main_meal() && item.at <= now)
+        .map(|item| item.at)
+        .max()?;
     let minutes = (now - meal_at).num_microseconds().unwrap_or(0) as f64 / 60e6;
     if !(FROM_MINUTES..=TO_MINUTES).contains(&minutes) || open_plan(treatments, now).is_some() {
         return None;
     }
-    if treatments.iter().any(|item| now - Duration::minutes(NO_INSULIN_MINUTES) < item.at && item.at <= now && item.has_rapid_dose()) {
+    if treatments.iter().any(|item| {
+        now - Duration::minutes(NO_INSULIN_MINUTES) < item.at
+            && item.at <= now
+            && item.has_rapid_dose()
+    }) {
         return None;
     }
-    let latest = entries.iter().filter(|e| e.sgv.is_some() && e.at <= now)
-        .fold(None::<&Reading>, |best, e| if best.is_none_or(|b| e.at > b.at) { Some(e) } else { best })?;
+    let latest = entries
+        .iter()
+        .filter(|e| e.sgv.is_some() && e.at <= now)
+        .fold(None::<&Reading>, |best, e| {
+            if best.is_none_or(|b| e.at > b.at) {
+                Some(e)
+            } else {
+                best
+            }
+        })?;
     if now - latest.at > Duration::minutes(FRESH_MINUTES) {
         return None;
     }
     let glucose = latest.sgv.unwrap();
-    let before = Interpolator::new(entries, 15).value(latest.at - Duration::minutes(RISE_MINUTES))?;
+    let before =
+        Interpolator::new(entries, 15).value(latest.at - Duration::minutes(RISE_MINUTES))?;
     let rise = glucose - before;
     if minutes < STRICT_UNTIL_MINUTES {
         if glucose < EARLY_HIGH_MGDL && (glucose < EARLY_MGDL || rise < EARLY_RISE_MGDL) {
@@ -64,5 +86,10 @@ pub fn due(entries: &[Reading], found: &Found, treatments: &[Treatment], now: In
     if end < END_MGDL {
         return None;
     }
-    Some(Check { meal_at, glucose_mgdl: glucose, rise_mgdl: rise, end_mgdl: end })
+    Some(Check {
+        meal_at,
+        glucose_mgdl: glucose,
+        rise_mgdl: rise,
+        end_mgdl: end,
+    })
 }

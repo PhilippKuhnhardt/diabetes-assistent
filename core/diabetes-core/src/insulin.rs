@@ -28,11 +28,16 @@ impl InsulinProfile {
         if t >= duration {
             return Decimal::ZERO;
         }
-        let tau = peak * (Decimal::ONE - peak / duration) / (Decimal::ONE - dec!(2) * peak / duration);
+        let tau =
+            peak * (Decimal::ONE - peak / duration) / (Decimal::ONE - dec!(2) * peak / duration);
         let a = dec!(2) * tau / duration;
-        let scale = Decimal::ONE / (Decimal::ONE - a + (Decimal::ONE + a) * (-duration / tau).exp());
-        let used = scale * (Decimal::ONE - a)
-            * ((t * t / (tau * duration * (Decimal::ONE - a)) - t / tau - Decimal::ONE) * (-t / tau).exp() + Decimal::ONE);
+        let scale =
+            Decimal::ONE / (Decimal::ONE - a + (Decimal::ONE + a) * (-duration / tau).exp());
+        let used = scale
+            * (Decimal::ONE - a)
+            * ((t * t / (tau * duration * (Decimal::ONE - a)) - t / tau - Decimal::ONE)
+                * (-t / tau).exp()
+                + Decimal::ONE);
         (Decimal::ONE - used).clamp(Decimal::ZERO, Decimal::ONE)
     }
 
@@ -44,7 +49,11 @@ impl InsulinProfile {
 
 /// Loop's Fiasp preset: peak 55 min after a 10-min delay, 6 h. The only profile upstream.
 pub const FIASP: InsulinProfile = InsulinProfile {
-    key: "fiasp", name: "Fiasp", delay_minutes: dec!(10), peak_minutes: dec!(55), duration_minutes: dec!(360),
+    key: "fiasp",
+    name: "Fiasp",
+    delay_minutes: dec!(10),
+    peak_minutes: dec!(55),
+    duration_minutes: dec!(360),
 };
 
 /// Every profile a deployment can pick with APP_INSULIN.
@@ -61,15 +70,31 @@ mod tests {
 
     #[test]
     fn fiasp_matches_the_approved_table() {
-        for (minutes, share) in [(0, dec!(1)), (15, dec!(1)), (60, dec!(0.75)), (90, dec!(0.54)), (180, dec!(0.14)), (360, dec!(0))] {
+        for (minutes, share) in [
+            (0, dec!(1)),
+            (15, dec!(1)),
+            (60, dec!(0.75)),
+            (90, dec!(0.54)),
+            (180, dec!(0.14)),
+            (360, dec!(0)),
+        ] {
             let remaining = FIASP.remaining(Decimal::from(minutes));
-            assert!((remaining - share).abs() < dec!(0.01), "{minutes} min: {remaining}");
+            assert!(
+                (remaining - share).abs() < dec!(0.01),
+                "{minutes} min: {remaining}"
+            );
         }
     }
 
     #[test]
     fn a_slower_profile_leaves_more_and_ends_after_its_delay_and_duration() {
-        let slower = InsulinProfile { key: "slow", name: "Slow", delay_minutes: dec!(15), peak_minutes: dec!(75), duration_minutes: dec!(360) };
+        let slower = InsulinProfile {
+            key: "slow",
+            name: "Slow",
+            delay_minutes: dec!(15),
+            peak_minutes: dec!(75),
+            duration_minutes: dec!(360),
+        };
         assert!(slower.remaining(dec!(90)) > FIASP.remaining(dec!(90)));
         assert_eq!(slower.remaining(dec!(375)), Decimal::ZERO);
     }

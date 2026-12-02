@@ -4,7 +4,7 @@
 //! that call, on the calling thread only, so calls with different contexts never see each other's. Outside
 //! a scope (unit tests) the rules read the default: German, Fiasp, no switches.
 
-use crate::insulin::{InsulinProfile, FIASP, PROFILES};
+use crate::insulin::{FIASP, InsulinProfile, PROFILES};
 use crate::model::Instant;
 use crate::zone::Zone;
 use crate::{CoreError, Res};
@@ -25,7 +25,11 @@ pub struct Context {
 
 impl Default for Context {
     fn default() -> Self {
-        Context { english: false, insulin: &FIASP, switches: Vec::new() }
+        Context {
+            english: false,
+            insulin: &FIASP,
+            switches: Vec::new(),
+        }
     }
 }
 
@@ -41,25 +45,51 @@ impl Context {
             context.english = language.starts_with("en");
         }
         if let Some(switches) = value.get("switches").and_then(Value::as_array) {
-            context.switches = switches.iter().filter_map(|pair| {
-                let at = DateTime::parse_from_rfc3339(pair.get(0)?.as_str()?).ok()?.with_timezone(&Utc);
-                Some((at, pair.get(1)?.as_str().unwrap_or_default().to_string()))
-            }).collect();
+            context.switches = switches
+                .iter()
+                .filter_map(|pair| {
+                    let at = DateTime::parse_from_rfc3339(pair.get(0)?.as_str()?)
+                        .ok()?
+                        .with_timezone(&Utc);
+                    Some((at, pair.get(1)?.as_str().unwrap_or_default().to_string()))
+                })
+                .collect();
         }
         Ok(context)
     }
 
     /// A text that differs whenever the context does (for caches across calls).
     pub fn fingerprint(&self) -> String {
-        let switches: Vec<String> = self.switches.iter().map(|(at, zone)| format!("{}={zone}", at.to_rfc3339())).collect();
-        format!("{}|{}|{}", self.english, self.insulin.key, switches.join(","))
+        let switches: Vec<String> = self
+            .switches
+            .iter()
+            .map(|(at, zone)| format!("{}={zone}", at.to_rfc3339()))
+            .collect();
+        format!(
+            "{}|{}|{}",
+            self.english,
+            self.insulin.key,
+            switches.join(",")
+        )
     }
 }
 
 /// The rapid-insulin profile by key (insulin::PROFILES); an unknown key is an error.
 pub fn profile(key: &str) -> Result<&'static InsulinProfile, String> {
-    PROFILES.iter().copied().find(|profile| profile.key == key)
-        .ok_or_else(|| format!("unknown insulin profile {key:?}; known: {}", PROFILES.iter().map(|p| p.key).collect::<Vec<_>>().join(", ")))
+    PROFILES
+        .iter()
+        .copied()
+        .find(|profile| profile.key == key)
+        .ok_or_else(|| {
+            format!(
+                "unknown insulin profile {key:?}; known: {}",
+                PROFILES
+                    .iter()
+                    .map(|p| p.key)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })
 }
 
 /// The context of the running call plus the zones it built from it.
@@ -83,13 +113,18 @@ pub fn scope<R>(context: &Context, body: impl FnOnce() -> R) -> R {
             CURRENT.with(|current| *current.borrow_mut() = previous);
         }
     }
-    let scope = Rc::new(Scope { context: context.clone(), zones: RefCell::new(HashMap::new()) });
+    let scope = Rc::new(Scope {
+        context: context.clone(),
+        zones: RefCell::new(HashMap::new()),
+    });
     let _restore = Restore(CURRENT.with(|current| current.borrow_mut().replace(scope)));
     body()
 }
 
 fn current() -> Rc<Scope> {
-    CURRENT.with(|current| current.borrow().clone()).unwrap_or_else(|| DEFAULT.with(Rc::clone))
+    CURRENT
+        .with(|current| current.borrow().clone())
+        .unwrap_or_else(|| DEFAULT.with(Rc::clone))
 }
 
 /// The context of the running call.
@@ -117,13 +152,23 @@ pub fn local_zone(name: &str) -> Zone {
         return zone.clone();
     }
     let zone = Zone::new(name, &scope.context.switches);
-    scope.zones.borrow_mut().insert(name.to_string(), zone.clone());
+    scope
+        .zones
+        .borrow_mut()
+        .insert(name.to_string(), zone.clone());
     zone
 }
 
 /// The text in the call's language with {placeholders} filled in.
 pub fn tr(text: &str, params: &[(&str, String)]) -> String {
-    let mut text = if english() { english_texts().get(text).cloned().unwrap_or_else(|| text.to_string()) } else { text.to_string() };
+    let mut text = if english() {
+        english_texts()
+            .get(text)
+            .cloned()
+            .unwrap_or_else(|| text.to_string())
+    } else {
+        text.to_string()
+    };
     for (name, value) in params {
         text = text.replace(&format!("{{{name}}}"), value);
     }
@@ -143,10 +188,18 @@ mod tests {
     fn a_scope_holds_only_for_its_call() {
         let english = Context::from_value(&json!({"language": "en"})).unwrap();
         assert!(!self::english());
-        let inner = scope(&english, || (self::english(), scope(&Context::default(), self::english), self::english()));
+        let inner = scope(&english, || {
+            (
+                self::english(),
+                scope(&Context::default(), self::english),
+                self::english(),
+            )
+        });
         assert_eq!(inner, (true, false, true));
         assert!(!self::english());
-        let other_thread = scope(&english, || std::thread::spawn(self::english).join().unwrap());
+        let other_thread = scope(&english, || {
+            std::thread::spawn(self::english).join().unwrap()
+        });
         assert!(!other_thread);
     }
 
@@ -160,6 +213,9 @@ mod tests {
     #[test]
     fn unknown_profiles_are_refused() {
         assert!(Context::from_value(&json!({"insulin": "nope"})).is_err());
-        assert_eq!(Context::from_value(&json!({})).unwrap().insulin.key, "fiasp");
+        assert_eq!(
+            Context::from_value(&json!({})).unwrap().insulin.key,
+            "fiasp"
+        );
     }
 }
