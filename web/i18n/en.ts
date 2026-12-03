@@ -312,8 +312,9 @@ export default {
     estimateButton: "Estimate",
     estimating: "Estimating …",
     fat: "{grams} g fat",
-    fire: "Send and save without insulin",
-    fireHint: "The server estimates the meal and saves it without insulin; the app may close right away.",
+    fire: "Just save",
+    fireHint:
+      "Save without insulin: the server finishes the estimate and saves the meal; the app may close right away.",
     fireLost: "The sent estimate did not arrive, please send again",
     fired: "Running in the background: estimating and saving without insulin",
     firedSaved: "Saved in the background: {what}, without insulin",

@@ -381,6 +381,16 @@
   flex-direction: column;
   gap: 10px;
 }
+.chat-actions {
+  display: flex;
+  gap: 8px;
+}
+.chat-actions .chat-apply {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
 .chat-fire {
-  width: 100%;
+  flex: none;
+  white-space: nowrap;
 }

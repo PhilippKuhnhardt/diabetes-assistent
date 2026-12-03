@@ -380,6 +380,7 @@ export function MealChat({
   // The estimate as it was when the chat opened; a newer one is lost when the chat closes untaken.
   const opened = useRef<{ session: string | null; rows: number }>({ session: null, rows: 0 });
   const busy = Boolean(job);
+  const [firing, setFiring] = useState(false);
   const perMessage = info?.limits?.photos || 10;
   const photoRoom = Math.min(
     perMessage - photos.length,
@@ -615,19 +616,29 @@ export function MealChat({
   // Fire and forget (user request 2026-12-03): the server estimates and saves the meal without insulin on its
   // own, so the chat closes as soon as the message has arrived and the app may be closed. web/ui/fired.ts
   // asks for the outcome later; a failure comes back into this chat.
+  // Without anything new it saves the estimate shown, with the portion, certainty and Schnell picked here.
   async function fireAndForget() {
-    if (busy || !fire) return;
+    if (busy || firing || !fire) return;
     const words = text.trim();
     const sending = photos;
-    if (!words && !sending.length) {
-      toast(followUp ? t("chat.needFollowUp") : t("chat.needInput"), true);
+    const saveOnly = !words && !sending.length;
+    if (saveOnly && !(estimate && session && portion != null)) {
+      toast(t("chat.needInput"), true);
       return;
     }
     const { at, placeId } = context();
     const sent: SentTurn = { id: crypto.randomUUID(), text: words, photos: sending };
-    setJob(sent);
-    setText("");
-    setPhotos([]);
+    setFiring(true);
+    if (!saveOnly) {
+      setJob(sent);
+      setText("");
+      setPhotos([]);
+    }
+    const giveBackFired = (message: string) => {
+      setFiring(false);
+      if (saveOnly) toast(message, true);
+      else giveBack(sent, message);
+    };
     let state: AgentJob | null = null;
     try {
       state = await api<AgentJob>("/api/agent/estimate", {
@@ -639,12 +650,15 @@ export function MealChat({
           photos: sending,
           at,
           place_id: placeId,
-          save_entry: fire.options(),
+          save_entry: {
+            ...fire.options(),
+            ...(saveOnly ? { portion, certainty: CERTAINTY_LEVELS[level], fast } : {}),
+          },
         }),
       });
     } catch (error) {
       if (!NO_ANSWER.has(errorCode(error) ?? "")) {
-        giveBack(sent, errorText(error));
+        giveBackFired(errorText(error));
         return;
       }
       // Without an answer it may still have arrived: only a running (or finished) request may close the chat.
@@ -656,11 +670,11 @@ export function MealChat({
     }
     if (!mounted.current) return;
     if (!state || state.status === "unknown") {
-      giveBack(sent, t("chat.fireLost"));
+      giveBackFired(t("chat.fireLost"));
       return;
     }
     if (state.status === "error") {
-      giveBack(sent, state.error);
+      giveBackFired(state.error);
       return;
     }
     await rememberFired({ id: sent.id, session, text: words, photos: sending });
@@ -831,26 +845,36 @@ export function MealChat({
             {voiceStatus}
           </p>
         )}
-        {estimate && ready ? (
-          // Words or photos not sent yet: the big button sends them, so a tap on it cannot take the older
-          // estimate over and close the chat without them (user request 2026-11-30).
-          <button type="button" class={`primary ${css.chatApply}`} disabled={busy} onClick={send}>
-            {t("chat.sendFollowUp")}
-          </button>
-        ) : estimate ? (
-          <button type="button" class={`primary ${css.chatApply}`} disabled={busy} onClick={apply}>
-            {t("chat.apply", { grams: picked?.carbs })}
-          </button>
-        ) : (
-          <button type="button" class={`primary ${css.chatApply}`} disabled={busy || loading} onClick={send}>
-            {busy ? t("chat.estimating") : t("chat.estimateButton")}
-          </button>
-        )}
-        {fire && ready && !busy && (
-          <button type="button" class={css.chatFire} title={t("chat.fireHint")} onClick={fireAndForget}>
-            {t("chat.fire")}
-          </button>
-        )}
+        {/* One row (user feedback 2026-12-03): the main action and, from the entry form, "Nur eintragen". */}
+        <div class={css.chatActions}>
+          {estimate && ready ? (
+            // Words or photos not sent yet: the big button sends them, so a tap on it cannot take the older
+            // estimate over and close the chat without them (user request 2026-11-30).
+            <button type="button" class={`primary ${css.chatApply}`} disabled={busy} onClick={send}>
+              {t("chat.sendFollowUp")}
+            </button>
+          ) : estimate ? (
+            <button type="button" class={`primary ${css.chatApply}`} disabled={busy} onClick={apply}>
+              {t("chat.apply", { grams: picked?.carbs })}
+            </button>
+          ) : (
+            <button type="button" class={`primary ${css.chatApply}`} disabled={busy || loading} onClick={send}>
+              {busy ? t("chat.estimating") : t("chat.estimateButton")}
+            </button>
+          )}
+          {fire && (
+            <button
+              type="button"
+              class={css.chatFire}
+              title={t("chat.fireHint")}
+              aria-label={t("chat.fireHint")}
+              disabled={busy || firing || loading || !(ready || estimate)}
+              onClick={fireAndForget}
+            >
+              {t("chat.fire")}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
