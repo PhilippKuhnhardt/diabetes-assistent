@@ -307,6 +307,11 @@ export default {
     estimateButton: "Einschätzen",
     estimating: "Schätzt …",
     fat: "{grams} g Fett",
+    fire: "Abschicken und ohne Insulin eintragen",
+    fireHint: "Der Server schätzt und trägt die Mahlzeit ohne Insulin ein, die App kann sofort zu.",
+    fireLost: "Abgeschickte Einschätzung ist nicht angekommen, bitte erneut senden",
+    fired: "Läuft im Hintergrund: wird eingeschätzt und ohne Insulin eingetragen",
+    firedSaved: "Im Hintergrund eingetragen: {what}, ohne Insulin",
     historyAdjustment: "Darin {grams} g aus dem Verlauf des Gerichts.",
     items: {
       one: "{count} Posten",

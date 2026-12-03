@@ -303,6 +303,7 @@ export function EntryForm({
   onPreview,
   onSaved,
   onReloadDay,
+  onFired,
   onDayView,
   onGlucose,
 }: {
@@ -315,6 +316,7 @@ export function EntryForm({
   onPreview: (preview: PreviewView | null) => void;
   onSaved: (result: EntrySaved | BasalSaved, dayView: DayPayload | null) => Promise<void>;
   onReloadDay: () => Promise<void>;
+  onFired: () => void;
   onDayView?: (dayView: DayPayload) => void;
   onGlucose: () => void;
 }) {
@@ -326,7 +328,19 @@ export function EntryForm({
     restored.current = Boolean(draft);
   }
   const [, redraw] = useState(0);
-  const latest = { day, today, settings, agentInfo, connected, onPreview, onSaved, onReloadDay, onDayView, onGlucose };
+  const latest = {
+    day,
+    today,
+    settings,
+    agentInfo,
+    connected,
+    onPreview,
+    onSaved,
+    onReloadDay,
+    onFired,
+    onDayView,
+    onGlucose,
+  };
   const props = useRef(latest);
   props.current = latest;
   const refs = {
@@ -764,6 +778,14 @@ export function EntryForm({
         }
         const id = placeId();
         return { at, placeId: id === "none" ? null : id };
+      },
+      // Fire and forget: the server estimates and saves the meal without insulin; the form starts over.
+      fire: {
+        options: () => ({ surcharge_mode: state().surchargeMode, place_id: state().place ?? null }),
+        onFired: () => {
+          reset();
+          props.current.onFired();
+        },
       },
       onApply: applyAgent,
     });

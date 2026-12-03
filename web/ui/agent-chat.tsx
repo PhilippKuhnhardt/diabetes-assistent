@@ -9,6 +9,7 @@ import type { AgentJob, AgentSession, AgentView, ConversationRow, Estimate, Esti
 import type { Certainty, Num } from "../types.ts";
 import css from "./agent-chat.module.css";
 import { type Draft, dropDraft, loadDraft, saveDraft } from "./drafts.ts";
+import { rememberFired } from "./fired.ts";
 import { GlucoseBadge } from "./glucose.tsx";
 import { t } from "./i18n.ts";
 import { api, errorCode, errorText, NO_ANSWER, num, toast } from "./lib.tsx";
@@ -250,6 +251,12 @@ type ChatDraft = Draft & {
   picks?: { session: string; portion: number; level: number; fast: boolean } | null;
 };
 
+/** What a fired turn saves besides the estimate: the form's surcharge choice and its place (agent.fired_entry). */
+export interface FireOptions {
+  surcharge_mode: "fpe" | "static";
+  place_id: number | "none" | null;
+}
+
 /** What "übernehmen" hands to the form: the picked portion of the estimate and the marks set. */
 export interface ChatResult {
   session: string | null;
@@ -334,6 +341,7 @@ export function MealChat({
   context,
   draftKey,
   guard,
+  fire,
   onApply,
   onClose,
 }: {
@@ -345,6 +353,8 @@ export function MealChat({
   context: () => { at: string | null; placeId: number | string | null };
   draftKey?: string | null;
   guard?: { check: () => boolean };
+  // "Fire and forget" from the entry form: send, let the server estimate and save without insulin, close.
+  fire?: { options: () => FireOptions; onFired: () => void };
   onApply: (result: ChatResult) => void;
   onClose: () => void;
 }) {
@@ -412,7 +422,7 @@ export function MealChat({
     let state = posted;
     const giveUp = Date.now() + 15 * 60000;
     while (mounted.current) {
-      if (state?.status === "done") {
+      if (state?.status === "done" && state.result) {
         setJob(null);
         takeTurn(state.result);
         return;
@@ -421,7 +431,7 @@ export function MealChat({
         giveBack(sent, state.error);
         return;
       }
-      if (state?.status === "unknown") {
+      if (state?.status === "unknown" || (state?.status === "done" && !state.result)) {
         giveBack(sent, t("chat.lost"));
         return;
       }
@@ -602,6 +612,62 @@ export function MealChat({
     awaitTurn(sent, state);
   }
 
+  // Fire and forget (user request 2026-12-03): the server estimates and saves the meal without insulin on its
+  // own, so the chat closes as soon as the message has arrived and the app may be closed. web/ui/fired.ts
+  // asks for the outcome later; a failure comes back into this chat.
+  async function fireAndForget() {
+    if (busy || !fire) return;
+    const words = text.trim();
+    const sending = photos;
+    if (!words && !sending.length) {
+      toast(followUp ? t("chat.needFollowUp") : t("chat.needInput"), true);
+      return;
+    }
+    const { at, placeId } = context();
+    const sent: SentTurn = { id: crypto.randomUUID(), text: words, photos: sending };
+    setJob(sent);
+    setText("");
+    setPhotos([]);
+    let state: AgentJob | null = null;
+    try {
+      state = await api<AgentJob>("/api/agent/estimate", {
+        method: "POST",
+        body: JSON.stringify({
+          request_id: sent.id,
+          ...(followUp ? { session_id: session } : {}),
+          text: words,
+          photos: sending,
+          at,
+          place_id: placeId,
+          save_entry: fire.options(),
+        }),
+      });
+    } catch (error) {
+      if (!NO_ANSWER.has(errorCode(error) ?? "")) {
+        giveBack(sent, errorText(error));
+        return;
+      }
+      // Without an answer it may still have arrived: only a running (or finished) request may close the chat.
+      try {
+        state = await api<AgentJob>(`/api/agent/job?id=${encodeURIComponent(sent.id)}`);
+      } catch {
+        state = null;
+      }
+    }
+    if (!mounted.current) return;
+    if (!state || state.status === "unknown") {
+      giveBack(sent, t("chat.fireLost"));
+      return;
+    }
+    if (state.status === "error") {
+      giveBack(sent, state.error);
+      return;
+    }
+    await rememberFired({ id: sent.id, session, text: words, photos: sending });
+    if (draftKey) dropDraft(draftKey);
+    fire.onFired();
+  }
+
   async function toggleVoice() {
     if (recording) {
       recording.stop();
@@ -778,6 +844,11 @@ export function MealChat({
         ) : (
           <button type="button" class={`primary ${css.chatApply}`} disabled={busy || loading} onClick={send}>
             {busy ? t("chat.estimating") : t("chat.estimateButton")}
+          </button>
+        )}
+        {fire && ready && !busy && (
+          <button type="button" class={css.chatFire} title={t("chat.fireHint")} onClick={fireAndForget}>
+            {t("chat.fire")}
           </button>
         )}
       </div>

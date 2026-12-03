@@ -3,6 +3,8 @@
 EN = {
     "Essens-Agent fehlgeschlagen: {error}": "Meal agent failed: {error}",
     "Einschätzung fehlgeschlagen, bitte erneut senden": "Estimate failed, please send again",
+    "Eingeschätzt, aber nicht gespeichert: {error}": "Estimated, but not saved: {error}",
+    "Keine Kohlenhydrate eingeschätzt, nichts gespeichert": "No carbs estimated, nothing saved",
     "Ungültiger Sporteffekt": "Invalid exercise effect",
     "Zeitpunkt benötigt eine Zeitzone": "Instant needs a time zone",
     "Bitte einen Namen für das Gericht eingeben": "Please enter a name for the dish",

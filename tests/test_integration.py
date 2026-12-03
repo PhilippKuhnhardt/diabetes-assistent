@@ -3331,6 +3331,38 @@ class IntegrationTests(ServerTestCase):
             next(item for item in kept["day_view"]["timeline"] if item["id"] == meal["id"])["fpe_level"], "none"
         )
 
+    def test_a_fired_meal_estimate_is_saved_without_insulin(self):
+        # Fire and forget (user request 2026-12-03): the server estimates and saves the meal on its own.
+        from app.services import agent
+
+        result = {
+            "session_id": str(uuid.uuid4()),
+            "estimate": {
+                "carbs_g": 62,
+                "certainty": "known",
+                "fast": False,
+                "fat_g": 20,
+                "protein_g": 25,
+                "dish": {"name": "Pizza"},
+                "description": "Pizza Margherita",
+            },
+        }
+        payload = {"at": MEAL_AT, "save_entry": {"surcharge_mode": "static", "place_id": None}}
+        saved = agent.fired_entry("fire-int-0001", payload, result)
+        self.assertEqual(saved["event_id"], agent.fired_event_id("fire-int-0001"))
+        treatment = FakeNightscout.treatments[-1]
+        self.assertEqual((treatment["carbs"], treatment.get("insulin") or 0), (62, 0))
+        self.assertIn("[DAQ:known]", treatment["notes"])
+        row = next(
+            item
+            for item in self.request("/api/day?date=2026-09-23")["timeline"]
+            if item.get("event_id") == saved["event_id"]
+        )
+        self.assertEqual((row["dish"]["name"], row["description"]), ("Pizza", "Pizza Margherita"))
+        # The same request never saves a second meal.
+        agent.fired_entry("fire-int-0001", payload, result)
+        self.assertEqual(sum(1 for item in FakeNightscout.treatments if item.get("carbs") == 62), 1)
+
     def test_meal_card_switches_a_saved_meal_between_static_and_calculated_surcharge(self):
         # Choose the surcharge on the meal itself; the estimate comes from the linked agent session.
         from app.store import agent as agent_store
