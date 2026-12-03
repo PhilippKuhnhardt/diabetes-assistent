@@ -23,6 +23,7 @@ import { DayReview, entryLabel } from "./ui/day.tsx";
 import { CHAT_ENTRY, loadDraft } from "./ui/drafts.ts";
 import { deleteBasal, type EntryControl, EntryForm, type PreviewView } from "./ui/entry.tsx";
 import type { CardSave } from "./ui/entry-card.tsx";
+import { checkFired, type FiredOutcome, firedPending } from "./ui/fired.ts";
 import { locale, t, translateDocument } from "./ui/i18n.ts";
 import {
   ApiError,
@@ -662,6 +663,10 @@ function renderEntry() {
         renderDayOverview();
       }}
       onReloadDay={loadDay}
+      onFired={() => {
+        closeEntryDrawer();
+        toast(t("chat.fired"));
+      }}
       onSaved={async (result, dayView) => {
         state.day = result.day;
         updateLocation(true);
@@ -818,7 +823,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   } catch (error) {
     toast(errorText(error), true);
   }
-  restoreDrafts();
+  await restoreDrafts();
+  followFired();
+  // A fired meal estimate (web/ui/fired.ts) is asked for while the page stays open, too.
+  setInterval(() => {
+    if (!document.hidden && firedPending()) followFired();
+  }, 5000);
   setInterval(() => {
     if (!document.hidden) loadCurrentGlucose();
   }, 60000);
@@ -843,6 +853,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     entry.tick?.();
     refreshTodayPreview();
     loadReviewPending();
+    followFired();
     await loadCurrentGlucose();
     reloadForUpdate();
   };
@@ -1003,6 +1014,31 @@ async function restoreDrafts() {
     openEntryDrawer();
   }
   toast(t("entry.draftRestored"));
+}
+
+// Fire and forget: announce fired meal estimates that finished (web/ui/fired.ts). A saved one reloads the day;
+// a failed one reopens the meal chat with what was sent.
+async function followFired() {
+  const outcomes = await checkFired();
+  if (!outcomes.length) return;
+  const saved = outcomes.filter((item): item is Extract<FiredOutcome, { kind: "saved" }> => item.kind === "saved");
+  const failed = outcomes.filter((item): item is Extract<FiredOutcome, { kind: "failed" }> => item.kind === "failed");
+  if (saved.length) await loadDay();
+  if (failed.some(item => item.restored) && !$<HTMLDialogElement>("#agent-dialog").open) {
+    if (state.view !== "diary") view("diary");
+    chooseEntry("meal");
+  }
+  if (failed.length) toast(failed.map(item => item.error || t("chat.fireLost")).join(" · "), true);
+  else
+    toast(
+      saved
+        .map(item =>
+          t("chat.firedSaved", {
+            what: [item.carbs != null ? `${num(item.carbs, 0)} g` : "", item.dish || ""].filter(Boolean).join(" "),
+          }),
+        )
+        .join(" · "),
+    );
 }
 
 // Settings on phones: a list of pages, one page at a time (the CSS reads data-page and page-in-form).

@@ -12,6 +12,7 @@ declare const styles: {
   readonly chatClose: string;
   readonly chatDish: string;
   readonly chatEmpty: string;
+  readonly chatFire: string;
   readonly chatFoot: string;
   readonly chatHead: string;
   readonly chatInput: string;

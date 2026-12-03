@@ -381,3 +381,6 @@
   flex-direction: column;
   gap: 10px;
 }
+.chat-fire {
+  width: 100%;
+}

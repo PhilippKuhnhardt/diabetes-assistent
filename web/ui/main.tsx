@@ -53,6 +53,15 @@ export const mealChat = {
         {...options}
         guard={chatGuard}
         onClose={chat.close}
+        fire={
+          options.fire && {
+            options: options.fire.options,
+            onFired: () => {
+              chat.close();
+              options.fire?.onFired();
+            },
+          }
+        }
         onApply={result => {
           options.onApply(result);
           chat.close();

@@ -593,6 +593,63 @@ class AgentServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             agent.estimate_request({"request_id": "../x", "text": "Brot"})
 
+    def _finished(self, request_id: str) -> dict:
+        for _ in range(200):
+            state = agent.job({"id": [request_id]})
+            if state["status"] != "running":
+                return state
+            time.sleep(0.02)
+        self.fail("job did not finish")
+
+    def test_a_fired_turn_saves_the_estimate_as_a_meal_without_insulin(self):
+        # User request 2026-12-03: send, close the app, and the meal is saved without insulin.
+        from app.ingestion import nightscout
+        from app.services import entry
+
+        answer = {"data": ANSWER, "sources": [], "usage": {}, "tool_calls": []}
+        saved_payloads = []
+
+        def fake_save(payload):
+            saved_payloads.append(payload)
+            agent.link(payload["agent_session"], payload["event_id"], payload["portion"])
+            return {"event_id": payload["event_id"], "id": "t1", "day": payload["day"], "carbs": payload["carbs"]}
+
+        fire = {"surcharge_mode": "fpe", "place_id": "none"}
+        with patch.object(llm, "run", return_value=answer), patch.object(entry, "save", side_effect=fake_save):
+            agent.estimate_request(
+                {"request_id": "fire-0001", "text": "Porridge", "at": "2026-12-03T08:00:00Z", "save_entry": fire}
+            )
+            done = self._finished("fire-0001")
+        self.assertEqual(done["status"], "done")
+        self.assertEqual(done["saved"]["event_id"], agent.fired_event_id("fire-0001"))
+        payload = saved_payloads[0]
+        self.assertEqual(
+            {key: payload[key] for key in ("mode", "carbs", "insulin", "carbs_certainty", "surcharge_mode")},
+            {"mode": "meal", "carbs": "58", "insulin": "0", "carbs_certainty": "known", "surcharge_mode": "fpe"},
+        )
+        self.assertEqual((payload["place_id"], payload["description"]), ("none", "Porridge mit Banane"))
+        found = done["result"]["estimate"]
+        self.assertEqual(
+            (payload["fat_g"], payload["protein_g"], payload["portion"]), (found["fat_g"], found["protein_g"], 1)
+        )
+        self.assertEqual(payload["agent_session"], done["result"]["session_id"])
+        # After a restart the process has forgotten the job, but the saved meal is found by its event id.
+        agent._jobs.clear()
+        self.assertEqual(agent.job({"id": ["fire-0001"]})["status"], "done")
+        self.assertEqual(agent.job({"id": ["fire-0002"]})["status"], "unknown")
+        # A failed save keeps the estimate's session, so the chat can continue it.
+        with (
+            patch.object(llm, "run", return_value=answer),
+            patch.object(entry, "save", side_effect=nightscout.NightscoutError("down")),
+        ):
+            agent.estimate_request({"request_id": "fire-0003", "text": "Porridge", "save_entry": fire})
+            failed = self._finished("fire-0003")
+        self.assertEqual(failed["status"], "error")
+        self.assertIn("down", failed["error"])
+        self.assertTrue(agent_store.session(failed["session_id"]))
+        with self.assertRaises(ValueError):
+            agent.estimate_request({"text": "Porridge", "save_entry": fire})
+
     def test_older_sessions_keep_all_photos_on_the_first_turn(self):
         turns = [{"role": "user", "text": "a"}, {"role": "assistant", "text": "{}"}, {"role": "user", "text": "b"}]
         self.assertEqual(agent._photo_shares(turns, 2), [(0, 2), (2, 2), (2, 2)])

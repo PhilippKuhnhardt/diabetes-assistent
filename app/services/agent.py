@@ -17,7 +17,7 @@ from app import episodes, fpe
 from app import meal_agent as rules
 from app.common import local_zone, parse_instant
 from app.i18n import pick, tr
-from app.ingestion import llm
+from app.ingestion import llm, nightscout
 from app.services import dishes, factors
 from app.store import agent as store
 from app.store import config
@@ -177,27 +177,98 @@ _jobs: dict[str, dict] = {}
 _jobs_lock = threading.Lock()
 
 
+# "Fire and forget" (user request 2026-12-03): the page sends a turn with `save_entry` and closes at once; the
+# turn then also saves the estimate as a meal without insulin (fired_entry). Its outcome is kept a day, since the
+# page may only ask again the next time it opens; after a restart a saved one is still found by its event id.
+FIRED_KEEP_SECONDS = 86400
+_FIRED = uuid.UUID("5f1d7a52-3c8e-4b5e-9d0a-6a1f2b7c9e41")
+
+
+def fired_event_id(request_id: str) -> str:
+    """The event id of a fired turn's entry: fixed per request, so the same request never saves twice."""
+    return str(uuid.uuid5(_FIRED, request_id))
+
+
 def _job_view(request_id: str, job: dict | None) -> dict:
     if job is None:
+        saved = store.sessions_for([fired_event_id(request_id)]) if _REQUEST_ID.fullmatch(request_id) else {}
+        if saved:
+            # A fired turn this process has forgotten (restart) whose entry was saved.
+            return {"request_id": request_id, "status": "done", "saved": {"event_id": fired_event_id(request_id)}}
         return {"request_id": request_id, "status": "unknown"}
     view = {"request_id": request_id, "status": job["status"]}
     if job["status"] == "done":
         view["result"] = job["result"]
+        if job.get("saved"):
+            view["saved"] = job["saved"]
     elif job["status"] == "error":
         view["error"] = job["error"]
+        if job.get("session_id"):
+            view["session_id"] = job["session_id"]
     return view
 
 
 def _run_job(request_id: str, payload: dict) -> None:
+    outcome: dict = {}
     try:
-        outcome = {"status": "done", "result": estimate(payload)}
-    except ValueError as error:
-        outcome = {"status": "error", "error": str(error)}
+        result = estimate(payload)
+        outcome = {"status": "done", "result": result}
+        if isinstance(payload.get("save_entry"), dict):
+            # The estimate is kept: a failed save leaves its session to continue in the chat.
+            outcome["session_id"] = result["session_id"]
+            outcome["saved"] = fired_entry(request_id, payload, result)
+    except (ValueError, nightscout.NightscoutError) as error:
+        outcome.update(status="error", error=_fired_error(outcome, str(error)))
     except Exception as error:  # the page must learn that the turn failed instead of waiting forever
         print(tr("Essens-Agent fehlgeschlagen: {error}", error=type(error).__name__), flush=True)
-        outcome = {"status": "error", "error": tr("Einschätzung fehlgeschlagen, bitte erneut senden")}
+        outcome.update(
+            status="error", error=_fired_error(outcome, tr("Einschätzung fehlgeschlagen, bitte erneut senden"))
+        )
     with _jobs_lock:
         _jobs[request_id].update(outcome, finished=time.monotonic())
+
+
+def _fired_error(outcome: dict, message: str) -> str:
+    if outcome.get("status") == "done":
+        return tr("Eingeschätzt, aber nicht gespeichert: {error}", error=message)
+    return message
+
+
+def fired_entry(request_id: str, payload: dict, result: dict) -> dict:
+    """Save a fired turn's estimate as the entry form would with its values taken over: the agent's carbs,
+    certainty, fast mark, dish, description, fat and protein, and no insulin (the dose stays with the dose
+    help, the user injects and records it later, e.g. with "Nachspritzen")."""
+    from app.services import entry
+
+    found = result["estimate"]
+    options = payload["save_entry"]
+    _, settings = config.get_settings()
+    at = parse_instant(str(payload["at"])) if payload.get("at") else datetime.now(UTC)
+    carbs = found["carbs_g"]
+    if carbs <= 0:
+        raise ValueError(tr("Keine Kohlenhydrate eingeschätzt, nichts gespeichert"))
+    saved = entry.save(
+        {
+            "day": at.astimezone(local_zone(settings["timezone"])).date().isoformat(),
+            "at": at.isoformat(),
+            "mode": "meal",
+            "carbs": str(carbs),
+            "insulin": "0",
+            "carbs_certainty": found["certainty"],
+            "fast": found["fast"],
+            "fat_g": found.get("fat_g"),
+            "protein_g": found.get("protein_g"),
+            "surcharge_mode": "fpe" if options.get("surcharge_mode") == "fpe" else "static",
+            "place_id": options.get("place_id", payload.get("place_id")),
+            "notes": "",
+            "event_id": fired_event_id(request_id),
+            "dish_name": (found.get("dish") or {}).get("name") or None,
+            "description": found.get("description") or "",
+            "agent_session": result["session_id"],
+            "portion": 1,
+        }
+    )
+    return {"event_id": saved["event_id"], "id": saved["id"], "day": saved["day"], "carbs": saved["carbs"]}
 
 
 def estimate_request(payload: dict) -> dict:
@@ -205,18 +276,27 @@ def estimate_request(payload: dict) -> dict:
     answered with the job's state; GET /api/agent/job then gives its result."""
     request_id = str(payload.get("request_id") or "")
     if not request_id:
+        if payload.get("save_entry"):
+            raise ValueError(tr("Ungültige Anfrage"))
         return estimate(payload)
     if not _REQUEST_ID.fullmatch(request_id):
         raise ValueError(tr("Ungültige Anfrage"))
     now = time.monotonic()
     with _jobs_lock:
         for key in [
-            key for key, job in _jobs.items() if job.get("finished") and now - job["finished"] > JOB_KEEP_SECONDS
+            key
+            for key, job in _jobs.items()
+            if job.get("finished")
+            and now - job["finished"] > (FIRED_KEEP_SECONDS if job.get("fired") else JOB_KEEP_SECONDS)
         ]:
             del _jobs[key]
         job = _jobs.get(request_id)
         if job is None:
-            job = _jobs[request_id] = {"status": "running", "started": now}
+            job = _jobs[request_id] = {
+                "status": "running",
+                "started": now,
+                "fired": isinstance(payload.get("save_entry"), dict),
+            }
             threading.Thread(
                 target=_run_job, args=(request_id, payload), daemon=True, name="agent-" + request_id
             ).start()
