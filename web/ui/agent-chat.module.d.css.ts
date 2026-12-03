@@ -6,6 +6,7 @@ declare const styles: {
   readonly carbPickValue: string;
   readonly carbRange: string;
   readonly carbTick: string;
+  readonly chatActions: string;
   readonly chatApply: string;
   readonly chatBody: string;
   readonly chatBubbles: string;

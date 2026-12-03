@@ -211,7 +211,7 @@ def _job_view(request_id: str, job: dict | None) -> dict:
 def _run_job(request_id: str, payload: dict) -> None:
     outcome: dict = {}
     try:
-        result = estimate(payload)
+        result = _stored_turn(payload) if _save_only(payload) else estimate(payload)
         outcome = {"status": "done", "result": result}
         if isinstance(payload.get("save_entry"), dict):
             # The estimate is kept: a failed save leaves its session to continue in the chat.
@@ -228,6 +228,32 @@ def _run_job(request_id: str, payload: dict) -> None:
         _jobs[request_id].update(outcome, finished=time.monotonic())
 
 
+def _save_only(payload: dict) -> bool:
+    """A fired request without anything new: save the estimate the chat shows, without asking the agent again."""
+    return (
+        isinstance(payload.get("save_entry"), dict)
+        and bool(payload.get("session_id"))
+        and not str(payload.get("text") or "").strip()
+        and not payload.get("photos")
+    )
+
+
+def _stored_turn(payload: dict) -> dict:
+    """The stored estimate of a session, shaped like an answered turn."""
+    try:
+        session = store.session(str(uuid.UUID(str(payload["session_id"]))))
+    except ValueError:
+        session = None
+    if not session or not session["estimate"]:
+        raise ValueError(tr("Einschätzung nicht gefunden"))
+    return {
+        "session_id": session["id"],
+        "estimate": session["estimate"],
+        "conversation": _conversation(session["messages"], session["photos"]),
+        "photos": session["photos"],
+    }
+
+
 def _fired_error(outcome: dict, message: str) -> str:
     if outcome.get("status") == "done":
         return tr("Eingeschätzt, aber nicht gespeichert: {error}", error=message)
@@ -240,11 +266,15 @@ def fired_entry(request_id: str, payload: dict, result: dict) -> dict:
     help, the user injects and records it later, e.g. with "Nachspritzen")."""
     from app.services import entry
 
-    found = result["estimate"]
     options = payload["save_entry"]
+    # What the chat picked on the shown estimate (portion slider, certainty, Schnell); a new turn has none.
+    portion = portion_value(options.get("portion")) or 1.0
+    found = scaled(result["estimate"], portion) or {}
     _, settings = config.get_settings()
     at = parse_instant(str(payload["at"])) if payload.get("at") else datetime.now(UTC)
-    carbs = found["carbs_g"]
+    carbs = round(float(found["carbs_g"]) * portion)
+    certainty = options.get("certainty") if options.get("certainty") in rules.CERTAINTIES else found["certainty"]
+    fast = options["fast"] if isinstance(options.get("fast"), bool) else found["fast"]
     if carbs <= 0:
         raise ValueError(tr("Keine Kohlenhydrate eingeschätzt, nichts gespeichert"))
     saved = entry.save(
@@ -254,8 +284,8 @@ def fired_entry(request_id: str, payload: dict, result: dict) -> dict:
             "mode": "meal",
             "carbs": str(carbs),
             "insulin": "0",
-            "carbs_certainty": found["certainty"],
-            "fast": found["fast"],
+            "carbs_certainty": certainty,
+            "fast": fast,
             "fat_g": found.get("fat_g"),
             "protein_g": found.get("protein_g"),
             "surcharge_mode": "fpe" if options.get("surcharge_mode") == "fpe" else "static",
@@ -265,7 +295,7 @@ def fired_entry(request_id: str, payload: dict, result: dict) -> dict:
             "dish_name": (found.get("dish") or {}).get("name") or None,
             "description": found.get("description") or "",
             "agent_session": result["session_id"],
-            "portion": 1,
+            "portion": portion,
         }
     )
     return {"event_id": saved["event_id"], "id": saved["id"], "day": saved["day"], "carbs": saved["carbs"]}

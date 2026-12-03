@@ -637,6 +637,21 @@ class AgentServiceTests(unittest.TestCase):
         agent._jobs.clear()
         self.assertEqual(agent.job({"id": ["fire-0001"]})["status"], "done")
         self.assertEqual(agent.job({"id": ["fire-0002"]})["status"], "unknown")
+        # Nothing new to send: the shown estimate is saved with the chat's picks, without asking the agent again.
+        with patch.object(llm, "run") as complete, patch.object(entry, "save", side_effect=fake_save):
+            agent.estimate_request(
+                {
+                    "request_id": "fire-0004",
+                    "session_id": done["result"]["session_id"],
+                    "save_entry": {**fire, "portion": 0.5, "certainty": "unsure", "fast": True},
+                }
+            )
+            self.assertEqual(self._finished("fire-0004")["status"], "done")
+            complete.assert_not_called()
+        picked = saved_payloads[-1]
+        self.assertEqual(
+            (picked["carbs"], picked["portion"], picked["carbs_certainty"], picked["fast"]), ("29", 0.5, "unsure", True)
+        )
         # A failed save keeps the estimate's session, so the chat can continue it.
         with (
             patch.object(llm, "run", return_value=answer),
