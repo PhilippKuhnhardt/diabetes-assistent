@@ -600,6 +600,21 @@
     display: none;
   }
 }
+/* Unsent entries inside the entry sheet: only where the sheet covers the list above the day. */
+.entry-unsent {
+  display: none;
+}
+@media (max-width: 950px) {
+  .entry-unsent {
+    display: block;
+  }
+  .entry-unsent:empty {
+    display: none;
+  }
+  .entry-unsent .banner {
+    margin: 0 0 12px;
+  }
+}
 /* Connection: no answer from the server, and entries whose save got none (web/ui/unsent.js). */
 .offline-banner {
   margin: 0 0 16px;

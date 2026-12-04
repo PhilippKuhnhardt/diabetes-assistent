@@ -59,6 +59,8 @@
               <h2 id="entry-title" data-i18n="entry.addTitle">Eintrag hinzufügen</h2>
               <button type="button" id="entry-close" class="quiet entry-drawer-nav" data-i18n-aria-label="common.close" aria-label="Schließen">×</button>
             </div>
+            <!-- Unsent entries again on phones and tablets, where the sheet covers the list above the day (app.tsx renderUnsent). -->
+            <div id="entry-unsent-host" class="entry-unsent"></div>
             <!-- "KE & IE" on phones: what still acts, since the sheet covers "Heute" (app.tsx renderEntryActive). -->
             <div id="entry-active-host" class="entry-active"></div>
             <!-- The entry form (web/ui/entry.tsx) renders in here. -->

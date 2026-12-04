@@ -72,8 +72,8 @@ test("a meal is entered with the dose help, saved and taken back @phone", async 
   await expect(form.locator("[name=insulin]")).toHaveValue("1");
 });
 
-// On the desktop, where the list of unsent entries sits beside the open form.
-test("an entry saved without network stays on the device and is sent once @desktop", async ({ page, context }) => {
+// On the phone, from inside the open entry sheet, which covers the list above the day (2026-12-04).
+test("an entry saved without network stays on the device and is sent once @phone", async ({ page, context }) => {
   await open(page);
   await addEntry(page, "manual");
   const form = page.locator("#entry-form");
@@ -83,10 +83,10 @@ test("an entry saved without network stays on the device and is sent once @deskt
   await page.click("#entry-submit");
   await expect(toast(page)).toContainText("bleibt auf dem Gerät");
   await expect(page.locator("#offline-banner")).toBeVisible();
-  const unsent = page.locator("#unsent-host .unsent_unsent");
+  const unsent = page.locator("#entry-unsent-host .unsent_unsent");
   await expect(unsent).toContainText("15 g · 1,5 IE");
   await context.setOffline(false);
-  await page.locator("#unsent-host .banner-action", { hasText: "Senden" }).click();
+  await page.locator("#entry-unsent-host .banner-action", { hasText: "Senden" }).click();
   await expect(toast(page)).toContainText("Eintrag gespeichert");
   await expect(unsent).toHaveCount(0);
   await expect(page.locator("#offline-banner")).toBeHidden();
