@@ -82,16 +82,19 @@ through `[workspace.package]` and `[workspace.lints]` in `core/Cargo.toml`.
 The Dockerfile builds it in a Rust stage. `app/core_types.json` tells `app/core.py` which result paths
 are Decimal, datetime, date, int, float or tuple; a new core function gets its entry there by hand.
 
-## Golden calls
+## Tests
 
-`golden/calls.jsonl.gz` holds about 10,000 calls recorded once from the former Python reference while the
-test suite ran (synthetic test data only; never record from a real database). CI replays them:
+`diabetes-core/tests/rules/` holds the rule tests, one module per core module (`calculation.rs`,
+`summary.rs`, …) plus `common.rs` with the shared builders for settings, readings and treatments. Each
+test calls the core through `api::call`, the JSON interface the server uses, with synthetic inputs and
+is named after the rule it checks. Unit tests for parts without a JSON entry point (input limits, insulin
+profiles, marker parsing) sit next to the code. They replaced the golden calls recorded from the former
+Python reference without losing a covered line.
 
 ```
-cargo build --release --manifest-path core/Cargo.toml
-python3 core/golden/compare.py
+cargo test --manifest-path core/Cargo.toml -p diabetes-core
+cargo llvm-cov --manifest-path core/Cargo.toml -p diabetes-core --summary-only   # CI: --fail-under-lines 80
 ```
 
-Numbers agree within 1e-9 relative, doses and rule decisions exactly. Rules without a recorded call (input
-limits, insulin profiles, marker parsing) have unit tests next to them (`cargo test -p diabetes-core`). A deliberate rule change updates
-the affected expectations in the file together with the Rust change.
+A deliberate rule change updates the affected expectations together with the Rust change; a new rule
+gets its test in the module of its core module.

@@ -1,4 +1,4 @@
-//! Line protocol for the parity check and scripts: each stdin line is
+//! Line protocol for scripts: each stdin line is
 //! {"fn": "module.function", "args": {...}, "context": {...}?}; each stdout line is
 //! {"ok": result} or {"error": message, "kind": "value" | "arithmetic" | "panic"}. A line's context
 //! holds for the following lines until one brings another.
