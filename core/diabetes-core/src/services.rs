@@ -513,6 +513,9 @@ pub struct DoseHelp {
     /// Only without carbs (absent with carbs): the ends of what was right after recent meals, null without them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub correction_scale: Option<Option<correction_scale::Scale>>,
+    /// Only without carbs: what sets the corridor of the dose slider.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub correction_situation: Option<correction_scale::Situation>,
     pub split_plan: Option<SplitPlanView>,
     pub on_board: Option<OnBoardView>,
     pub auto_meal: MealKind,
@@ -680,6 +683,9 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
         let rise = correction_scale::meal_rise(&snapshot.entries, treatments, now);
         correction_scale::scale(&normal, rise.as_ref())
     });
+    let correction_situation = carbs
+        .is_zero()
+        .then(|| correction_scale::situation(treatments, now));
     let split_plan = plan.as_ref().map(|plan| {
         let when = split::timing(plan, &snapshot.entries, settings, now);
         SplitPlanView {
@@ -728,6 +734,7 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
         basal_drift,
         suggestion,
         correction_scale,
+        correction_situation,
         split_plan,
         on_board,
         auto_meal: kind,

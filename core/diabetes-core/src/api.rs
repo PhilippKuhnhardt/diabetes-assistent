@@ -470,6 +470,11 @@ fn dispatch(name: &str, args: &Value) -> Res<Value> {
             a.dec_or("normal_units", Decimal::ZERO),
             a.bool("correction"),
             a.opt::<String>("tempo")?.as_deref(),
+            a.opt::<correction_scale::Situation>("situation")?.as_ref(),
+        )),
+        "correction_scale.situation" => out(correction_scale::situation(
+            &a.get::<Vec<Treatment>>("treatments")?,
+            a.get("now")?,
         )),
 
         // How many days a day's basal drift reads back (the nights before its range), for its snapshot.

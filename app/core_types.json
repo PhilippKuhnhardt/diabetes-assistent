@@ -42,6 +42,7 @@
    "Decimal"
   ]
  },
+ "correction_scale.dose_range": {},
  "correction_scale.meal_rise": {
   "$.meal_at": [
    "datetime"
@@ -51,6 +52,7 @@
   ]
  },
  "correction_scale.scale": {},
+ "correction_scale.situation": {},
  "day.compute_day": {
   "$.meals[].calculation.nightscout_profile.start_at": [
    "str"

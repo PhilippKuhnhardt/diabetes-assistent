@@ -724,6 +724,7 @@ fn dose(
         &options,
         carbs,
         scale,
+        help.correction_situation.as_ref(),
         split.as_ref(),
     );
     Ok((
@@ -743,6 +744,7 @@ fn slider(
     options: &[DoseOption],
     carbs: Decimal,
     scale: Option<&correction_scale::Scale>,
+    situation: Option<&correction_scale::Situation>,
     split: Option<&SplitChip>,
 ) -> Option<Slider> {
     let find = |variant: &str| options.iter().find(|o| o.variant == variant);
@@ -751,7 +753,7 @@ fn slider(
     let tempo = scale.and_then(|s| s.tempo.as_deref());
     let active = split.filter(|chip| chip.active);
     Some(Slider {
-        range: correction_scale::dose_range(normal, carbs.is_zero(), tempo),
+        range: correction_scale::dose_range(normal, carbs.is_zero(), tempo, situation),
         expected_mgdl: base.expected_mgdl,
         isf_mgdl_per_unit: isf,
         first_percent: active.map(|c| c.first_percent),
