@@ -269,18 +269,10 @@ async function saving(page: Page, name: string) {
     await page.isVisible("#entry-sport-effect-field [name=sport_effect_mgdl]"),
     `${name}: sport takes an own effect like its card`,
   );
-  // The iPhone's number pad has no minus key: the sign button gives one (user report 2026-12-04).
-  await page.click("#entry-sport-effect-field [data-sport-sign]");
-  await page.waitForSelector("#entry-sport-effect-field [name=sport_effect_mgdl]:focus");
-  await page.keyboard.type("40");
+  // The own effect is typed as a drop, since the iPhone's number pad has no minus key (user decision 2026-12-04).
   check(
-    (await page.inputValue("#entry-sport-effect-field [name=sport_effect_mgdl]")) === "-40",
-    `${name}: the sign button makes the own effect negative`,
-  );
-  await page.click("#entry-sport-effect-field [data-sport-sign]");
-  check(
-    (await page.inputValue("#entry-sport-effect-field [name=sport_effect_mgdl]")) === "40",
-    `${name}: the sign button flips it back`,
+    (await page.textContent("#entry-sport-effect-field .card-number small")) === "senkt um",
+    `${name}: the own effect is typed as a drop`,
   );
   await page.click("#entry-sport-effect-field [data-sport-effect=standard]");
   await page.click("[data-entry-mode=meal]");

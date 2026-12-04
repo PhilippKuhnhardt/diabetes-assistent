@@ -4,17 +4,6 @@
   border-radius: 10px;
   background: var(--surface);
 }
-:global(.card-number).wide button.sign:not(:global(.primary)) {
-  min-height: 32px;
-  margin: 0 6px 0 -6px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: none;
-  font-size: 16px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-}
 :global(.card-number).wide input {
   width: 4.5em;
   min-height: 36px;
