@@ -269,6 +269,11 @@ async function saving(page: Page, name: string) {
     await page.isVisible("#entry-sport-effect-field [name=sport_effect_mgdl]"),
     `${name}: sport takes an own effect like its card`,
   );
+  // The own effect is typed as a drop, since the iPhone's number pad has no minus key (user decision 2026-12-04).
+  check(
+    (await page.textContent("#entry-sport-effect-field .card-number small")) === "senkt um",
+    `${name}: the own effect is typed as a drop`,
+  );
   await page.click("#entry-sport-effect-field [data-sport-effect=standard]");
   await page.click("[data-entry-mode=meal]");
 }

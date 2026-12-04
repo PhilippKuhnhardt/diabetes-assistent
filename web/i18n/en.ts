@@ -838,7 +838,7 @@ export default {
     durationRange: "{low} to {high} h",
     durationTitle: "Duration of effect after the end",
     effect: "Effect",
-    effectIn: "Effect in mg/dL",
+    effectIn: "Drop in mg/dL",
     effectTitle: "Effect on BG",
     kinds: {
       gym: "Gym",
@@ -855,7 +855,8 @@ export default {
     sharesHint: "A change applies to all these meals, “On board” and the warnings.",
     sharesNone: "Counts in no meal and not in “On board”.",
     sharesTitle: "How the effect is spread",
-    signHint: "− lowers, + raises",
+    lowersBy: "lowers by",
+    signHint: "How far BG falls",
     sport: "Exercise",
     standard: "Default",
     standardValue: "Default {value}",

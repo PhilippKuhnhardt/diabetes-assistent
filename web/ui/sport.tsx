@@ -27,7 +27,7 @@ export interface SportItem {
 
 export type EffectMode = "standard" | "own" | "none";
 export type MinutesMode = "standard" | "own";
-/** The effect fields as typed: modes plus the raw text of own values. */
+/** The effect fields as typed: modes plus the raw text of own values (the effect as a drop, 40 lowers). */
 export interface SportFields {
   effectMode: EffectMode;
   effect: string;
@@ -58,7 +58,7 @@ export function sportFields(item: SportItem | null | undefined): SportFields {
   const effect = item ? change(item.sport_effect_mgdl) : 0;
   return {
     effectMode: !item?.sport_effect_custom ? "standard" : effect === 0 ? "none" : "own",
-    effect: item?.sport_effect_custom && effect !== 0 ? String(glInput(effect)) : "",
+    effect: item?.sport_effect_custom && effect !== 0 ? String(glInput(-effect)) : "",
     minutesMode: item?.sport_minutes_custom ? "own" : "standard",
     hours: item?.sport_minutes_custom ? fmt(Number(item.sport_minutes) / 60) : "",
   };
@@ -71,7 +71,7 @@ export function sportValues(fields: SportFields): SportValues {
   const effect =
     fields.effectMode === "own"
       ? Number.isFinite(own) && String(fields.effect).trim()
-        ? Math.round(toMgdl(own))
+        ? -Math.round(toMgdl(own))
         : ""
       : fields.effectMode === "none"
         ? 0
@@ -128,12 +128,15 @@ export function SportEffectFields({
       />
       {fields.effectMode === "own" && (
         <span class={`card-number ${css.wide}`}>
+          {/* Typed as a drop, so no minus is needed: the iPhone's number pads have no minus key (user
+              decision 2026-12-04). A typed minus still works on other keyboards and means a rise. */}
+          <small>{t("sport.lowersBy")}</small>
           <input
             name="sport_effect_mgdl"
             inputmode={mmol ? "decimal" : "numeric"}
             required
             aria-label={t("sport.effectIn")}
-            placeholder={signedMgdl(standard)}
+            placeholder={glNum(-standard, 0)}
             value={fields.effect}
             onInput={event => set({ effect: event.currentTarget.value.replace("−", "-") })}
           />
