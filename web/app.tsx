@@ -510,19 +510,17 @@ function renderDay(data: DayPayload) {
   renderVisibleCharts();
 }
 
-// Entries whose save got no answer, until they are sent or discarded (web/ui/unsent.tsx).
+// Entries whose save got no answer, until they are sent or discarded (web/ui/unsent.tsx). Above the day, and
+// again inside the entry sheet, which covers that list on phones and tablets (shown there by shell.css only).
 function renderUnsent() {
-  render(
-    <UnsentEntries
-      onSaved={async saved => {
-        const result = saved as Partial<EntrySaved> | null;
-        if (result?.day_view && result.day === state.day) renderDay(result.day_view);
-        else if (result?.day === state.day) await loadDay();
-        refreshTodayPreview();
-      }}
-    />,
-    $("#unsent-host"),
-  );
+  const onSaved = async (saved: unknown) => {
+    const result = saved as Partial<EntrySaved> | null;
+    if (result?.day_view && result.day === state.day) renderDay(result.day_view);
+    else if (result?.day === state.day) await loadDay();
+    refreshTodayPreview();
+  };
+  render(<UnsentEntries onSaved={onSaved} />, $("#unsent-host"));
+  render(<UnsentEntries onSaved={onSaved} />, $("#entry-unsent-host"));
 }
 
 // Without an answer from the server the page says so; once it answers again everything shown is refreshed.
