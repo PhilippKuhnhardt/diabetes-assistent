@@ -309,6 +309,29 @@ pub struct Found {
     pub surcharges: Vec<SurchargeRow>,
     pub fresh_meals: Vec<Instant>,
     pub sports: Vec<SportRow>,
+    /// The basal drift ahead (setting `basal_drift`, drift.rs).
+    pub drift: Option<DriftRow>,
+}
+
+/// The basal drift as one more effect: `rate` mg/dL per hour from `from` over `minutes`.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct DriftRow {
+    pub from: Instant,
+    #[serde(deserialize_with = "crate::model::amount")]
+    pub rate: Decimal,
+    pub minutes: i64,
+}
+
+impl DriftRow {
+    /// Glucose change (signed) still to come at `moment`.
+    pub fn left(&self, moment: Instant) -> Decimal {
+        let end = self.from + Duration::minutes(self.minutes);
+        let start = moment.max(self.from);
+        if start >= end {
+            return Decimal::ZERO;
+        }
+        self.rate * crate::drift::hours(start, end)
+    }
 }
 
 /// Inputs of `sources` besides the treatments.
@@ -324,6 +347,9 @@ pub struct SourceOptions<'a> {
     pub sport_minutes_overrides: HashMap<String, i64>,
     /// The place factor of an entry (None = 1), for its carbs and surcharge.
     pub scale: Option<EntryScale<'a>>,
+    /// Today's basal drift (mg/dL per hour) while the setting applies it; acts from now over
+    /// drift::DOSE_MINUTES (never for a whole-day timeline).
+    pub drift_rate: Option<Decimal>,
 }
 
 /// The place factor of an entry (factors.entry_scale), None = 1.
@@ -493,6 +519,16 @@ pub fn sources(
     if let Some(surcharge) = options.surcharge_mgdl {
         found.surcharges = entry_surcharges(&stomach_rows, now, options, surcharge);
     }
+    if !options.keep_all {
+        found.drift = options
+            .drift_rate
+            .filter(|rate| !rate.is_zero())
+            .map(|rate| DriftRow {
+                from: now,
+                rate,
+                minutes: crate::drift::DOSE_MINUTES,
+            });
+    }
     Ok(found)
 }
 
@@ -505,6 +541,8 @@ pub struct Effects {
     pub surcharge_mgdl: Decimal,
     /// Signed: positive lowers glucose.
     pub sport_mgdl: Decimal,
+    /// The basal drift still to come, signed: positive raises glucose.
+    pub drift_mgdl: Decimal,
     pub raising_mgdl: Decimal,
 }
 
@@ -536,13 +574,27 @@ pub fn effects_at(found: &Found, moment: Instant, cutoff: Option<Instant>) -> Ef
         .iter()
         .map(|row| row.mgdl * sport_remaining(minutes_between(moment, row.end), row.minutes))
         .sum();
+    let drift = found
+        .drift
+        .as_ref()
+        .map(|row| row.left(moment))
+        .unwrap_or_default();
+    // The positive part, never a signed zero ("-0" on the wire).
+    let positive = |value: Decimal| {
+        if value > Decimal::ZERO {
+            value
+        } else {
+            Decimal::ZERO
+        }
+    };
     Effects {
         insulin_units: units,
-        lowering_mgdl: lowering + sport.max(Decimal::ZERO),
+        lowering_mgdl: lowering + positive(sport) + positive(-drift),
         carbs_mgdl: carbs,
         surcharge_mgdl: surcharge,
         sport_mgdl: sport,
-        raising_mgdl: carbs + surcharge + (-sport).max(Decimal::ZERO),
+        drift_mgdl: drift,
+        raising_mgdl: carbs + surcharge + positive(-sport) + positive(drift),
     }
 }
 

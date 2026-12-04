@@ -42,6 +42,8 @@ def snapshot(payload: dict, now: datetime) -> dict:
         "sport_overrides": marks.sport_session_effects(),
         "sport_minutes_overrides": marks.sport_session_minutes(),
         "auto_vacation": mode,
+        # Today's basal drift (median of the last nights, core drift.rs); counted only with the setting on.
+        "basal_drift_rate": (current["today"].get("basal_drift") or {}).get("rate_mgdl_per_hour"),
     }
 
 

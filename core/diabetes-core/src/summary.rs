@@ -1,11 +1,10 @@
 //! The analysis page (app/services/summary.py compute_summary with app/services/factors.py meal_points
 //! and app/sport_analysis.py): factor groups, the Automatik view (suggestions, backtest matrix, tuning,
-//! trade-offs, examples), the misses against the Automatik, the weekly trend, sport, nights and quiet
-//! stretches, from the stored day payloads in a snapshot.
+//! trade-offs, examples), the misses against the Automatik, the weekly trend, sport, nights and the basal
+//! drift, from the stored day payloads in a snapshot.
 
 use crate::calculation::{ScheduleKey, schedule_value_at};
 use crate::context::t;
-use crate::day::QuietPeriod;
 use crate::forecast::{
     self, CloudPoint, DayTypeRatios, Explanation, MealKey, MealPoint, Prediction, TradeoffOption,
     Variant, VariantStats, Verdict,
@@ -76,11 +75,11 @@ pub struct StoredDay {
     #[serde(default, deserialize_with = "lenient")]
     pub timeline: Vec<StoredRow>,
     #[serde(default, deserialize_with = "lenient")]
-    pub quiet_periods: Vec<QuietPeriod>,
-    #[serde(default, deserialize_with = "lenient")]
     pub night: StoredNight,
     #[serde(default, deserialize_with = "lenient")]
     pub basal: Vec<StoredBasal>,
+    #[serde(default, deserialize_with = "lenient")]
+    pub basal_drift: Option<crate::drift::DayDrift>,
 }
 
 fn empty_object() -> Value {
@@ -129,6 +128,12 @@ pub struct StoredCalc {
     pub delta_mgdl: Option<Decimal>,
     #[serde(default, deserialize_with = "opt_amount")]
     pub insulin_effect_mgdl: Option<Decimal>,
+    #[serde(default, deserialize_with = "opt_amount")]
+    pub basal_drift_rate_mgdl_per_hour: Option<Decimal>,
+    #[serde(default, deserialize_with = "opt_amount")]
+    pub basal_drift_mgdl: Option<Decimal>,
+    #[serde(default, deserialize_with = "lenient")]
+    pub basal_drift_applied: bool,
     #[serde(default, deserialize_with = "crate::model::opt_text")]
     pub start: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
@@ -229,6 +234,8 @@ pub struct StoredNight {
 pub struct StoredBasal {
     #[serde(default, deserialize_with = "opt_amount")]
     pub units: Option<Decimal>,
+    #[serde(default, deserialize_with = "lenient")]
+    pub at: Option<String>,
 }
 
 /// How many days before today the analysis reads (period, 90-day matrix with lookback, stress tile).
@@ -262,6 +269,7 @@ pub struct Configured {
     fat_mgdl: Decimal,
     target: Decimal,
     day_types: bool,
+    drift: bool,
 }
 
 impl Configured {
@@ -288,6 +296,7 @@ impl Configured {
                 .get("day_types")
                 .map(|v| v.as_bool().unwrap_or(true))
                 .unwrap_or(false),
+            drift: settings.get("basal_drift").and_then(Value::as_bool) == Some(true),
         })
     }
 
@@ -392,6 +401,9 @@ pub fn meal_points(
                 surcharge_mgdl: meal.fpe_surcharge.as_ref().and_then(|plan| plan.mgdl),
                 place_id,
                 own_place: place_id.is_some_and(|id| own_places.contains(&id)),
+                drift_rate: result.basal_drift_rate_mgdl_per_hour,
+                drift_mgdl: result.basal_drift_mgdl,
+                drift_applied: result.basal_drift_applied,
             });
         }
     }
@@ -438,7 +450,7 @@ pub fn suggestion_miss(
     match suggested {
         Some(value) => (
             Some(value),
-            Some((point.value - value) * carbs_isf / dec!(10)),
+            Some((point.value - value) * carbs_isf / dec!(10) + point.drift_rest()),
         ),
         None => (None, None),
     }
@@ -492,6 +504,8 @@ pub struct SettingsPatch {
     pub auto_method: Option<AutoMethod>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_surcharge_mgdl: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub basal_drift: Option<bool>,
 }
 
 impl SettingsPatch {
@@ -501,6 +515,7 @@ impl SettingsPatch {
             "percentile" => self.auto_percentile = Some(value),
             "half_life" => self.auto_half_life_days = Some(value),
             "lookback" => self.auto_lookback_days = i64::try_from(value.trunc()).ok(),
+            "basal_drift" => self.basal_drift = Some(!value.is_zero()),
             _ if !value.is_zero() => {
                 self.auto_method = Some(AutoMethod::Surcharge);
                 self.auto_surcharge_mgdl = Some(value);
@@ -773,35 +788,38 @@ fn compute_automatik(today: NaiveDate, points: &[MealPoint], c: &Configured) -> 
         percentile: c.percentile,
         surcharge_mgdl: Some(active),
     };
-    let tuning: Vec<TuningView> = forecast::tuning(points, since, configured, c.target, c.fat_mgdl)
-        .into_iter()
-        .map(|row| TuningView {
-            key: row.key,
-            meal_count: row.meal_count,
-            options: row
-                .options
-                .into_iter()
-                .map(|option| TuningOptionView {
-                    // A number like the page's settings, not text; the lookback in whole days.
-                    value: if row.key == "lookback" {
-                        serde_json::Number::from(i64::try_from(option.value.trunc()).unwrap_or(0))
-                    } else {
-                        option
-                            .value
-                            .normalize()
-                            .to_string()
-                            .parse()
-                            .unwrap_or_else(|_| serde_json::Number::from(0))
-                    },
-                    active: option.active,
-                    stats: option.stats,
-                    best: option.best,
-                    apply: SettingsPatch::default().set(row.key, option.value),
-                })
-                .collect(),
-            verdict: row.verdict,
-        })
-        .collect();
+    let tuning: Vec<TuningView> =
+        forecast::tuning(points, since, configured, c.target, c.fat_mgdl, c.drift)
+            .into_iter()
+            .map(|row| TuningView {
+                key: row.key,
+                meal_count: row.meal_count,
+                options: row
+                    .options
+                    .into_iter()
+                    .map(|option| TuningOptionView {
+                        // A number like the page's settings, not text; the lookback in whole days.
+                        value: if row.key == "lookback" {
+                            serde_json::Number::from(
+                                i64::try_from(option.value.trunc()).unwrap_or(0),
+                            )
+                        } else {
+                            option
+                                .value
+                                .normalize()
+                                .to_string()
+                                .parse()
+                                .unwrap_or_else(|_| serde_json::Number::from(0))
+                        },
+                        active: option.active,
+                        stats: option.stats,
+                        best: option.best,
+                        apply: SettingsPatch::default().set(row.key, option.value),
+                    })
+                    .collect(),
+                verdict: row.verdict,
+            })
+            .collect();
     let tradeoffs = forecast::tradeoffs(points, since, configured, c.target, c.fat_mgdl);
     let mut ages: BTreeSet<i64> = BTreeSet::from([1, c.lookback]);
     for k in [1, 2, 4] {
@@ -1102,7 +1120,7 @@ pub struct Summary {
     pub day_type_ratio: Option<DayTypeRatios>,
     pub sport_analysis: SportAnalysis,
     pub night: NightOverview,
-    pub quiet: QuietOverview,
+    pub basal_drift: crate::drift::Overview,
 }
 
 /// The analysis page for the last `days` days.
@@ -1126,7 +1144,13 @@ pub fn compute_summary(snapshot: &Snapshot) -> Res<Summary> {
     let mut calculations: HashMap<MealKind, Vec<MealItem>> =
         MEALS.iter().map(|name| (*name, Vec::new())).collect();
     let mut night_records = Vec::new();
-    let mut quiet_records = Vec::new();
+    let mut drift_days = Vec::new();
+    let zone = crate::context::local_zone(
+        settings
+            .get("timezone")
+            .and_then(Value::as_str)
+            .unwrap_or("UTC"),
+    );
     let mut sport_meals = Vec::new();
     let mut sport_sessions = Vec::new();
     let empty = StoredDay::default();
@@ -1134,16 +1158,23 @@ pub fn compute_summary(snapshot: &Snapshot) -> Res<Summary> {
         let day = today - Duration::days(offset);
         let key = day.to_string();
         let payload = snapshot.payloads.get(&key).unwrap_or(&empty);
+        // A day's payload holds the basal doses of its whole range (from the evening before to the next
+        // noon); the day's own dose is the one injected on its calendar day.
+        let own: Vec<Decimal> = payload
+            .basal
+            .iter()
+            .filter(|dose| {
+                instant(dose.at.as_deref()).is_none_or(|at| zone.local(&at).date() == day)
+            })
+            .filter_map(|dose| dose.units)
+            .collect();
+        let basal_units: Option<Decimal> = (!own.is_empty()).then(|| own.iter().sum());
+        drift_days.push((day, payload.basal_drift.clone(), basal_units));
         night_records.push(NightRecord {
             day: key.clone(),
             night: payload.night.clone(),
-            basal_units: (!payload.basal.is_empty())
-                .then(|| payload.basal.iter().filter_map(|dose| dose.units).sum()),
+            basal_units,
         });
-        quiet_records.extend(payload.quiet_periods.iter().map(|period| QuietRecord {
-            day: key.clone(),
-            period: period.clone(),
-        }));
         let day_type = services::day_type_for(day, day_types, &snapshot.vacation_periods).0;
         sport_sessions.extend(
             payload
@@ -1456,7 +1487,7 @@ pub fn compute_summary(snapshot: &Snapshot) -> Res<Summary> {
         day_type_ratio: part.day_type_ratio.clone(),
         sport_analysis: sport,
         night: night_overview(night_records, days),
-        quiet: quiet_overview(quiet_records),
+        basal_drift: crate::drift::overview(&drift_days, c.drift),
     })
 }
 
@@ -1589,39 +1620,6 @@ fn night_overview(records: Vec<NightRecord>, days: i64) -> NightOverview {
         median_drop_mgdl: middle(|night| night.drop_mgdl),
         median_rise_mgdl: middle(|night| night.rise_mgdl),
         nights: records,
-    }
-}
-
-/// A stretch without bolus and food with its day.
-#[derive(Clone, Debug, Serialize)]
-pub struct QuietRecord {
-    pub day: String,
-    #[serde(flatten)]
-    pub period: QuietPeriod,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct QuietOverview {
-    pub count: usize,
-    pub hours: Decimal,
-    pub median_rate_mgdl_per_hour: Option<Decimal>,
-    pub periods: Vec<QuietRecord>,
-}
-
-fn quiet_overview(mut records: Vec<QuietRecord>) -> QuietOverview {
-    let rates = sorted(
-        records
-            .iter()
-            .map(|item| item.period.rate_mgdl_per_hour)
-            .collect(),
-    );
-    let hours: Decimal = records.iter().map(|item| item.period.hours).sum();
-    records.sort_by_key(|record| std::cmp::Reverse(record.period.start));
-    QuietOverview {
-        count: records.len(),
-        hours,
-        median_rate_mgdl_per_hour: median(&rates),
-        periods: records,
     }
 }
 

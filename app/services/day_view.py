@@ -161,12 +161,24 @@ def day_fingerprint(day: str) -> str:
     start, end = local_day_range(day, timezone_name)
     value = hashlib.sha256(
         json.dumps(
-            [CODE_VERSION, os.environ.get("APP_TIMEZONE"), results.day_inputs(start, end, day, shared)], default=str
+            [
+                CODE_VERSION,
+                os.environ.get("APP_TIMEZONE"),
+                results.day_inputs(start, end, day, shared),
+                # The basal drift also reads the nights before the range (core drift.rs).
+                results.mirror_inputs(earlier_start(start), start),
+            ],
+            default=str,
         ).encode()
     ).hexdigest()
     if memo is not None:
         memo[("fingerprint", day)] = value
     return value
+
+
+def earlier_start(start: datetime) -> datetime:
+    """Where the rows a day's basal drift reads before its range begin."""
+    return start - timedelta(days=core.drift_earlier_days())
 
 
 def day_snapshot(day: str) -> dict:
@@ -176,6 +188,7 @@ def day_snapshot(day: str) -> dict:
     settings_id, settings = config.get_settings()
     start, end = local_day_range(day, settings["timezone"])
     raw_entries, raw_treatments = mirror.cached_between(start, end)
+    earlier_entries, earlier_treatments = mirror.cached_between(earlier_start(start), start)
     event_ids = {episodes.event_id(item) for item in raw_treatments} - {None}
     with connect() as db:
         rows = db.execute(
@@ -210,6 +223,8 @@ def day_snapshot(day: str) -> dict:
             ],
             "raw_entries": raw_entries,
             "raw_treatments": raw_treatments,
+            "earlier_raw_entries": earlier_entries,
+            "earlier_raw_treatments": earlier_treatments,
             "basal_doses": basal_store.basal_doses_between(start, end),
             "sport_session_effects": marks.sport_session_effects(),
             "sport_session_minutes": marks.sport_session_minutes(),

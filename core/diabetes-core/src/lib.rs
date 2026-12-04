@@ -14,6 +14,7 @@ pub mod day;
 pub mod diary;
 pub mod dishes;
 pub mod dosing;
+pub mod drift;
 pub mod entry;
 pub mod episodes;
 pub mod forecast;

@@ -37,6 +37,7 @@ insulin rest   = Σ IE × still active(t) × KF at injection time          (rapi
 carb rest      = Σ carbs in g × (1 − t / absorption time) × A / 10 × KF at meal time
 surcharge rest = Σ Z × share × still open(t)                              (surcharge method only, per main meal)
 sport rest     = Σ sport effect × (1 − minutes since end / effect duration) (per session, full before its end)
+drift          = D × minutes left of the next 180 / 60       (setting basal_drift only; D < 0 lowers, D > 0 raises)
 lowers         = insulin rest + sport rest     (a negative sport effect such as racing counts as "raises")
 G normal       = G − lowers + carb rest + surcharge rest
 G cautious     = max(G − max(0, lowers − carb rest − surcharge rest), G normal − 60)
@@ -122,8 +123,9 @@ All carb events and all **full** rapid-acting IE in the half-open window `[t₀,
 C  = Σ(carbsᵢ in g × KFᵢ)
 I  = Σ(rapid IEⱼ × KFⱼ) + Σ(earlier IEₖ × KFₖ × share of effect in the window)
 S  = sport lowering in mg/dL in the window (negative for a BG rise, e.g. adrenaline when racing), else 0
+D  = basal drift in mg/dL per hour (only with the setting basal_drift, else 0), h = window hours
 
-insulin factor in IE/KE = 10 × (ΔG + S + I) / C
+insulin factor in IE/KE = 10 × (ΔG − D × h + S + I) / C
 ```
 
 ### Manual window
@@ -132,7 +134,7 @@ In the diary the window of each meal can be adjusted graphically to clean up dia
 
 Sport counts automatically (since 22 Oct): `S` is the share of each session that, by the same curve as above (linear over the effect duration from the end), acts between the window's start and endpoint, times its sport effect. Example: gym until 18:00 with −70, dinner 19:00–22:00 → 3 of 5 h → S = 42. On the meal an own value can be set or "Kein Einfluss" (no effect) chosen; "Automatisch" returns to the curve. An unknown insulin type in the window or a non-positive numerator blocks the factor. A positive carb denominator is required.
 
-The model assumes that all carbs and all rapid-acting IE recorded in the window act fully by the endpoint, also for late events. It assumes one shared insulin factor for all carbs in the window and no additional background trend. The sport lowering is applied additively to `ΔG`; a rise (racing) is subtracted. These are calculation assumptions, not statements about the actual course of action or dosing advice.
+The model assumes that all carbs and all rapid-acting IE recorded in the window act fully by the endpoint, also for late events. It assumes one shared insulin factor for all carbs in the window and no additional background trend, or, with `basal_drift` on, the basal drift of the last nights acting evenly over the whole window. The sport lowering is applied additively to `ΔG`; a rise (racing) is subtracted. These are calculation assumptions, not statements about the actual course of action or dosing advice.
 
 ## Analysis
 
@@ -149,6 +151,20 @@ Manually excluded meals stay in the list but do not enter the metrics. Mean and 
 The mark "Stark abweichend" (strongly deviating) appears from three calculable values of the same meal kind. Breakfast is split into work and free days. For value `x`, median `m` and median absolute deviation `MAD`: `|x - m| > max(3 × MAD, 0.5 × m)`. Already excluded values also enter this comparison. The mark excludes nothing by itself.
 
 For the night overview the window starts three hours after the last recorded rapid-acting injection between dinner and the following breakfast. It ends at breakfast. `change = CGM(end) - CGM(start)`; the minimum is the minimum of the readings in the window including interpolated edge values. The three hours are only the model's evaluation boundary.
+
+### Basal drift
+
+```text
+quiet stretch  = from 180 min after any rapid dose, carb entry or sport effect until the next one,
+                 ≥ 120 min of CGM, no gap > 30 min, clipped to 18:00 (evening before) – 11:00 (morning)
+night rate     = Σ(CGM(end) − CGM(start)) / Σ hours        over the night's stretches
+D (day)        = median of the night rates ending on the day, day − 1, day − 2, clamped to ±15 mg/dL per h
+adjustment     = before: median of the 3 nights ending on the change day
+                 after:  median of the nights ending day + 2 … day + 4 (all 3 needed)
+                 passt if |after| ≤ 3; too little if after has the sign that led to the change; else too much
+```
+
+The backtest adds `D × window hours − D × 3 h` to the simulated endpoint, the part of the window's drift the dose at the meal did not see.
 
 ## Breakfast stress surcharge (info only)
 

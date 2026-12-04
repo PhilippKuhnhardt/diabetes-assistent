@@ -416,6 +416,11 @@ pub struct MealCalculation {
     pub delta_mgdl: Decimal,
     pub adjusted_delta_mgdl: Decimal,
     pub sport_effect_mgdl: Decimal,
+    /// The day's basal drift (drift.rs, mg/dL per hour, negative = falling), None without a night.
+    pub basal_drift_rate_mgdl_per_hour: Option<Decimal>,
+    /// The drift over the window (signed glucose change); subtracted from ΔG only when applied.
+    pub basal_drift_mgdl: Decimal,
+    pub basal_drift_applied: bool,
     pub meal_isf: Decimal,
     pub rapid_units_in_window: Decimal,
     pub insulin_effect_mgdl: Decimal,
@@ -432,7 +437,9 @@ pub struct MealCalculation {
 }
 
 /// Solve one endpoint balance for every carb and rapid dose in a meal window:
-/// IE/KE = 10 × (ΔG + sport + Σ[IE × KF]) / Σ[g × KF].
+/// IE/KE = 10 × (ΔG + sport − drift + Σ[IE × KF]) / Σ[g × KF], the drift (rate × window hours) only when
+/// `drift_applied` (setting `basal_drift`, drift.rs).
+#[allow(clippy::too_many_arguments)]
 pub fn calculate_episode(
     episode: &Episode,
     treatments: &[Treatment],
@@ -440,6 +447,8 @@ pub fn calculate_episode(
     settings: &Settings,
     sport_effect_mgdl: Decimal,
     manual_window: Option<&ManualWindow>,
+    drift_rate: Option<Decimal>,
+    drift_applied: bool,
 ) -> Res<MealCalculation> {
     let meal_at = episode.at;
     let automatic = automatic_window(episode, treatments, entries, settings, true);
@@ -599,7 +608,16 @@ pub fn calculate_episode(
     if !(dec!(-500)..=dec!(500)).contains(&sport_effect_mgdl) {
         return value_error(t("Ungültiger Sporteffekt"));
     }
-    let adjusted_delta = delta + sport_effect_mgdl;
+    let drift_mgdl = drift_rate
+        .map(|rate| crate::drift::effect(rate, start, end))
+        .unwrap_or_default();
+    let drift_applied = drift_applied && drift_rate.is_some();
+    let adjusted_delta = delta + sport_effect_mgdl
+        - if drift_applied {
+            drift_mgdl
+        } else {
+            Decimal::ZERO
+        };
     let denominator = adjusted_delta + insulin_effect;
     let carbs_total: Decimal = carb_events.iter().map(|item| item.carbs).sum();
     let carbs_isf_total: Decimal = carb_events.iter().map(|item| item.carbs_times_isf).sum();
@@ -635,9 +653,16 @@ pub fn calculate_episode(
         "volle IE jeder schnell wirksamen Injektion im Fenster",
         "frühere schnell wirksame Injektionen mit dem Anteil, der im Fenster wirkt",
         "alle KH im Fenster teilen einen Insulinfaktor",
-        "kein zusätzlicher Hintergrundtrend",
         "bestätigter Sport- oder Rennsporteffekt (Senkung oder Anstieg) als additive Korrektur der Glukoseänderung",
     ].iter().map(|text| t(text)).collect();
+    assumptions.insert(
+        4,
+        if drift_applied {
+            t("Basal-Drift der letzten Nächte wirkt gleichmäßig über das ganze Fenster")
+        } else {
+            t("kein zusätzlicher Hintergrundtrend")
+        },
+    );
     if manual {
         assumptions.push(t("manuell gewählter Zeitraum statt automatischem Endpunkt"));
     }
@@ -685,6 +710,9 @@ pub fn calculate_episode(
         delta_mgdl: delta,
         adjusted_delta_mgdl: adjusted_delta,
         sport_effect_mgdl,
+        basal_drift_rate_mgdl_per_hour: drift_rate,
+        basal_drift_mgdl: drift_mgdl,
+        basal_drift_applied: drift_applied,
         meal_isf,
         rapid_units_in_window: rapid_units,
         insulin_effect_mgdl: insulin_effect,

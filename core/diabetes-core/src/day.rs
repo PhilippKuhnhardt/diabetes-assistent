@@ -1,5 +1,5 @@
 //! One diary day (app/services/day_view.py compute_day with app/analysis/night.py): the day's meals with
-//! their factors, windows, sport shares and marks, the timeline, the night and the quiet stretches, from a
+//! their factors, windows, sport shares and marks, the timeline, the night and the basal drift, from a
 //! snapshot of the store (day_view.day_snapshot) instead of SQLite.
 //!
 //! The result is the day payload the server stores and the page draws, in the reference's JSON shape:
@@ -8,6 +8,7 @@
 
 use crate::calculation::{self, Episode, Interpolator, ManualWindow, MealCalculation};
 use crate::context::{local_zone, t, tr};
+use crate::drift;
 use crate::episodes;
 use crate::fpe;
 use crate::glucose;
@@ -31,8 +32,6 @@ pub const NIGHT_GAP_MINUTES: i64 = 180;
 /// A rapid dose this close before breakfast ends the night.
 pub const MORNING_MINUTES: i64 = 120;
 /// After a rapid dose or carbs before glucose shows only the basal; shorter stretches say too little.
-pub const QUIET_AFTER_MINUTES: i64 = 180;
-pub const QUIET_MIN_MINUTES: i64 = 120;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct SettingsVersion {
@@ -71,6 +70,11 @@ pub struct Snapshot {
     pub raw_entries: Vec<Value>,
     #[serde(default)]
     pub raw_treatments: Vec<Value>,
+    /// Readings and treatments of the (drift::NIGHTS − 1) days before the day's range, for the basal drift.
+    #[serde(default)]
+    pub earlier_raw_entries: Vec<Value>,
+    #[serde(default)]
+    pub earlier_raw_treatments: Vec<Value>,
     #[serde(default)]
     pub basal_doses: Vec<Value>,
     #[serde(default)]
@@ -806,7 +810,7 @@ pub struct DayPayload {
     pub basal: Vec<BasalRow>,
     pub basal_sync_error: Option<String>,
     pub night: Night,
-    pub quiet_periods: Vec<QuietPeriod>,
+    pub basal_drift: drift::DayDrift,
     pub entries: Vec<EntryPoint>,
     pub target_bands: Py<Vec<glucose::Band>>,
     pub treatments: Vec<TreatmentRow>,
@@ -883,6 +887,19 @@ pub fn compute_day(snapshot: &Snapshot) -> Res<DayPayload> {
             .map(|d| (*d).clone())
     };
     let vacation = services::in_vacation(day, &snapshot.vacation_periods);
+    let basal_drift = {
+        let mut raw_entries = snapshot.earlier_raw_entries.clone();
+        raw_entries.extend(snapshot.raw_entries.iter().cloned());
+        let mut raw_treatments = snapshot.earlier_raw_treatments.clone();
+        raw_treatments.extend(snapshot.raw_treatments.iter().cloned());
+        drift::day(
+            day,
+            &episodes::normalize_treatments(&raw_treatments),
+            &episodes::normalize_entries(&raw_entries),
+            &settings,
+            &marks.minutes,
+        )
+    };
     let main_meal_ids: HashSet<&str> = treatments
         .iter()
         .filter(|item| item.is_main_meal())
@@ -945,6 +962,8 @@ pub fn compute_day(snapshot: &Snapshot) -> Res<DayPayload> {
                 meal_settings,
                 auto_effect,
                 manual,
+                basal_drift.rate_mgdl_per_hour,
+                basal_drift.applied,
             ) {
                 Ok(result) => MealCalc::Done {
                     result: Py(Box::new(result)),
@@ -1150,15 +1169,6 @@ pub fn compute_day(snapshot: &Snapshot) -> Res<DayPayload> {
         services::day_type_for(day, snapshot.day_types.as_ref(), &snapshot.vacation_periods);
     let day_start = zone.from_local(day.and_time(NaiveTime::MIN));
     let day_end = zone.from_local((day + Duration::days(1)).and_time(NaiveTime::MIN));
-    let quiet = quiet_periods(
-        day_start,
-        day_end,
-        &treatments,
-        &entries,
-        &reading_at,
-        &settings,
-        &marks,
-    );
     let (range_start, range_end) = day_range(day, &settings);
     let basal = snapshot
         .basal_doses
@@ -1203,7 +1213,7 @@ pub fn compute_day(snapshot: &Snapshot) -> Res<DayPayload> {
         basal,
         basal_sync_error: None,
         night,
-        quiet_periods: quiet,
+        basal_drift,
         entries: entries
             .iter()
             .map(|item| EntryPoint {
@@ -1629,112 +1639,6 @@ pub fn night_analysis(
             .map(|item| item.carbs)
             .sum(),
     })
-}
-
-/// A stretch without bolus and food: how glucose moved on basal alone.
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct QuietPeriod {
-    #[serde(serialize_with = "py_iso")]
-    pub start: Instant,
-    #[serde(serialize_with = "py_iso")]
-    pub end: Instant,
-    pub hours: Decimal,
-    pub start_glucose: Decimal,
-    pub end_glucose: Decimal,
-    pub minimum_glucose: Decimal,
-    #[serde(serialize_with = "py_iso")]
-    pub minimum_at: Instant,
-    pub delta_mgdl: Decimal,
-    pub rate_mgdl_per_hour: Decimal,
-}
-
-/// Stretches without bolus and food that start on this day (night.quiet_periods).
-fn quiet_periods(
-    day_start: Instant,
-    day_end: Instant,
-    treatments: &[Treatment],
-    entries: &[Reading],
-    reading_at: &Interpolator,
-    settings: &Settings,
-    marks: &Marks,
-) -> Vec<QuietPeriod> {
-    let mut blocks: Vec<(Instant, Instant)> = Vec::new();
-    for item in treatments {
-        if item.is_exercise() {
-            let sport = on_board::sport_minutes(item, settings, &marks.minutes);
-            blocks.push((
-                item.at,
-                item.at + Duration::minutes(int(item.duration)) + Duration::minutes(int(sport)),
-            ));
-        } else if item.has_rapid_dose() || item.carbs > Decimal::ZERO {
-            blocks.push((item.at, item.at + Duration::minutes(QUIET_AFTER_MINUTES)));
-        }
-    }
-    blocks.sort();
-    let mut readings: Vec<&Reading> = entries.iter().filter(|item| item.sgv.is_some()).collect();
-    readings.sort_by_key(|item| item.at);
-    let (Some(first), Some(last)) = (readings.first(), readings.last()) else {
-        return Vec::new();
-    };
-    let mut stretches = Vec::new();
-    let mut cursor = first.at.max(day_start - Duration::hours(10));
-    for (begin, until) in blocks {
-        if begin > cursor {
-            stretches.push((cursor, begin));
-        }
-        cursor = cursor.max(until);
-    }
-    stretches.push((cursor, last.at));
-    let mut periods = Vec::new();
-    for (start, end) in stretches {
-        if !(day_start <= start && start < day_end)
-            || end - start < Duration::minutes(QUIET_MIN_MINUTES)
-        {
-            continue;
-        }
-        let (Some(start_glucose), Some(end_glucose)) =
-            (reading_at.value(start), reading_at.value(end))
-        else {
-            continue;
-        };
-        let inside: Vec<&&Reading> = readings
-            .iter()
-            .filter(|item| start < item.at && item.at < end)
-            .collect();
-        let mut times = vec![start];
-        times.extend(inside.iter().map(|item| item.at));
-        times.push(end);
-        if times
-            .windows(2)
-            .any(|pair| pair[1] - pair[0] > Duration::minutes(30))
-        {
-            continue;
-        }
-        let mut minimum = (start_glucose, start);
-        for candidate in [(end_glucose, end)]
-            .into_iter()
-            .chain(inside.iter().map(|item| (item.sgv.unwrap(), item.at)))
-        {
-            if candidate.0 < minimum.0 {
-                minimum = candidate;
-            }
-        }
-        let hours = Decimal::from((end - start).num_microseconds().unwrap_or(0))
-            / dec!(1000000)
-            / dec!(3600);
-        periods.push(QuietPeriod {
-            start,
-            end,
-            hours,
-            start_glucose,
-            end_glucose,
-            minimum_glucose: minimum.0,
-            minimum_at: minimum.1,
-            delta_mgdl: end_glucose - start_glucose,
-            rate_mgdl_per_hour: (end_glucose - start_glucose) / hours,
-        });
-    }
-    periods
 }
 
 /// Text helpers re-exported for the API's error messages.

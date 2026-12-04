@@ -116,7 +116,8 @@ export type SportAnalysis = core.SportAnalysis;
 
 export type NightOverview = core.NightOverview;
 
-export type QuietOverview = core.QuietOverview;
+export type BasalDriftOverview = core.Overview;
+export type BasalDriftNight = core.NightRow;
 
 /** The analysis of a period (GET /api/summary?days=). */
 export type Summary = core.Summary & { sync_error_days: string[] };
@@ -153,6 +154,7 @@ export interface Settings {
   fpe_surcharge_mgdl: string;
   auto_vacation: string;
   day_types: boolean;
+  basal_drift: boolean;
   glucose_unit: string;
   carb_unit: string;
   low_limit_mgdl: string;

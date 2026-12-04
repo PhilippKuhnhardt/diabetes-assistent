@@ -18,6 +18,7 @@ through the phone) can link the same crate to compute offline. Python in `app/` 
 | `dosing` | dose options; read through `services.dose_help` and `entry` |
 | `split`, `correction_scale`, `fpe` | split bolus, correction scale and dose slider, fat/protein surcharge |
 | `glucose`, `glucose_alerts`, `correction_check` | CGM status and trend, early warnings, "BZ prüfen" |
+| `drift` | basal drift per night and day, the Basal tab's drift and adjustment cards (setting `basal_drift`) |
 | `forecast`, `stats` | Automatik incl. place factor, backtest, tuning, trade-offs |
 | `services` | `app/services/dose_help.py` with the parts of `factors.py` and `store/marks.py` it reads |
 | `notifications` | which push reminders are due and their texts (`services/notifications.py`) |

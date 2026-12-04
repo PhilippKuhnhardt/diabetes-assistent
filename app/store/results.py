@@ -89,6 +89,22 @@ def day_inputs(start: datetime, end: datetime, day: str, shared: list | None = N
     return rows + shared
 
 
+def mirror_inputs(start: datetime, end: datetime) -> list:
+    """The mirrored readings and treatments between start and end in the compact form of day_inputs."""
+    lo, hi = start.isoformat(), end.isoformat()
+    with connect() as db:
+        return [
+            tuple(
+                db.execute(
+                    f"SELECT COUNT(*), MAX(synced_at), SUM(LENGTH(payload)), MAX(id), MIN(id) FROM {table} "
+                    "WHERE at>=? AND at<?",
+                    (lo, hi),
+                ).fetchone()
+            )
+            for table in ("entries", "treatments")
+        ]
+
+
 def shared_inputs() -> list:
     """The part of day_inputs that is the same for every day: settings, profile and marks."""
     with connect() as db:

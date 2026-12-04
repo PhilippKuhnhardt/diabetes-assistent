@@ -304,6 +304,9 @@ pub struct Settings {
     pub auto_surcharge_mgdl: Decimal,
     #[serde(default = "auto_fat_surcharge", deserialize_with = "amount")]
     pub auto_fat_surcharge_mgdl: Decimal,
+    /// Count the basal drift of the last nights as a background trend (drift.rs).
+    #[serde(default, deserialize_with = "truthy")]
+    pub basal_drift: bool,
 }
 
 impl Settings {

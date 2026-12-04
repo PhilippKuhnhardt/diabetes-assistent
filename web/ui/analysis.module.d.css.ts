@@ -17,6 +17,12 @@ declare const styles: {
   readonly dishEdit: string;
   readonly dishHint: string;
   readonly dishItem: string;
+  readonly driftAdjustment: string;
+  readonly driftChanged: string;
+  readonly driftChangedKey: string;
+  readonly driftLegend: string;
+  readonly driftNights: string;
+  readonly driftVerdict: string;
   readonly isActive: string;
   readonly isBest: string;
   readonly isCurrent: string;
@@ -77,6 +83,8 @@ declare const styles: {
   readonly valueText: string;
   readonly verdict: string;
   readonly verdictBetter: string;
+  readonly verdictFits: string;
+  readonly verdictOff: string;
   readonly verdictShift: string;
   readonly werte: string;
   readonly werteCard: string;

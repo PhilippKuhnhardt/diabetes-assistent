@@ -89,6 +89,9 @@ export interface MealCalculation {
   delta_mgdl: string;
   adjusted_delta_mgdl: string;
   sport_effect_mgdl: string;
+  basal_drift_rate_mgdl_per_hour: string | null;
+  basal_drift_mgdl: string;
+  basal_drift_applied: boolean;
   meal_isf: string;
   rapid_units_in_window: string;
   insulin_effect_mgdl: string;
@@ -206,7 +209,7 @@ export interface DayPayload {
   basal: BasalRow[];
   basal_sync_error: string | null;
   night: Night;
-  quiet_periods: QuietPeriod[];
+  basal_drift: DayDrift;
   entries: EntryPoint[];
   target_bands: Band[];
   treatments: TreatmentRow[];
@@ -367,19 +370,6 @@ export interface Quality {
   fat_protein: boolean;
   alcohol: boolean;
   fast: boolean;
-}
-
-/** A stretch without bolus and food: how glucose moved on basal alone. (day.rs) */
-export interface QuietPeriod {
-  start: string;
-  end: string;
-  hours: string;
-  start_glucose: string;
-  end_glucose: string;
-  minimum_glucose: string;
-  minimum_at: string;
-  delta_mgdl: string;
-  rate_mgdl_per_hour: string;
 }
 
 /** The kind of a timeline row. (day.rs) */
@@ -564,6 +554,55 @@ export type DoseSuggestion = Trend & {
 export interface RecentDose {
   at: string;
   units: string;
+}
+
+/** A change of the daily basal dose and what the nights did after it. (drift.rs) */
+export interface Adjustment {
+  day: string;
+  from_units: string;
+  to_units: string;
+  before_rate_mgdl_per_hour: string | null;
+  before_count: number;
+  after_rate_mgdl_per_hour: string | null;
+  after_count: number;
+  needed: number;
+  verdict: string;
+}
+
+/** The drift of a day as its payload carries it. (drift.rs) */
+export interface DayDrift {
+  rate_mgdl_per_hour: string | null;
+  applied: boolean;
+  nights: NightDrift[];
+}
+
+/** One night's drift (None without a quiet stretch of at least QUIET_MIN_MINUTES in it). (drift.rs) */
+export interface NightDrift {
+  morning: string;
+  rate_mgdl_per_hour: string | null;
+  hours: string;
+  start: string | null;
+  end: string | null;
+  delta_mgdl: string;
+}
+
+/** One night in the analysis: its own drift, the day's drift it gave and the basal that acted through it. (drift.rs) */
+export type NightRow = NightDrift & {
+  day_rate_mgdl_per_hour: string | null;
+  basal_units: string | null;
+  basal_changed: boolean;
+};
+
+/** The basal drift card of the analysis page. (drift.rs) */
+export interface Overview {
+  applied: boolean;
+  rate_mgdl_per_hour: string | null;
+  dose_minutes: number;
+  dose_mgdl: string | null;
+  fit_rate_mgdl_per_hour: string;
+  nights_per_day: number;
+  nights: NightRow[];
+  adjustments: Adjustment[];
 }
 
 /** What the form shows of the assignment: the meal a snack belongs to and the chip that ends that meal. (entry.rs) */
@@ -789,6 +828,9 @@ export interface MealPoint {
   surcharge_mgdl: string | null;
   place_id: number | null;
   own_place: boolean;
+  drift_rate: string | null;
+  drift_mgdl: string | null;
+  drift_applied: boolean;
 }
 
 /** forecast.rs */
@@ -991,6 +1033,7 @@ export interface Settings {
   auto_lookback_days: number;
   auto_surcharge_mgdl: string;
   auto_fat_surcharge_mgdl: string;
+  basal_drift: boolean;
 }
 
 /** model.rs */
@@ -1074,6 +1117,13 @@ export interface DoseRow {
   mgdl_per_unit: string;
 }
 
+/** The basal drift as one more effect: `rate` mg/dL per hour from `from` over `minutes`. (on_board.rs) */
+export interface DriftRow {
+  from: string;
+  rate: string;
+  minutes: number;
+}
+
 /** on_board.rs */
 export interface EffectStep {
   at: string;
@@ -1091,6 +1141,7 @@ export interface Effects {
   carbs_mgdl: string;
   surcharge_mgdl: string;
   sport_mgdl: string;
+  drift_mgdl: string;
   raising_mgdl: string;
 }
 
@@ -1101,6 +1152,7 @@ export interface Found {
   surcharges: SurchargeRow[];
   fresh_meals: string[];
   sports: SportRow[];
+  drift: DriftRow | null;
 }
 
 /** The "Wirkt noch" summary: current effects plus when each side has finished acting. (on_board.rs) */
@@ -1137,6 +1189,14 @@ export interface SurchargeRow {
   mgdl: string;
 }
 
+/** The basal drift in the dose help: its rate, the glucose change over `minutes` and that in IE at the KF of now. (services.rs) */
+export interface BasalDriftHelp {
+  rate_mgdl_per_hour: string;
+  minutes: number;
+  mgdl: string;
+  units: string | null;
+}
+
 /** services.rs */
 export interface CarbRest {
   at: string;
@@ -1146,6 +1206,7 @@ export interface CarbRest {
 
 /** The dose help for one entry: the dose suggestion with the factor it used and where that came from, the correction scale (without carbs), the open split plan and "Wirkt noch". (services.rs) */
 export type DoseHelp = DoseSuggestion & {
+  basal_drift: BasalDriftHelp | null;
   correction_scale?: Scale | null;
   split_plan: SplitPlanView | null;
   on_board: OnBoardView | null;
@@ -1193,6 +1254,9 @@ export interface OnBoardView {
   surcharge_mgdl: string;
   sport_mgdl: string;
   sports: SportRest[];
+  drift_mgdl: string;
+  drift_rate_mgdl_per_hour: string | null;
+  drift_until: string | null;
   carbs_remaining_g: string;
   expected_mgdl: string | null;
   expected_low_mgdl: string | null;
@@ -1454,19 +1518,6 @@ export type NightRecord = StoredNight & {
 };
 
 /** summary.rs */
-export interface QuietOverview {
-  count: number;
-  hours: string;
-  median_rate_mgdl_per_hour: string | null;
-  periods: QuietRecord[];
-}
-
-/** A stretch without bolus and food with its day. (summary.rs) */
-export type QuietRecord = QuietPeriod & {
-  day: string;
-};
-
-/** summary.rs */
 export interface SessionView {
   id: Num;
   kind: string | null;
@@ -1485,6 +1536,7 @@ export interface SettingsPatch {
   auto_lookback_days?: number;
   auto_method?: AutoMethod;
   auto_surcharge_mgdl?: string;
+  basal_drift?: boolean;
 }
 
 /** summary.rs */
@@ -1560,7 +1612,7 @@ export interface Summary {
   day_type_ratio: DayTypeRatios | null;
   sport_analysis: SportAnalysis;
   night: NightOverview;
-  quiet: QuietOverview;
+  basal_drift: Overview;
 }
 
 /** summary.rs */
