@@ -3,7 +3,7 @@
 //! Every function keeps the name, rules and result fields of its Python original; typed structs
 //! replace the reference's dicts and rust_decimal its Decimal (28 significant digits). Results agree
 //! with the reference within rounding of the last digits; doses in 0.5 IE steps and every rule
-//! decision agree exactly (checked by core/parity against the Python reference).
+//! decision agreed exactly when it was ported; the rule tests in tests/rules pin them now.
 
 pub mod api;
 pub mod calculation;

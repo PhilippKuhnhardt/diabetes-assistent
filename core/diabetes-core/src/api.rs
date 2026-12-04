@@ -1,7 +1,7 @@
 //! JSON entry points: `call("module.function", args)` with the reference's parameter names.
 //!
-//! This is the interface a native app binds (one function, JSON in and out) and the one the parity
-//! check (core/parity) replays recorded Python calls against. Callables of the reference are passed
+//! This is the interface a native app binds (one function, JSON in and out) and the one the rule
+//! tests in tests/rules call. Callables of the reference are passed
 //! as data: `carb_factors` (IE/KE per carb entry time) and `scales` (place factor per treatment)
 //! for on_board.sources, the computed `surcharge_share` for dosing.suggest.
 

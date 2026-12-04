@@ -50,10 +50,12 @@ jobs:
         run: cargo clippy --locked --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
       - name: Build the Rust calculation core
         run: uv run python core/build.py
-      - name: Rust unit tests
-        run: cargo test --locked --manifest-path core/Cargo.toml -p diabetes-core
-      - name: Rust core against the golden calls of the former Python reference
-        run: cargo build --release --locked --manifest-path core/Cargo.toml && uv run python core/golden/compare.py
+      - name: Install the coverage tool for the Rust tests
+        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Rust tests with a coverage floor
+        run: |
+          rustup component add llvm-tools-preview
+          cargo llvm-cov --locked --manifest-path core/Cargo.toml -p diabetes-core --summary-only --fail-under-lines 80
       - name: Python unit tests
         run: uv run python -m unittest discover -s tests -v
       - name: Install Playwright's browser
