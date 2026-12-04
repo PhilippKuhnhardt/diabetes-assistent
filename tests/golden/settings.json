@@ -3,6 +3,72 @@
  "login_required": false,
  "profile_sync_at": "2026-10-07T10:40:00+00:00",
  "profile_sync_error": null,
+ "ranges": {
+  "auto_fat_surcharge_mgdl": {
+   "maximum": 200.0,
+   "minimum": 0.0
+  },
+  "auto_half_life_days": {
+   "maximum": 28.0,
+   "minimum": 1.0
+  },
+  "auto_percentile": {
+   "maximum": 50.0,
+   "minimum": 25.0
+  },
+  "auto_surcharge_mgdl": {
+   "maximum": 150.0,
+   "minimum": 5.0
+  },
+  "basal_default_units": {
+   "maximum": 100.0,
+   "minimum": 0.0
+  },
+  "dose_cautious_target_mgdl": {
+   "maximum": 250.0,
+   "minimum": 60.0
+  },
+  "dose_target_mgdl": {
+   "maximum": 140.0,
+   "minimum": 60.0
+  },
+  "fpe_surcharge_mgdl": {
+   "maximum": 60.0,
+   "minimum": 5.0
+  },
+  "high_limit_mgdl": {
+   "maximum": 400.0,
+   "minimum": 180.0
+  },
+  "low_limit_mgdl": {
+   "maximum": 90.0,
+   "minimum": 54.0
+  },
+  "split_delay_minutes": {
+   "maximum": 300,
+   "minimum": 30
+  },
+  "split_first_percent": {
+   "maximum": 90,
+   "minimum": 30
+  },
+  "split_min_grams": {
+   "maximum": 300,
+   "minimum": 0
+  },
+  "split_min_units": {
+   "maximum": 30.0,
+   "minimum": 0.0
+  },
+  "sport_lookback_minutes": {
+   "maximum": 1440,
+   "minimum": 0
+  },
+  "window_minutes": {
+   "maximum": 360,
+   "minimum": 60
+  }
+ },
  "settings": {
   "auto_fat_surcharge_mgdl": "120",
   "auto_half_life_days": "5",

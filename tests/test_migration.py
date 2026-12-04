@@ -23,8 +23,10 @@ class PriorInsulinPercentileTests(unittest.TestCase):
         config.save_settings({**config.default_settings(), "auto_percentile": percentile, "auto_half_life_days": "14"})
         with db.connect() as connection:
             db._prior_insulin_percentile(connection)
-            return [json.loads(row["payload"]) for row in
-                    connection.execute("SELECT payload FROM settings_versions ORDER BY id")]
+            return [
+                json.loads(row["payload"])
+                for row in connection.execute("SELECT payload FROM settings_versions ORDER BY id")
+            ]
 
     def test_percentile_40_becomes_35_as_a_new_version(self):
         versions = self.migrate("40")

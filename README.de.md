@@ -65,7 +65,7 @@ Im Hintergrund holt die App alle `APP_SYNC_MINUTES` Minuten gestern und heute au
 
 ### Deployment auf Coolify
 
-Die Git-Quelle als **Dockerfile-Anwendung** anlegen (Dockerfile `Dockerfile`); `compose.yaml` ist nur für den lokalen Start. Als „Ports Exposes“ **8765** eintragen und die Domain etwa als `https://tagebuch.example.de:8765` (der Port ist das interne Ziel des Proxys, im Browser gilt 443). Keinen Host-Port veröffentlichen. Das Image setzt `APP_HOST=0.0.0.0` und `APP_DB=/data/app.sqlite3` selbst.
+Die Git-Quelle als **Dockerfile-Anwendung** anlegen; `compose.yaml` ist nur für den lokalen Start. Der Rust-Kern sollte nicht auf einem kleinen Server kompiliert werden (auf 4 GB RAM hielt das die CPU pro Deploy eine halbe Stunde auf 100 %). Deshalb baut GitHub Actions bei jedem Commit auf `main` das Image, legt es als `ghcr.io/<owner>/diabetes-assistent:<commit>` ab und stößt danach den Deploy an. In Coolify dafür als Dockerfile `/deploy/coolify.Dockerfile` eintragen (es lädt nur dieses Image), **Include Source Commit in Build** einschalten und **Auto Deploy** ausschalten. Im GitHub-Repository die Secrets `COOLIFY_URL` (z. B. `https://coolify.example.de`) und `COOLIFY_TOKEN` (API-Token mit Deploy-Recht) sowie die Variable `COOLIFY_APP_UUID` setzen. Das GHCR-Paket muss öffentlich sein, sonst braucht der Server einen Registry-Login. Wer genug Speicher hat, kann stattdessen direkt `Dockerfile` bauen lassen. Als „Ports Exposes“ **8765** eintragen und die Domain etwa als `https://tagebuch.example.de:8765` (der Port ist das interne Ziel des Proxys, im Browser gilt 443). Keinen Host-Port veröffentlichen. Das Image setzt `APP_HOST=0.0.0.0` und `APP_DB=/data/app.sqlite3` selbst.
 
 Die Variablen aus der Tabelle unter **Environment Variables** als Laufzeitvariablen setzen. Unter **Configuration → Persistent Storage** einen Volume Mount (Name z. B. `app-data`, leerer „Source Path“, „Destination Path“ `/data`) anlegen, damit `app.sqlite3` mit seinen WAL-Dateien einen Redeploy übersteht; nur eine Instanz darf dorthin schreiben.
 
@@ -102,15 +102,23 @@ Unter Mehr → Benachrichtigungen lassen sie sich einzeln abschalten und testen.
 
 ## Entwicklung
 
+Python-Pakete und die Python-Version verwaltet [uv](https://docs.astral.sh/uv/) (`pyproject.toml`, `uv.lock`), die Rust-Version `rust-toolchain.toml`, die Web-Pakete [pnpm](https://pnpm.io/) (`package.json`, `pnpm-lock.yaml`).
+
 ```sh
-pip install -r requirements.txt
-python3 -m unittest discover -s tests -v
-for f in web/app.js web/ui/*.js web/i18n/*.js; do node --check "$f"; done
+uv sync                                   # Python 3.14 und die festgelegten Pakete in .venv
+uv run python core/build.py               # der Rust-Kern
+uv run ruff check . && uv run ruff format --check . && uv run ty check
+cargo fmt --manifest-path core/Cargo.toml --all --check
+cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
+uv run python -m unittest discover -s tests -v
+pnpm install && pnpm check && pnpm build # die Seite (web/) nach dist/, die der Server ausliefert
 ```
 
-Aufbau: `app/` enthält alle Fachregeln (Python-Standardbibliothek plus die Pakete aus `requirements.txt`), `web/` zeichnet nur, was der Server liefert (Preact + htm, ohne Build-Schritt). Nightscout ist die maßgebliche Quelle; SQLite spiegelt die Daten und speichert eigene Entscheidungen, Einstellungen und berechnete Tage.
+`pnpm dev` liefert die Seite mit Neuladen bei Änderungen und reicht API-Aufrufe an den Python-Server auf Port 8765 weiter.
 
-Die Integrationstests laufen gegen einen lokalen Fake-Nightscout-Server. `tests/test_golden.py` vergleicht 40 Tage synthetische Daten mit den Referenzständen in `tests/golden/`; eine gewollte Änderung erzeugt sie mit `GOLDEN_UPDATE=1 python3 -m unittest tests.test_golden` neu. Die CI führt zusätzlich einen Klicktest im Browser aus (`tests/e2e/`). Die Projektregeln im Detail stehen in [AGENTS.md](AGENTS.md).
+Aufbau: `app/` enthält alle Fachregeln (Python-Standardbibliothek plus die Pakete aus `pyproject.toml`), `web/` zeichnet nur, was der Server liefert (Preact mit striktem TypeScript, gebaut mit Vite). Nightscout ist die maßgebliche Quelle; SQLite spiegelt die Daten und speichert eigene Entscheidungen, Einstellungen und berechnete Tage.
+
+Die Integrationstests laufen gegen einen lokalen Fake-Nightscout-Server. `tests/test_golden.py` vergleicht 40 Tage synthetische Daten mit den Referenzständen in `tests/golden/`; eine gewollte Änderung erzeugt sie mit `GOLDEN_UPDATE=1 python3 -m unittest tests.test_golden` neu. Die CI führt zusätzlich einen Klicktest im Browser aus (`tests/e2e/`). Die Regeln für die Arbeit am Code stehen in [AGENTS.md](AGENTS.md), jede Funktion im Detail in [docs/features.md](docs/features.md).
 
 ## Lizenz
 

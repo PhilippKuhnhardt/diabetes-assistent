@@ -1,9 +1,10 @@
 """Time-zone switches while travelling: from each switch on, the app reads
 local clock times in that zone; '' is the home zone (Nightscout profile / APP_TIMEZONE)."""
+
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.store import db
 from app.store.db import connect
@@ -32,8 +33,10 @@ def forget() -> None:
 
 def add_switch(at: datetime, zone: str) -> None:
     with connect() as conn:
-        conn.execute("INSERT INTO timezone_periods(start_at,zone,created_at) VALUES(?,?,?)",
-                     (at.astimezone(timezone.utc).isoformat(), zone, datetime.now(timezone.utc).isoformat()))
+        conn.execute(
+            "INSERT INTO timezone_periods(start_at,zone,created_at) VALUES(?,?,?)",
+            (at.astimezone(UTC).isoformat(), zone, datetime.now(UTC).isoformat()),
+        )
     forget()
 
 

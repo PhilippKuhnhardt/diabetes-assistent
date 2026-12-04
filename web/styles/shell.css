@@ -1,0 +1,606 @@
+/* The page shell of index.html: top bar, navigation, views, dialogs, the entry sheet and toast. */
+.shell {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  min-height: 72px;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-mark {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+.brand strong {
+  display: block;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.status {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--amber);
+  background: var(--amber-light);
+  border-radius: 999px;
+  padding: 8px 13px;
+  white-space: nowrap;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--canvas);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.glucose-widget {
+  min-width: 230px;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: light-dark(#edf1ee, #272928);
+  color: light-dark(#44564d, #abc0b5);
+}
+.glucose-widget small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.glucose-main {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.glucose-main strong {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.glucose-main span {
+  font-size: 12px;
+  font-weight: 700;
+}
+.glucose-widget[data-status="in_range"] {
+  background: light-dark(#e0f3e7, #232e27);
+  border-color: light-dark(#acd9ba, #254e35);
+  color: light-dark(#145c38, #8cd0a6);
+}
+.glucose-widget[data-status="outside"] {
+  background: light-dark(#fff3ce, #2d2610);
+  border-color: light-dark(#e9d782, #473c01);
+  color: light-dark(#70510b, #d0ae70);
+}
+.glucose-widget[data-status="low"] {
+  background: light-dark(#fde8e7, #332727);
+  border-color: light-dark(#edb4b1, #6a3b3a);
+  color: light-dark(#9a2925, #fd8f83);
+}
+.glucose-widget[data-status="high"] {
+  background: light-dark(#ffeddb, #30261c);
+  border-color: light-dark(#edc09b, #613c19);
+  color: light-dark(#9b4d11, #e08c57);
+}
+.view {
+  padding: 36px 0 50px;
+}
+.diary-grid {
+  display: grid;
+  grid-template-columns: minmax(295px, 360px) minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+}
+.entry-panel .primary {
+  width: 100%;
+}
+/* Above every page layer (sticky topbar z 20, entry save bar z 5); dialogs use the top layer. */
+#toast {
+  position: fixed;
+  z-index: 100;
+  right: 24px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  max-width: min(360px, calc(100vw - 36px));
+  background: var(--ink);
+  color: var(--on-accent);
+  border-radius: 9px;
+  padding: 13px 17px;
+  font-size: 13px;
+  box-shadow: 0 12px 28px light-dark(#10281833, #0000005c);
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: 0.2s;
+}
+#toast.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+#toast.error {
+  background: light-dark(#8e372e, #f69587);
+}
+#toast.has-action {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.toast-action {
+  flex: none;
+  border: 1px solid light-dark(#ffffff66, #18211c66);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--on-accent);
+  padding: 6px 11px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast-action:hover {
+  background: light-dark(#ffffff1f, #18211c1f);
+}
+@media (max-width: 950px) {
+  .diary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry-panel {
+    max-width: 620px;
+  }
+}
+@media (max-width: 650px) {
+  .shell {
+    padding: 0 16px;
+  }
+  .topbar {
+    min-height: 76px;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    gap: 10px;
+  }
+  .glucose-widget {
+    order: 3;
+    flex: 1 1 100%;
+  }
+  .brand strong {
+    font-size: 15px;
+  }
+  .status {
+    max-width: 125px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* Rebuilt diary */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.records > .panel {
+  margin-bottom: 18px;
+}
+@media (max-width: 700px) {
+  .topbar-actions {
+    flex-direction: column;
+    gap: 5px;
+  }
+}
+
+/* A saved entry as a card (web/ui/entry-card.js): header, scrolling body, save button at the bottom. */
+#edit-dialog {
+  width: min(480px, calc(100vw - 28px));
+  max-height: min(820px, calc(100dvh - 32px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--canvas);
+  box-shadow: 0 18px 70px light-dark(#10281840, #00000073);
+}
+#edit-dialog[open] {
+  display: flex;
+}
+#edit-dialog::backdrop {
+  background: light-dark(#0c2419a8, #000000b3);
+}
+@media (max-width: 650px) {
+  #edit-dialog {
+    width: 100vw;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .topbar {
+    min-height: 0;
+    padding: 8px 0;
+    gap: 8px;
+  }
+  #diary-view.view {
+    padding-top: 14px;
+  }
+  .diary-head {
+    margin-bottom: 0;
+  }
+  .diary-head h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  /* Full width and lifted above the sticky "In Nightscout speichern" bar so neither hides the other. */
+  #toast {
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 950px) {
+  /* Diary modes: "Heute" (entry) and "Verlauf" (review); side by side on wide screens. */
+  #diary-view[data-mode="now"] .review-panel {
+    display: none;
+  }
+  #diary-view[data-mode="review"] .entry-panel {
+    display: none;
+  }
+  /* "+" from Verlauf: the entry sheet lives in the entry panel, so it has to show there too (bug 2026-11-24:
+     after the meal chat's "Übernehmen" nothing appeared). Only the sheet, Heute's overview stays hidden. */
+  body.entry-open #diary-view[data-mode="review"] .entry-panel {
+    display: block;
+  }
+  body.entry-open #diary-view[data-mode="review"] #overview-host {
+    display: none;
+  }
+}
+
+/* Meal agent: the chat (web/ui/agent-chat.js) with photos, bubbles and, at the end, the carbs to take over. */
+#agent-dialog {
+  width: min(520px, calc(100vw - 28px));
+  height: min(760px, calc(100dvh - 32px));
+  max-height: none;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--canvas);
+  box-shadow: 0 18px 70px light-dark(#10281840, #00000073);
+}
+#agent-dialog::backdrop {
+  background: light-dark(#0c2419a8, #000000b3);
+}
+@media (max-width: 650px) {
+  #agent-dialog {
+    width: 100vw;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+/* App navigation (concept 2026-11-18): tab bar at the bottom up to 950px, a rail on the left above.
+   It replaced the old top tabs and the "Jetzt / Tag durchgehen" switch. */
+.appnav {
+  position: fixed;
+  z-index: 30;
+  background: var(--surface);
+  border-color: var(--line);
+  border-style: solid;
+  border-width: 0;
+}
+.appnav-item,
+.appnav button.appnav-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.appnav .ui-icon {
+  width: 24px;
+  height: 24px;
+}
+.appnav-item.active {
+  color: var(--green-dark);
+}
+/* Red dot on "Verlauf" while a finished day has unchecked entries. */
+.appnav-item {
+  position: relative;
+}
+.appnav-item.has-pending::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 8px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: light-dark(#d64545, #e2504f);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.appnav-item.active .ui-icon {
+  stroke-width: 2.4;
+}
+.appnav button.appnav-add {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+  color: var(--green-dark);
+}
+.appnav button.appnav-add .ui-icon {
+  box-sizing: content-box;
+  width: 26px;
+  height: 26px;
+  padding: 11px;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--on-accent);
+  box-shadow: 0 6px 16px light-dark(#17674655, #7bc59f55);
+}
+.appnav button.appnav-add:hover .ui-icon {
+  background: var(--green-dark);
+}
+@media (max-width: 950px) {
+  .appnav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: end;
+    height: calc(63px + env(safe-area-inset-bottom, 0px));
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    border-top-width: 1px;
+  }
+  .appnav-item {
+    height: 62px;
+  }
+  .appnav button.appnav-add {
+    height: 62px;
+    justify-content: flex-end;
+    padding-bottom: 7px;
+  }
+  .appnav button.appnav-add .ui-icon {
+    margin-top: -22px;
+  }
+  #toast {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (min-width: 951px) {
+  .appnav {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 88px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 92px 0 20px;
+    border-right-width: 1px;
+  }
+  .appnav-item {
+    min-height: 62px;
+    margin: 0 8px;
+    border-radius: 12px;
+  }
+  .appnav-item:hover {
+    background: var(--canvas);
+    color: var(--ink);
+  }
+  .appnav-item.active {
+    background: var(--green-light);
+  }
+  .appnav button.appnav-add {
+    order: -1;
+    min-height: 78px;
+    margin-bottom: 10px;
+  }
+}
+
+/* The entry: on phones and tablets a full-screen sheet opened from "+", in the page on wide screens. */
+.entry-drawer-nav {
+  display: none;
+}
+@media (max-width: 950px) {
+  .entry-drawer {
+    display: none;
+  }
+  body.entry-open {
+    overflow: hidden;
+  }
+  body.entry-open .entry-drawer {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+    background: var(--canvas);
+  }
+  .entry-drawer-head {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    align-items: center;
+    margin: 0 -16px 14px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  .entry-drawer-head h2 {
+    flex: 1;
+    text-align: center;
+  }
+  .entry-drawer .entry-drawer-nav {
+    display: inline-block;
+  }
+  .entry-drawer-head button#entry-close {
+    font-size: 22px;
+    line-height: 1;
+    padding: 3px 11px;
+  }
+}
+
+/* "+": what to enter, as a sheet from the bottom (web/ui/quick-add.js). */
+#add-dialog {
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 18px 70px light-dark(#10281840, #00000073);
+}
+#add-dialog::backdrop {
+  background: light-dark(#0c2419a8, #000000b3);
+}
+@media (max-width: 650px) {
+  #add-dialog {
+    width: 100vw;
+    max-width: none;
+    margin: auto 0 0;
+    border: 0;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+.entry-drawer {
+  scroll-margin-top: 90px;
+}
+@media (max-width: 950px) {
+  /* Entry sheet head on one line: back, title, glucose, close. */
+  .entry-drawer-head h2 {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .entry-drawer-head button#entry-back {
+    font-size: 26px;
+    line-height: 1;
+    padding: 2px 12px 5px;
+  }
+}
+@media (max-width: 650px) {
+  /* One header on every page: on phones the top bar is a single line with the
+   logo and the glucose; the entry sheet and the meal chat open below it, so the value stays in sight. */
+  .topbar {
+    flex-wrap: nowrap;
+    min-height: 0;
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 0 8px;
+  }
+  .brand strong {
+    display: none;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .glucose-widget {
+    order: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 5px 10px;
+  }
+  .glucose-main {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .glucose-main strong {
+    font-size: 19px;
+  }
+  .glucose-main span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  .topbar-actions {
+    flex-direction: row;
+    flex: none;
+  }
+  /* The meal chat covers the whole screen with one head that shows the glucose itself, the same from the
+     entry form and from a saved meal's card. */
+  #agent-dialog {
+    top: 0;
+    height: 100dvh;
+    margin: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+@media (max-width: 950px) {
+  body.entry-open .entry-drawer {
+    top: var(--topbar-h, 0px);
+    z-index: 40;
+  }
+  .entry-drawer-head {
+    padding-top: 10px;
+  }
+}
+
+/* "Wirkt noch" inside the manual entry: only where the sheet covers "Heute". */
+.entry-active {
+  display: none;
+}
+@media (max-width: 950px) {
+  .entry-active {
+    display: block;
+    margin-bottom: 12px;
+  }
+  .entry-active:empty {
+    display: none;
+  }
+  /* Verlauf has its own heading and week strip; the page heading above belongs to "Heute". */
+  #diary-view[data-mode="review"] .diary-head {
+    display: none;
+  }
+}
+/* Connection: no answer from the server, and entries whose save got none (web/ui/unsent.js). */
+.offline-banner {
+  margin: 0 0 16px;
+}

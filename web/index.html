@@ -10,8 +10,9 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="apple-mobile-web-app-title" content="Tagebuch">
   <script src="/theme.js"></script>
-  <link rel="stylesheet" href="/styles.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/base.css">
+  <script type="module" src="/app.tsx"></script>
 </head>
 <body>
   <div class="shell">
@@ -28,7 +29,7 @@
     </header>
 
     <!-- App navigation (concept 2026-11-18): a tab bar at the bottom on phones and tablets, a rail on the left
-         on wide screens. "+" opens the choice of what to enter (web/ui/quick-add.js). -->
+         on wide screens. "+" opens the choice of what to enter (web/ui/quick-add.tsx). -->
     <nav class="appnav" data-i18n-aria-label="nav.label" aria-label="Navigation">
       <a href="?view=diary" class="appnav-item" data-nav="today"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span data-i18n="nav.today">Heute</span></a>
       <a href="?view=diary" class="appnav-item" data-nav="history"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v15H4z M4 10h16 M9 3v4 M15 3v4"/></svg><span data-i18n="nav.history">Verlauf</span></a>
@@ -45,11 +46,11 @@
         </div>
         <div id="banner" class="banner" hidden></div>
         <div id="timezone-banner" class="banner timezone-banner" hidden></div>
-        <!-- Entries whose save got no answer (web/ui/unsent.js). -->
+        <!-- Entries whose save got no answer (web/ui/unsent.tsx). -->
         <div id="unsent-host"></div>
         <div class="diary-grid">
           <section class="panel entry-panel">
-            <!-- Chart, "Wirkt noch" and the last three hours (web/ui/today.js). -->
+            <!-- Chart, "Wirkt noch" and the last three hours (web/ui/today.tsx). -->
             <div id="overview-host"></div>
             <!-- On phones and tablets the entry is a full-screen sheet opened from "+"; on wide screens it stays here. -->
             <div id="entry-drawer" class="entry-drawer">
@@ -58,29 +59,29 @@
               <h2 id="entry-title" data-i18n="entry.addTitle">Eintrag hinzufügen</h2>
               <button type="button" id="entry-close" class="quiet entry-drawer-nav" data-i18n-aria-label="common.close" aria-label="Schließen">×</button>
             </div>
-            <!-- "KE & IE" on phones: what still acts, since the sheet covers "Heute" (app.js renderEntryActive). -->
+            <!-- "KE & IE" on phones: what still acts, since the sheet covers "Heute" (app.tsx renderEntryActive). -->
             <div id="entry-active-host" class="entry-active"></div>
-            <!-- The entry form (web/ui/entry.js) renders in here. -->
+            <!-- The entry form (web/ui/entry.tsx) renders in here. -->
             <div id="entry-form-host"></div>
             </div>
           </section>
-          <!-- Verlauf (web/ui/day.js) renders in here. -->
+          <!-- Verlauf (web/ui/day.tsx) renders in here. -->
           <section class="records review-panel"></section>
         </div>
       </section>
 
-      <!-- Analyse (web/ui/analysis.js) renders in here the first time it is opened. -->
+      <!-- Analyse (web/ui/analysis.tsx) renders in here the first time it is opened. -->
       <section id="analysis-view" class="view" hidden></section>
 
-      <!-- Profile and model settings (web/ui/settings.js); on phones a list of pages, one page at a time. -->
+      <!-- Profile and model settings (web/ui/settings.tsx); on phones a list of pages, one page at a time. -->
       <section id="settings-view" class="view" hidden></section>
     </main>
   </div>
-  <!-- The choice behind "+" (web/ui/quick-add.js) renders in here. -->
+  <!-- The choice behind "+" (web/ui/quick-add.tsx) renders in here. -->
   <dialog id="add-dialog" class="add-dialog" data-i18n-aria-label="quick.title" aria-label="Eintragen"></dialog>
-  <!-- A saved entry as a card (web/ui/entry-card.js) renders in here. -->
+  <!-- A saved entry as a card (web/ui/entry-card.tsx) renders in here. -->
   <dialog id="edit-dialog" class="card-dialog" aria-labelledby="edit-dialog-title"></dialog>
-  <!-- The meal chat (web/ui/agent-chat.js) renders in here. -->
+  <!-- The meal chat (web/ui/agent-chat.tsx) renders in here. -->
   <dialog id="agent-dialog" class="chat-dialog" aria-labelledby="agent-dialog-title"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
 </body>

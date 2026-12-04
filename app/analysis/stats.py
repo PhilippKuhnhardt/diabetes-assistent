@@ -1,8 +1,10 @@
 """Order statistics on sorted Decimal values."""
+
 from __future__ import annotations
 
-from app import core
 from decimal import Decimal
+
+from app import core
 
 
 def median(values: list[Decimal]) -> Decimal:
@@ -12,8 +14,3 @@ def median(values: list[Decimal]) -> Decimal:
 def quartile(values: list[Decimal], fraction: Decimal) -> Decimal:
     """Linear interpolation at positions (n - 1) × fraction in sorted values."""
     return core.call("stats.quartile", values=values, fraction=fraction)
-
-
-def strong_outlier_flags(values: list[Decimal]) -> list[bool]:
-    """Flag unusually distant values without claiming statistical certainty."""
-    return core.call("stats.strong_outlier_flags", values=values)

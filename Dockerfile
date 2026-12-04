@@ -1,17 +1,30 @@
 # The calculation core is Rust (core/); Python serves the API and the page and calls it (app/core.py).
-FROM rust:1.91-slim-bookworm AS core
+FROM rust:1.91.0-slim-bookworm AS core
 WORKDIR /core
 COPY core ./
 RUN PYO3_NO_PYTHON=1 cargo build --release --locked -p diabetes-core-py
+
+# The page (web/) built by Vite into dist/.
+FROM node:22.23.5-bookworm-slim AS web
+WORKDIR /web
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+COPY vite.config.ts tsconfig.json ./
+COPY scripts ./scripts
+COPY web ./web
+RUN pnpm build
 
 FROM python:3.14-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     APP_HOST=0.0.0.0 APP_PORT=8765 APP_DB=/data/app.sqlite3
 WORKDIR /srv/app
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /bin/uv
+COPY pyproject.toml uv.lock ./
+# The locked packages into /srv/app/.venv, with the image's Python (no download).
+RUN UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy uv sync --locked --no-dev --no-cache
+ENV PATH="/srv/app/.venv/bin:$PATH"
 COPY app ./app
-COPY web ./web
+COPY --from=web /web/dist ./dist
 COPY --from=core /core/target/release/libdiabetes_core.so ./app/diabetes_core.abi3.so
 RUN groupadd --system app && useradd --system --gid app --home /srv/app app \
     && mkdir -p /data && chown app:app /data

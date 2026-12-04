@@ -2,12 +2,13 @@
 data, push notifications, and the meal agent's prompts and tool descriptions.
 
 APP_LANGUAGE in the deployment picks it: "de" (default) or "en". The page itself follows the browser
-or its own setting (web/ui/i18n.js); this one is fixed for the process, so module-level labels can be
+or its own setting (web/ui/i18n.ts); this one is fixed for the process, so module-level labels can be
 built at import.
 
 German is the source: a text is written in German and wrapped as tr("Text mit {platzhalter}", platzhalter=…).
 In English, tr() looks the German text up in app/i18n_en.py; a text missing there stays German
 (tests/test_i18n.py checks that none is missing). Long prompts pick one of two versions with pick()."""
+
 from __future__ import annotations
 
 import os
@@ -31,6 +32,7 @@ def tr(text: str, **params) -> str:
     """The text in the configured language, placeholders filled in."""
     if LANGUAGE == "en":
         from app.i18n_en import EN
+
         text = EN.get(text, text)
     return text.format(**params) if params else text
 

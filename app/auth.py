@@ -1,4 +1,5 @@
 """Password login: browser sessions that logout and a password change end, and a brake on wrong passwords."""
+
 from __future__ import annotations
 
 import hashlib
@@ -8,7 +9,7 @@ import secrets
 import threading
 import time
 from collections import deque
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
 
 from app.store.db import connect
@@ -37,18 +38,20 @@ def _session_value(cookie_header: str) -> str:
         cookies = SimpleCookie()
         cookies.load(cookie_header)
         return cookies[COOKIE_NAME].value
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         return ""
 
 
 def new_session() -> str:
     """A random session value; only its hash is stored, so a copy of the database opens no session."""
     value = secrets.token_urlsafe(32)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     with connect() as db:
         db.execute("DELETE FROM browser_sessions WHERE expires_at < ?", (now.isoformat(),))
-        db.execute("INSERT INTO browser_sessions(token_hash, password_tag, created_at, expires_at) VALUES(?,?,?,?)",
-                   (_hash(value), _password_tag(), now.isoformat(), (now + timedelta(seconds=MAX_AGE)).isoformat()))
+        db.execute(
+            "INSERT INTO browser_sessions(token_hash, password_tag, created_at, expires_at) VALUES(?,?,?,?)",
+            (_hash(value), _password_tag(), now.isoformat(), (now + timedelta(seconds=MAX_AGE)).isoformat()),
+        )
     return value
 
 
@@ -59,10 +62,14 @@ def authorized(cookie_header: str) -> bool:
     if not value:
         return False
     with connect() as db:
-        row = db.execute("SELECT password_tag, expires_at FROM browser_sessions WHERE token_hash=?",
-                         (_hash(value),)).fetchone()
-    return (row is not None and hmac.compare_digest(row["password_tag"], _password_tag())
-            and row["expires_at"] > datetime.now(timezone.utc).isoformat())
+        row = db.execute(
+            "SELECT password_tag, expires_at FROM browser_sessions WHERE token_hash=?", (_hash(value),)
+        ).fetchone()
+    return (
+        row is not None
+        and hmac.compare_digest(row["password_tag"], _password_tag())
+        and row["expires_at"] > datetime.now(UTC).isoformat()
+    )
 
 
 def end_session(cookie_header: str) -> None:
@@ -74,7 +81,9 @@ def end_session(cookie_header: str) -> None:
 
 
 def cookie_header(value: str = "", secure: bool = False, clear: bool = False) -> str:
-    header = f"{COOKIE_NAME}={'' if clear else value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={0 if clear else MAX_AGE}"
+    header = (
+        f"{COOKIE_NAME}={'' if clear else value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={0 if clear else MAX_AGE}"
+    )
     return header + ("; Secure" if secure else "")
 
 
@@ -106,8 +115,11 @@ def wait_seconds(client: str) -> int:
     """0 when a password may be tried now, else the seconds until the next try."""
     now = time.monotonic()
     with _failures_lock:
-        waits = [times[0] + FAILURE_WINDOW - now for key, limit in ((client, CLIENT_FAILURES), (_ALL, TOTAL_FAILURES))
-                 if len(times := _recent(key, now)) >= limit]
+        waits = [
+            times[0] + FAILURE_WINDOW - now
+            for key, limit in ((client, CLIENT_FAILURES), (_ALL, TOTAL_FAILURES))
+            if len(times := _recent(key, now)) >= limit
+        ]
     return max(1, int(max(waits)) + 1) if waits else 0
 
 
@@ -131,7 +143,7 @@ def reset_failures() -> None:
 
 
 def check_password(supplied: str, client: str) -> str:
-    """"ok", "wrong" or "wait" (too many wrong tries; the password is not even compared then)."""
+    """ "ok", "wrong" or "wait" (too many wrong tries; the password is not even compared then)."""
     if wait_seconds(client):
         return "wait"
     expected = password()
@@ -152,7 +164,9 @@ def api_read_authorized(authorization_header: str) -> bool:
     """True for "Authorization: Bearer <API_READ_KEY>"."""
     scheme, _, value = authorization_header.strip().partition(" ")
     expected = read_api_key()
-    return bool(expected) and scheme.lower() == "bearer" and hmac.compare_digest(value.strip().encode(), expected.encode())
+    return (
+        bool(expected) and scheme.lower() == "bearer" and hmac.compare_digest(value.strip().encode(), expected.encode())
+    )
 
 
 def mcp_key() -> str:
@@ -165,4 +179,6 @@ def mcp_authorized(authorization_header: str) -> bool:
     """True for "Authorization: Bearer <MCP_API_KEY>"."""
     scheme, _, value = authorization_header.strip().partition(" ")
     expected = mcp_key()
-    return bool(expected) and scheme.lower() == "bearer" and hmac.compare_digest(value.strip().encode(), expected.encode())
+    return (
+        bool(expected) and scheme.lower() == "bearer" and hmac.compare_digest(value.strip().encode(), expected.encode())
+    )

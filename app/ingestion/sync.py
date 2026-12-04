@@ -1,11 +1,11 @@
 """Sync steps that copy Nightscout into SQLite. Analysis and views read only the local copy."""
+
 from __future__ import annotations
 
 from app.common import local_day_range
+from app.i18n import tr
 from app.ingestion import basal_sync, nightscout
 from app.store import config, mirror
-from app.i18n import tr
-
 
 # Per local day: the Nightscout write count when it was last mirrored in this process.
 _mirrored: dict[str, int] = {}

@@ -6,21 +6,21 @@
 
 use crate::context::{local_zone, t};
 use crate::correction_scale;
-use crate::wire::iso;
 use crate::dosing::half_units;
 use crate::episodes::{self, Root};
 use crate::fpe::{self, Estimate};
-use crate::model::{decimal_of, DayType, Instant, MealKind, Settings, Treatment};
+use crate::model::{DayType, Instant, MealKind, Settings, Treatment, decimal_of};
 use crate::services::{self, DoseHelp, OnBoardView, Snapshot};
 use crate::split;
 use crate::window;
+use crate::wire::iso;
 use crate::{CoreError, Res};
 use chrono::Duration;
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::{Decimal, RoundingStrategy};
 use rust_decimal_macros::dec;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 pub const MODES: [&str; 3] = ["meal", "exercise", "basal"];
 /// fast / slow: the ends of a correction without food after a recent meal; they take the cautious option's place there.
@@ -31,9 +31,22 @@ pub const SPLIT_VARIANT: &str = "split";
 /// option units. Raw totals and expected values are left out: what still acts decays every second, so they
 /// never match between showing and saving, while the rounded doses only change for a real reason.
 pub const DOSE_CHECK_KEYS: [&str; 12] = [
-    "carbs_g", "glucose_at", "glucose_mgdl", "isf_mgdl_per_unit", "target_mgdl", "cautious_target_mgdl",
-    "units_per_ke", "factor_source", "day_type", "activity_change_mgdl", "auto_units_per_ke", "recent_rapid_doses"];
-use crate::limits::{FINGER_MGDL, MAX_CARBS_G as MAX_CARBS, MAX_UNITS, SPORT_EFFECT_MAX_MGDL, SPORT_EFFECT_MINUTES};
+    "carbs_g",
+    "glucose_at",
+    "glucose_mgdl",
+    "isf_mgdl_per_unit",
+    "target_mgdl",
+    "cautious_target_mgdl",
+    "units_per_ke",
+    "factor_source",
+    "day_type",
+    "activity_change_mgdl",
+    "auto_units_per_ke",
+    "recent_rapid_doses",
+];
+use crate::limits::{
+    FINGER_MGDL, MAX_CARBS_G as MAX_CARBS, MAX_UNITS, SPORT_EFFECT_MAX_MGDL, SPORT_EFFECT_MINUTES,
+};
 
 fn invalid(message: String) -> CoreError {
     CoreError::Value(message)
@@ -117,7 +130,9 @@ pub fn sport_drop(payload: &Value) -> Res<Option<Decimal>> {
     match amount(payload.get("sport_effect_mgdl")) {
         Ok(None) => Ok(None),
         Ok(Some(change)) if change.abs() <= SPORT_EFFECT_MAX_MGDL => Ok(Some(-change)),
-        Ok(Some(_)) => Err(invalid(t("Sporteinfluss muss zwischen −500 und 500 mg/dL liegen"))),
+        Ok(Some(_)) => Err(invalid(t(
+            "Sporteinfluss muss zwischen −500 und 500 mg/dL liegen",
+        ))),
         Err(()) => Err(invalid(t("Ungültiger Sporteinfluss"))),
     }
 }
@@ -128,10 +143,19 @@ pub fn sport_minutes(payload: &Value) -> Res<Option<i64>> {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(text)) if text.is_empty() => Ok(None),
         Some(Value::Number(number)) => match number.as_f64() {
-            Some(minutes) if (*SPORT_EFFECT_MINUTES.start() as f64..=*SPORT_EFFECT_MINUTES.end() as f64).contains(&minutes) => Ok(Some(minutes.round_ties_even() as i64)),
-            _ => Err(invalid(t("Die Wirkdauer muss zwischen 0,5 und 24 h liegen."))),
+            Some(minutes)
+                if (*SPORT_EFFECT_MINUTES.start() as f64..=*SPORT_EFFECT_MINUTES.end() as f64)
+                    .contains(&minutes) =>
+            {
+                Ok(Some(minutes.round_ties_even() as i64))
+            }
+            _ => Err(invalid(t(
+                "Die Wirkdauer muss zwischen 0,5 und 24 h liegen.",
+            ))),
         },
-        _ => Err(invalid(t("Die Wirkdauer muss zwischen 0,5 und 24 h liegen."))),
+        _ => Err(invalid(t(
+            "Die Wirkdauer muss zwischen 0,5 und 24 h liegen.",
+        ))),
     }
 }
 
@@ -140,7 +164,9 @@ pub fn finger(payload: &Value) -> Res<Option<Decimal>> {
     match amount(payload.get("finger_mgdl")) {
         Ok(None) => Ok(None),
         Ok(Some(value)) if FINGER_MGDL.contains(&value) => Ok(Some(value)),
-        _ => Err(invalid(t("Blutig gemessener BZ muss zwischen 20 und 600 mg/dL liegen"))),
+        _ => Err(invalid(t(
+            "Blutig gemessener BZ muss zwischen 20 und 600 mg/dL liegen",
+        ))),
     }
 }
 
@@ -153,10 +179,27 @@ struct Form<'a> {
 
 impl<'a> Form<'a> {
     fn new(inputs: &'a Inputs) -> Res<Form<'a>> {
-        let mode = inputs.payload.get("mode").and_then(Value::as_str).unwrap_or("meal");
-        let mode = MODES.iter().find(|m| **m == mode).copied().ok_or_else(|| invalid(t("Ungültiger Eintragstyp")))?;
-        let finger = if mode == "meal" { finger(&inputs.payload)? } else { None };
-        Ok(Form { inputs, mode, carbs: carbs(&inputs.payload), finger })
+        let mode = inputs
+            .payload
+            .get("mode")
+            .and_then(Value::as_str)
+            .unwrap_or("meal");
+        let mode = MODES
+            .iter()
+            .find(|m| **m == mode)
+            .copied()
+            .ok_or_else(|| invalid(t("Ungültiger Eintragstyp")))?;
+        let finger = if mode == "meal" {
+            finger(&inputs.payload)?
+        } else {
+            None
+        };
+        Ok(Form {
+            inputs,
+            mode,
+            carbs: carbs(&inputs.payload),
+            finger,
+        })
     }
 
     fn payload(&self, key: &str) -> Option<&Value> {
@@ -176,7 +219,10 @@ impl<'a> Form<'a> {
     }
 
     fn before_breakfast_end(&self) -> bool {
-        self.inputs.at.is_some_and(|at| local_zone(&self.settings().timezone).minute_of_day(&at) < self.settings().breakfast_end_minute)
+        self.inputs.at.is_some_and(|at| {
+            local_zone(&self.settings().timezone).minute_of_day(&at)
+                < self.settings().breakfast_end_minute
+        })
     }
 }
 
@@ -224,15 +270,26 @@ pub struct CloseView {
 impl Assignment {
     fn view(&self) -> AssignmentView {
         AssignmentView {
-            meal: self.meal, at: self.at.map(|at| iso(&at)), own_meal: self.own_meal, snack: self.snack,
+            meal: self.meal,
+            at: self.at.map(|at| iso(&at)),
+            own_meal: self.own_meal,
+            snack: self.snack,
             own_meal_taken: self.own_meal_taken,
-            close: self.close.as_ref().map(|c| CloseView { meal: c.meal, at: iso(&c.at), end: iso(&c.end), active: c.active }),
+            close: self.close.as_ref().map(|c| CloseView {
+                meal: c.meal,
+                at: iso(&c.at),
+                end: iso(&c.end),
+                active: c.active,
+            }),
         }
     }
 }
 
 fn instant(value: Option<&Value>) -> Option<Instant> {
-    value.and_then(Value::as_str).and_then(|text| chrono::DateTime::parse_from_rfc3339(text).ok()).map(|at| at.with_timezone(&chrono::Utc))
+    value
+        .and_then(Value::as_str)
+        .and_then(|text| chrono::DateTime::parse_from_rfc3339(text).ok())
+        .map(|at| at.with_timezone(&chrono::Utc))
 }
 
 /// A new carb entry right after a main meal counts as its snack unless flipped to its own meal.
@@ -255,14 +312,34 @@ fn assignment(form: &Form) -> Option<Assignment> {
         if carbs >= episodes::SMALL_SNACK_GRAMS {
             return None;
         }
-        return Some(Assignment { meal: None, at: None, own_meal, snack: !as_meal, own_meal_taken: false, close: None });
+        return Some(Assignment {
+            meal: None,
+            at: None,
+            own_meal,
+            snack: !as_meal,
+            own_meal_taken: false,
+            close: None,
+        });
     }
     let result = if taken.is_some() {
-        Assignment { meal: root.as_ref().map(|r| r.meal), at: root.as_ref().map(|r| r.at), own_meal, snack: true,
-                     own_meal_taken: true, close: None }
+        Assignment {
+            meal: root.as_ref().map(|r| r.meal),
+            at: root.as_ref().map(|r| r.at),
+            own_meal,
+            snack: true,
+            own_meal_taken: true,
+            close: None,
+        }
     } else {
         let root = root.as_ref().unwrap();
-        Assignment { meal: Some(root.meal), at: Some(root.at), own_meal, snack: !as_meal, own_meal_taken: false, close: None }
+        Assignment {
+            meal: Some(root.meal),
+            at: Some(root.at),
+            own_meal,
+            snack: !as_meal,
+            own_meal_taken: false,
+            close: None,
+        }
     };
     Some(closing(form, root.as_ref(), result))
 }
@@ -271,18 +348,49 @@ fn assignment(form: &Form) -> Option<Assignment> {
 /// manual window "Zeitraum anpassen" sets, so the snack and anything later no longer count in its factor. A
 /// meal whose manual window already ended keeps no snacks.
 fn closing(form: &Form, root: Option<&Root>, mut result: Assignment) -> Assignment {
-    let Some(root) = root.filter(|_| result.snack) else { return result };
+    let Some(root) = root.filter(|_| result.snack) else {
+        return result;
+    };
     let at = form.inputs.at.unwrap();
-    let Some(meal) = form.inputs.meals.iter().find(|m| m.source_id.is_some() && m.source_id == root.id) else { return result };
-    let (Some(start), Some(end)) = (instant(meal.window.get("start")), instant(meal.window.get("end"))) else { return result };
-    if meal.window.get("manual").and_then(Value::as_bool).unwrap_or(false) && end <= at {
-        return Assignment { meal: None, at: None, ..result };
+    let Some(meal) = form
+        .inputs
+        .meals
+        .iter()
+        .find(|m| m.source_id.is_some() && m.source_id == root.id)
+    else {
+        return result;
+    };
+    let (Some(start), Some(end)) = (
+        instant(meal.window.get("start")),
+        instant(meal.window.get("end")),
+    ) else {
+        return result;
+    };
+    if meal
+        .window
+        .get("manual")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        && end <= at
+    {
+        return Assignment {
+            meal: None,
+            at: None,
+            ..result
+        };
     }
     if end <= at || window::problem(meal.at, start, at).is_some() {
         return result; // Too soon after the meal to end it here.
     }
     let active = form.flag("close_meal");
-    result.close = Some(Close { meal: root.meal, at: root.at, meal_id: meal.id.clone(), start, end: at, active });
+    result.close = Some(Close {
+        meal: root.meal,
+        at: root.at,
+        meal_id: meal.id.clone(),
+        start,
+        end: at,
+        active,
+    });
     if active {
         result.meal = None;
         result.at = None;
@@ -293,7 +401,11 @@ fn closing(form: &Form, root: Option<&Root>, mut result: Assignment) -> Assignme
 /// Before breakfast end, while the day has no basal yet, the usual dose rides along.
 fn basal_units(form: &Form) -> Decimal {
     let units = form.settings().basal_default_units;
-    if form.mode != "meal" || units <= Decimal::ZERO || form.inputs.basal_today || !form.before_breakfast_end() {
+    if form.mode != "meal"
+        || units <= Decimal::ZERO
+        || form.inputs.basal_today
+        || !form.before_breakfast_end()
+    {
         return Decimal::ZERO;
     }
     units
@@ -332,9 +444,15 @@ fn split_chip(form: &Form, assignment: Option<&Assignment>) -> Option<SplitChip>
     let calculated = fpe_surcharge(form);
     // With the calculated surcharge every main meal may split ("carbs now, surcharge later"); the dose drops the
     // split again when the surcharge part stays small.
-    let offer = split::offer(carbs, assignment.is_some_and(|a| a.snack), form.settings(), form.flag("fat_protein") || calculated.is_some())?;
+    let offer = split::offer(
+        carbs,
+        assignment.is_some_and(|a| a.snack),
+        form.settings(),
+        form.flag("fat_protein") || calculated.is_some(),
+    )?;
     Some(SplitChip {
-        first_percent: offer.first_percent, delay_minutes: offer.delay_minutes,
+        first_percent: offer.first_percent,
+        delay_minutes: offer.delay_minutes,
         fpe: calculated.is_some().then_some(true),
         active: form.payload("split") != Some(&Value::Bool(false)),
         due_at: iso(&(at + Duration::minutes(offer.delay_minutes))),
@@ -382,8 +500,17 @@ pub struct SecondPart {
 
 impl DoseOption {
     fn new(variant: &'static str, units: Decimal, expected_mgdl: Option<Decimal>) -> DoseOption {
-        DoseOption { variant, units, expected_mgdl, savable: units <= MAX_UNITS, suggested: None, full_units: None,
-                     later_units: None, later_at: None, second_part: None }
+        DoseOption {
+            variant,
+            units,
+            expected_mgdl,
+            savable: units <= MAX_UNITS,
+            suggested: None,
+            full_units: None,
+            later_units: None,
+            later_at: None,
+            second_part: None,
+        }
     }
 }
 
@@ -431,11 +558,21 @@ impl Dose {
 
 /// The suggestion for today, with its options already resolved for display; `split` is the chip as the dose
 /// leaves it (dropped when the dose is too small to split, re-divided for the calculated surcharge).
-fn dose(form: &Form, assignment: Option<&Assignment>, split: Option<SplitChip>) -> Res<(Dose, Option<SplitChip>)> {
+fn dose(
+    form: &Form,
+    assignment: Option<&Assignment>,
+    split: Option<SplitChip>,
+) -> Res<(Dose, Option<SplitChip>)> {
     let message = |text: String| Dose::Message { message: text };
-    let Some(carbs) = form.carbs.filter(|_| form.mode == "meal") else { return Ok((message(String::new()), split)) };
+    let Some(carbs) = form.carbs.filter(|_| form.mode == "meal") else {
+        return Ok((message(String::new()), split));
+    };
     let Some(snapshot) = form.inputs.snapshot.as_ref().filter(|_| form.is_today()) else {
-        let text = if carbs > Decimal::ZERO { t("Eine aktuelle Empfehlung gibt es nur für den heutigen Tag.") } else { String::new() };
+        let text = if carbs > Decimal::ZERO {
+            t("Eine aktuelle Empfehlung gibt es nur für den heutigen Tag.")
+        } else {
+            String::new()
+        };
         return Ok((message(text), split));
     };
     let has_carbs = carbs > Decimal::ZERO;
@@ -474,11 +611,17 @@ fn dose(form: &Form, assignment: Option<&Assignment>, split: Option<SplitChip>) 
             if later < fpe::SPLIT_LATER_MIN_UNITS && carbs < minimum {
                 split = None;
             } else {
-                let share = match normal_units { Some(full) if full > Decimal::ZERO => dec!(100) * (full - later) / full, _ => dec!(100) };
+                let share = match normal_units {
+                    Some(full) if full > Decimal::ZERO => dec!(100) * (full - later) / full,
+                    _ => dec!(100),
+                };
                 split = Some(SplitChip {
                     later_units: Some(later),
-                    first_percent: share.clamp(Decimal::ZERO, dec!(100))
-                        .round_dp_with_strategy(0, RoundingStrategy::MidpointNearestEven).to_i64().unwrap_or(100),
+                    first_percent: share
+                        .clamp(Decimal::ZERO, dec!(100))
+                        .round_dp_with_strategy(0, RoundingStrategy::MidpointNearestEven)
+                        .to_i64()
+                        .unwrap_or(100),
                     ..chip
                 });
             }
@@ -493,16 +636,26 @@ fn dose(form: &Form, assignment: Option<&Assignment>, split: Option<SplitChip>) 
         }
         if variant == "fast" || variant == "slow" {
             if let Some(scale) = scale {
-                let (units, expected) = if variant == "fast" { (scale.fast_entry_units, scale.fast_expected_glucose_mgdl) }
-                                        else { (scale.slow_entry_units, scale.slow_expected_glucose_mgdl) };
-                options.push(DoseOption { suggested: Some(scale.tempo.as_deref() == Some(variant)), ..DoseOption::new(variant, units, Some(expected)) });
+                let (units, expected) = if variant == "fast" {
+                    (scale.fast_entry_units, scale.fast_expected_glucose_mgdl)
+                } else {
+                    (scale.slow_entry_units, scale.slow_expected_glucose_mgdl)
+                };
+                options.push(DoseOption {
+                    suggested: Some(scale.tempo.as_deref() == Some(variant)),
+                    ..DoseOption::new(variant, units, Some(expected))
+                });
             }
             continue;
         }
         if variant == "cautious" {
             continue; // The slider replaces the cautious target.
         }
-        let (units, expected) = if variant == "normal" { (normal_units, normal_expected) } else { help.carbs_only() };
+        let (units, expected) = if variant == "normal" {
+            (normal_units, normal_expected)
+        } else {
+            help.carbs_only()
+        };
         let Some(units) = units else { continue };
         let mut option = DoseOption::new(variant, units, expected);
         if let Some(chip) = active {
@@ -525,25 +678,75 @@ fn dose(form: &Form, assignment: Option<&Assignment>, split: Option<SplitChip>) 
         let s = &help.suggestion;
         let forecast_units = s.entry_units;
         let units = forecast_units.unwrap_or(plan.units);
-        let expected = s.forecast_mgdl.zip(s.isf_mgdl_per_unit).map(|(forecast, isf)| forecast - units * isf);
-        options.insert(0, DoseOption {
-            savable: Decimal::ZERO < units && units <= MAX_UNITS,
-            second_part: Some(SecondPart { due_at: plan.due_at, planned_units: plan.units, state: plan.state, latest_at: plan.latest_at,
-                                           from_forecast: forecast_units.is_some() }),
-            ..DoseOption::new(SPLIT_VARIANT, units, expected)
-        });
+        let expected = s
+            .forecast_mgdl
+            .zip(s.isf_mgdl_per_unit)
+            .map(|(forecast, isf)| forecast - units * isf);
+        options.insert(
+            0,
+            DoseOption {
+                savable: Decimal::ZERO < units && units <= MAX_UNITS,
+                second_part: Some(SecondPart {
+                    due_at: plan.due_at,
+                    planned_units: plan.units,
+                    state: plan.state,
+                    latest_at: plan.latest_at,
+                    from_forecast: forecast_units.is_some(),
+                }),
+                ..DoseOption::new(SPLIT_VARIANT, units, expected)
+            },
+        );
     }
     // Without a fresh CGM value the form offers its field for blood glucose measured by hand.
-    let finger_offer = !help.suggestion.glucose_fresh || help.suggestion.glucose_source == Some("finger");
-    let fields = serde_json::to_value(&help).map_err(|error| CoreError::Value(error.to_string()))?;
-    let shown: Vec<Value> = options.iter().map(|o| json!([o.variant, o.units.to_string(), o.later_units.map(|u| u.to_string())])).collect();
-    let material = json!([DOSE_CHECK_KEYS.iter().map(|key| fields.get(*key).cloned().unwrap_or(Value::Null)).collect::<Vec<_>>(), shown]);
-    let slider = slider(help.suggestion.isf_mgdl_per_unit, &options, carbs, scale, help.correction_situation.as_ref(), split.as_ref());
-    Ok((Dose::Shown(Box::new(DoseView { help, options, check_material: material, finger_offer, slider })), split))
+    let finger_offer =
+        !help.suggestion.glucose_fresh || help.suggestion.glucose_source == Some("finger");
+    let fields =
+        serde_json::to_value(&help).map_err(|error| CoreError::Value(error.to_string()))?;
+    let shown: Vec<Value> = options
+        .iter()
+        .map(|o| {
+            json!([
+                o.variant,
+                o.units.to_string(),
+                o.later_units.map(|u| u.to_string())
+            ])
+        })
+        .collect();
+    let material = json!([
+        DOSE_CHECK_KEYS
+            .iter()
+            .map(|key| fields.get(*key).cloned().unwrap_or(Value::Null))
+            .collect::<Vec<_>>(),
+        shown
+    ]);
+    let slider = slider(
+        help.suggestion.isf_mgdl_per_unit,
+        &options,
+        carbs,
+        scale,
+        help.correction_situation.as_ref(),
+        split.as_ref(),
+    );
+    Ok((
+        Dose::Shown(Box::new(DoseView {
+            help,
+            options,
+            check_material: material,
+            finger_offer,
+            slider,
+        })),
+        split,
+    ))
 }
 
-fn slider(isf: Option<Decimal>, options: &[DoseOption], carbs: Decimal, scale: Option<&correction_scale::Scale>,
-          situation: Option<&correction_scale::Situation>, split: Option<&SplitChip>) -> Option<Slider> {
+fn slider(
+    isf: Option<Decimal>,
+    options: &[DoseOption],
+    carbs: Decimal,
+    scale: Option<&correction_scale::Scale>,
+    situation: Option<&correction_scale::Situation>,
+    split: Option<&SplitChip>,
+) -> Option<Slider> {
     let find = |variant: &str| options.iter().find(|o| o.variant == variant);
     let base = find(SPLIT_VARIANT).or_else(|| find("normal"))?;
     let normal = base.full_units.unwrap_or(base.units);
@@ -568,7 +771,11 @@ fn on_board(form: &Form, dose: &Dose) -> Option<OnBoardView> {
     if let Some(view) = dose.view() {
         return view.help.on_board.clone();
     }
-    form.inputs.snapshot.as_ref().and_then(|snapshot| dose_help(snapshot, json!({"carbs": "0"})).ok()).and_then(|result| result.on_board)
+    form.inputs
+        .snapshot
+        .as_ref()
+        .and_then(|snapshot| dose_help(snapshot, json!({"carbs": "0"})).ok())
+        .and_then(|result| result.on_board)
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -597,9 +804,14 @@ pub fn preview(inputs: &Inputs) -> Res<Preview> {
     let form = Form::new(inputs)?;
     let assignment = assignment(&form);
     // The day type is asked once, with the day's first meal; later it is changed in "Verlauf".
-    let first_meal = !inputs.treatments.iter().any(|item| item.carbs > Decimal::ZERO);
-    let day_type_visible = form.mode == "meal" && inputs.day_type.is_some()
-        && form.before_breakfast_end() && first_meal;
+    let first_meal = !inputs
+        .treatments
+        .iter()
+        .any(|item| item.carbs > Decimal::ZERO);
+    let day_type_visible = form.mode == "meal"
+        && inputs.day_type.is_some()
+        && form.before_breakfast_end()
+        && first_meal;
     let split = split_chip(&form, assignment.as_ref());
     let (dose, split) = dose(&form, assignment.as_ref(), split)?;
     let has_carbs = form.carbs.is_some_and(|c| c > Decimal::ZERO);
@@ -607,9 +819,16 @@ pub fn preview(inputs: &Inputs) -> Res<Preview> {
         day: inputs.day.clone(),
         assignment: assignment.as_ref().map(Assignment::view),
         basal_units: basal_units(&form),
-        day_type: day_type_visible.then(|| DayTypeView { value: inputs.day_type, source: inputs.day_type_source.clone() }),
+        day_type: day_type_visible.then(|| DayTypeView {
+            value: inputs.day_type,
+            source: inputs.day_type_source.clone(),
+        }),
         split,
-        place: if form.mode == "meal" && has_carbs { inputs.place.clone() } else { Value::Null },
+        place: if form.mode == "meal" && has_carbs {
+            inputs.place.clone()
+        } else {
+            Value::Null
+        },
         on_board: on_board(&form, &dose),
         dose,
     })
@@ -617,17 +836,23 @@ pub fn preview(inputs: &Inputs) -> Res<Preview> {
 
 /// The tapped option still offers exactly the dose that was shown and is being saved.
 fn same_dose(dose: Option<&DoseView>, payload: &Value, insulin: Decimal) -> bool {
-    let Some(shown) = payload.get("dose_shown").filter(|s| s.is_object()) else { return false };
+    let Some(shown) = payload.get("dose_shown").filter(|s| s.is_object()) else {
+        return false;
+    };
     let variant = payload.get("dose_variant").and_then(Value::as_str);
     let option = dose.and_then(|view| view.options.iter().find(|o| Some(o.variant) == variant));
-    let Some(option) = option.filter(|o| o.savable) else { return false };
+    let Some(option) = option.filter(|o| o.savable) else {
+        return false;
+    };
     let shown_value = |key: &str| shown.get(key).filter(|v| !v.is_null()).map(decimal_of);
     let same = |a: Option<Decimal>, b: Option<Option<Decimal>>| match (a, b) {
         (None, None) => true,
         (Some(a), Some(b)) => b == Some(a),
         _ => false,
     };
-    same(Some(option.units), shown_value("units")) && option.units == insulin && same(option.later_units, shown_value("later_units"))
+    same(Some(option.units), shown_value("units"))
+        && option.units == insulin
+        && same(option.later_units, shown_value("later_units"))
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -647,7 +872,13 @@ pub struct CloseWindow {
 #[derive(Clone, Debug, Serialize)]
 #[serde(untagged)]
 pub enum SavePlan {
-    Finger { carbs: Decimal, insulin: Decimal, finger_mgdl: Option<Decimal>, kind: &'static str, day: String },
+    Finger {
+        carbs: Decimal,
+        insulin: Decimal,
+        finger_mgdl: Option<Decimal>,
+        kind: &'static str,
+        day: String,
+    },
     Entry(Box<EntryPlan>),
 }
 
@@ -681,38 +912,94 @@ pub fn save_plan(inputs: &Inputs) -> Res<SavePlan> {
         return Err(invalid(t("Basal wird über die Basal-Eingabe gespeichert")));
     }
     let out_of_range = || invalid(t("KH oder Insulin außerhalb des erlaubten Bereichs"));
-    let carbs = if mode == "meal" { form.carbs.ok_or_else(out_of_range)? } else { Decimal::ZERO };
-    let insulin = if mode == "meal" { amount(payload.get("insulin")).map_err(|_| out_of_range())?.unwrap_or_default() } else { Decimal::ZERO };
+    let carbs = if mode == "meal" {
+        form.carbs.ok_or_else(out_of_range)?
+    } else {
+        Decimal::ZERO
+    };
+    let insulin = if mode == "meal" {
+        amount(payload.get("insulin"))
+            .map_err(|_| out_of_range())?
+            .unwrap_or_default()
+    } else {
+        Decimal::ZERO
+    };
     let finger = form.finger;
     if mode == "meal" && carbs <= Decimal::ZERO && insulin <= Decimal::ZERO && finger.is_none() {
-        return Err(invalid(t("Bitte Kohlenhydrate, Insulin oder beides eintragen.")));
+        return Err(invalid(t(
+            "Bitte Kohlenhydrate, Insulin oder beides eintragen.",
+        )));
     }
     let at = inputs.at.ok_or_else(|| invalid(t("Zeit fehlt")))?;
     if finger.is_some() && carbs <= Decimal::ZERO && insulin <= Decimal::ZERO {
-        return Ok(SavePlan::Finger { carbs, insulin, finger_mgdl: finger, kind: "finger",
-                                     day: local_zone(&inputs.settings.timezone).local(&at).date().to_string() });
+        return Ok(SavePlan::Finger {
+            carbs,
+            insulin,
+            finger_mgdl: finger,
+            kind: "finger",
+            day: local_zone(&inputs.settings.timezone)
+                .local(&at)
+                .date()
+                .to_string(),
+        });
     }
     let assignment = assignment(&form);
-    let basal = if payload.get("with_basal").is_some_and(crate::wire::truthy) { basal_units(&form) } else { Decimal::ZERO };
-    let (sport_drop, sport_minutes) = if mode == "exercise" { (sport_drop(payload)?, sport_minutes(payload)?) } else { (None, None) };
+    let basal = if payload.get("with_basal").is_some_and(crate::wire::truthy) {
+        basal_units(&form)
+    } else {
+        Decimal::ZERO
+    };
+    let (sport_drop, sport_minutes) = if mode == "exercise" {
+        (sport_drop(payload)?, sport_minutes(payload)?)
+    } else {
+        (None, None)
+    };
     // A session's own drop is stored only where it differs from its kind's setting.
-    let kind_drop = payload.get("sport_kind").and_then(Value::as_str)
-        .and_then(|kind| inputs.settings.sport_effects_mgdl.get(kind)).and_then(decimal_of).unwrap_or_default();
+    let kind_drop = payload
+        .get("sport_kind")
+        .and_then(Value::as_str)
+        .and_then(|kind| inputs.settings.sport_effects_mgdl.get(kind))
+        .and_then(decimal_of)
+        .unwrap_or_default();
     let sport_drop = sport_drop.filter(|drop| *drop != kind_drop);
-    let split = if carbs > Decimal::ZERO { split_chip(&form, assignment.as_ref()) } else { None };
-    let tapped = payload.get("dose_check").is_some_and(|v| !v.is_null() && v != &json!(""));
+    let split = if carbs > Decimal::ZERO {
+        split_chip(&form, assignment.as_ref())
+    } else {
+        None
+    };
+    let tapped = payload
+        .get("dose_check")
+        .is_some_and(|v| !v.is_null() && v != &json!(""));
     let split_active = split.as_ref().is_some_and(|chip| chip.active);
-    let (dose, split) = if tapped || split_active { dose(&form, assignment.as_ref(), split)? } else { (Dose::Message { message: String::new() }, split) };
+    let (dose, split) = if tapped || split_active {
+        dose(&form, assignment.as_ref(), split)?
+    } else {
+        (
+            Dose::Message {
+                message: String::new(),
+            },
+            split,
+        )
+    };
     let view = dose.view();
     let mut split_units = None;
     if split.as_ref().is_some_and(|chip| chip.active) && form.is_today() {
         // The second part completes the chosen suggestion (normal unless another was tapped).
         let by = |variant: &str| view.and_then(|v| v.options.iter().find(|o| o.variant == variant));
-        let option = payload.get("dose_variant").and_then(Value::as_str).and_then(by).or_else(|| by("normal")).or_else(|| by("carbs"));
-        match payload.get("dose_total_units").filter(|v| !v.is_null() && **v != json!("")) {
+        let option = payload
+            .get("dose_variant")
+            .and_then(Value::as_str)
+            .and_then(by)
+            .or_else(|| by("normal"))
+            .or_else(|| by("carbs"));
+        match payload
+            .get("dose_total_units")
+            .filter(|v| !v.is_null() && **v != json!(""))
+        {
             Some(total) => {
                 // A dose chosen on the slider: its total, of which the saved insulin is the first part.
-                let total = decimal_of(total).filter(|t| Decimal::ZERO <= *t && *t <= MAX_UNITS)
+                let total = decimal_of(total)
+                    .filter(|t| Decimal::ZERO <= *t && *t <= MAX_UNITS)
                     .ok_or_else(|| invalid(t("Gesamtdosis muss zwischen 0 und 100 IE liegen")))?;
                 split_units = Some(total - insulin).filter(|later| *later > Decimal::ZERO);
             }
@@ -723,20 +1010,51 @@ pub fn save_plan(inputs: &Inputs) -> Res<SavePlan> {
             }
         }
     }
-    let kind = if mode == "exercise" { "exercise" }
-        else if carbs > Decimal::ZERO { if assignment.as_ref().is_some_and(|a| a.snack) { "snack" } else { "meal" } }
-        else { "correction" };
-    let calculated = if carbs > Decimal::ZERO { fpe_surcharge(&form) } else { None };
-    let close = assignment.as_ref().and_then(|a| a.close.as_ref()).filter(|c| carbs > Decimal::ZERO && c.active);
+    let kind = if mode == "exercise" {
+        "exercise"
+    } else if carbs > Decimal::ZERO {
+        if assignment.as_ref().is_some_and(|a| a.snack) {
+            "snack"
+        } else {
+            "meal"
+        }
+    } else {
+        "correction"
+    };
+    let calculated = if carbs > Decimal::ZERO {
+        fpe_surcharge(&form)
+    } else {
+        None
+    };
+    let close = assignment
+        .as_ref()
+        .and_then(|a| a.close.as_ref())
+        .filter(|c| carbs > Decimal::ZERO && c.active);
     Ok(SavePlan::Entry(Box::new(EntryPlan {
-        carbs, insulin, finger_mgdl: finger, kind, at: iso(&at),
+        carbs,
+        insulin,
+        finger_mgdl: finger,
+        kind,
+        at: iso(&at),
         main_meal: assignment.as_ref().is_some_and(|a| !a.snack),
-        basal_units: basal, sport_drop, sport_minutes,
+        basal_units: basal,
+        sport_drop,
+        sport_minutes,
         split_units: split_units.filter(|_| kind == "meal"),
         split_delay_minutes: split.as_ref().map(|chip| chip.delay_minutes),
-        fpe_surcharge: calculated.map(|c| SurchargeMark { mgdl: c.mgdl, minutes: c.minutes }),
-        close: close.map(|c| CloseWindow { meal_id: c.meal_id.clone(), start: iso(&c.start), end: iso(&c.end) }),
-        tapped, same_dose: tapped && same_dose(view, payload, insulin),
-        check_material: view.map(|v| v.check_material.clone()).unwrap_or(Value::Null),
+        fpe_surcharge: calculated.map(|c| SurchargeMark {
+            mgdl: c.mgdl,
+            minutes: c.minutes,
+        }),
+        close: close.map(|c| CloseWindow {
+            meal_id: c.meal_id.clone(),
+            start: iso(&c.start),
+            end: iso(&c.end),
+        }),
+        tapped,
+        same_dose: tapped && same_dose(view, payload, insulin),
+        check_material: view
+            .map(|v| v.check_material.clone())
+            .unwrap_or(Value::Null),
     })))
 }

@@ -1,6 +1,6 @@
 # Calculations
 
-The UI shows results, inputs and blocking reasons. Formulas, intermediate steps and model assumptions are described here. The implementation is authoritative: `app/dosing.py`, `app/calculation.py`, `app/forecast.py` and the use cases in `app/services/` (day, recommendation, analysis).
+The UI shows results, inputs and blocking reasons. Formulas, intermediate steps and model assumptions are described here. The implementation is authoritative: the Rust core in `core/diabetes-core/src/` (one module per topic, see core/README.md); `app/services/` gathers the data for it.
 
 German terms in quotes are the labels the German UI shows; KH = carbs, KE = carb unit, IE = insulin unit, KF = correction factor, BZ/BG = blood glucose.
 

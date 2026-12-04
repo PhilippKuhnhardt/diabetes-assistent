@@ -1,0 +1,510 @@
+/* Shared pieces several components use (chips, hints, section heads, switches, tables, badges).
+   A style used by one component belongs in that component's CSS Module. */
+.page-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+button:not(.tab):not(.primary) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 9px 13px;
+  font-weight: 600;
+}
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 18px;
+}
+.section-head h2 {
+  margin: 0;
+}
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sport-kind {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.sport-kind:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.entry-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.entry-switch:has(> :nth-child(3)) {
+  grid-template-columns: 1.4fr 1fr 1fr;
+}
+.entry-switch button.entry-mode {
+  min-height: 44px;
+  padding: 9px 10px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.entry-switch button.entry-mode[aria-pressed="true"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--on-accent);
+}
+.entry-day-type {
+  margin: 0 0 16px;
+}
+.entry-switch {
+  margin-bottom: 14px;
+}
+.entry-day-type .entry-switch {
+  margin-bottom: 0;
+}
+.entry-day-type .hint {
+  margin: 6px 0 0;
+}
+.banner-action {
+  margin-left: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.banner {
+  background: var(--amber-light);
+  color: light-dark(#69410a, #e6b785);
+  border: 1px solid light-dark(#f3dfa9, #3f330f);
+  padding: 12px 15px;
+  border-radius: 9px;
+  margin: 0 0 23px;
+  font-size: 13px;
+}
+.factor {
+  text-align: right;
+}
+.factor span,
+.factor small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.factor strong {
+  display: block;
+  color: var(--green-dark);
+  font-size: 27px;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+}
+.empty strong {
+  color: var(--ink);
+}
+.factor.unavailable strong {
+  color: var(--muted);
+}
+.card-number small {
+  color: var(--muted);
+}
+.card-group-head small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.analysis-table td small {
+  color: var(--muted);
+}
+.factor strong small {
+  display: inline;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sport-kind header small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.factor.unavailable small {
+  max-width: 210px;
+}
+/* :not(.primary) gives the weight of the button default in base.css, which this later rule then overrides. */
+button.delete-treatment:not(.primary) {
+  color: light-dark(#9b3c33, #f1897c);
+  font-size: 12px;
+  padding: 7px 9px;
+}
+.empty {
+  border: 1px dashed light-dark(#bdcdc2, #3e4b42);
+  color: var(--muted);
+  border-radius: 13px;
+  padding: 36px;
+  text-align: center;
+  font-size: 14px;
+}
+@media (max-width: 650px) {
+  .page-head {
+    display: block;
+  }
+  .factor {
+    text-align: left;
+    margin-top: 15px;
+  }
+  .factor.unavailable small {
+    max-width: none;
+  }
+}
+.analysis-table {
+  min-width: 900px;
+}
+.analysis-table td {
+  vertical-align: middle;
+}
+.analysis-table td b {
+  font-weight: 650;
+}
+.analysis-table .quiet {
+  font-size: 11px;
+  padding: 6px 9px;
+}
+.outlier-badge {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--amber-light);
+  color: var(--amber);
+  font-size: 11px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.form-actions {
+  display: flex;
+  gap: 8px;
+}
+.form-actions .primary {
+  flex: 1;
+}
+.meter i {
+  width: 14px;
+  height: 5px;
+  border-radius: 3px;
+  background: light-dark(#d6ddd9, #353937);
+}
+.card-number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--ink);
+}
+.card-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+.card-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.card-group-head:not(:first-child) {
+  margin-top: 6px;
+}
+
+.ui-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  vertical-align: middle;
+}
+.window-chart {
+  background: light-dark(#111614, #ecf4f1);
+  border-radius: 0 0 12px 12px;
+  padding: 4px 6px 6px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.window-chart .is-dragging,
+.window-chart.is-dragging {
+  cursor: ew-resize;
+}
+@media (max-width: 650px) {
+  .window-chart {
+    padding: 2px 0 4px;
+  }
+}
+
+/* Compact entry: chips for time, sport and note; tappable dose suggestions; one save button. */
+.entry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 14px;
+}
+.entry-chips[hidden] {
+  display: none;
+}
+.entry-chips button.chip,
+.entry-chips label.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 0;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.entry-chips button.chip:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+label.chip span {
+  color: inherit;
+  font-weight: inherit;
+}
+label.chip input {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.entry-chips label.chip:has(input:checked) {
+  background: var(--amber-light);
+  border-color: light-dark(#e0c27a, #5c4608);
+  color: var(--amber);
+}
+.entry-chips button.chip[aria-pressed="true"] {
+  background: var(--amber-light);
+  border-color: light-dark(#e0c27a, #5c4608);
+  color: var(--amber);
+}
+.entry-switch button.entry-mode {
+  min-height: 38px;
+}
+.help-result:not(:empty) {
+  margin: 0 0 14px;
+  padding: 11px;
+  border: 1px solid light-dark(#bddac6, #334539);
+  border-radius: 10px;
+  background: light-dark(#f9fdf9, #1f211f);
+  font-size: 12px;
+}
+.help-result[aria-busy="true"] {
+  opacity: 0.65;
+}
+.help-result .hint {
+  margin: 9px 0 0;
+}
+.review-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.review-summary:empty {
+  display: none;
+}
+.outlier-badge.certainty-unsure {
+  background: light-dark(#fdecea, #2f2625);
+  color: light-dark(#a8322a, #fa7d6f);
+}
+.outlier-badge.certainty-weighed {
+  background: var(--green-light);
+  color: var(--green);
+}
+
+/* Meal factors: one icon each, drawn in the current text colour. */
+.factor-icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  background: currentColor;
+  vertical-align: -2px;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+.factor-alcohol {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2h10l-.6 6.5a4.4 4.4 0 0 1-8.8 0z'/%3E%3Cpath d='M7.4 7h9.2' /%3E%3Cpath d='M12 13v8M8 21h8'/%3E%3C/svg%3E");
+}
+.factor-fat_protein {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5a8 6 0 0 1 16 0z'/%3E%3Cpath d='M3 14.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0 3-1.2 4.5 0 3 1.2 4.5 0'/%3E%3Cpath d='M4.5 18h15a0 0 0 0 1 0 0 2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 18z'/%3E%3C/svg%3E");
+}
+.factor-fast {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13' r='8'/%3E%3Cpath d='M12 9v4l2.5 2.5'/%3E%3Cpath d='M10 2h4'/%3E%3Cpath d='M12 2v3'/%3E%3C/svg%3E");
+}
+
+/* "Tag durchgehen" as the day's cockpit: day type, check list, exclusion on each meal. */
+.review-day-type {
+  margin: 0 0 12px;
+}
+.review-day-type .entry-switch {
+  margin-bottom: 4px;
+  max-width: 360px;
+}
+.review-day-type .hint {
+  margin: 0;
+}
+.place-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.place-badge::before {
+  content: "⌖ ";
+}
+
+/* Carbs input with the meal factors beside it. */
+.entry-carbs-row {
+  display: flex;
+  align-items: flex-end;
+  margin-bottom: 10px;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.agent-chip::before {
+  content: "✦ ";
+}
+.carb-pick .entry-chips {
+  margin-left: auto;
+  gap: 6px;
+}
+.ui-icon {
+  width: 19px;
+  height: 19px;
+}
+/* The carbs to take over: big number, slider over the agent's range with low, estimate and high as stops. */
+.carb-pick {
+  padding: 10px 14px 4px;
+  border: 1px solid light-dark(#cfe3d6, #2e3a33);
+  border-radius: 13px;
+  background: light-dark(#eef5f0, #242825);
+}
+@media (max-width: 650px) {
+  .analysis-table {
+    display: block;
+    min-width: 0;
+  }
+  .analysis-table thead {
+    display: none;
+  }
+  .analysis-table tbody {
+    display: block;
+  }
+  .analysis-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--surface);
+  }
+  .analysis-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    font-size: 13px;
+  }
+  .analysis-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 650;
+  }
+  .analysis-table td:not([data-label]) {
+    align-self: end;
+    justify-self: end;
+  }
+  .analysis-table td[colspan] {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  .analysis-table td:empty {
+    display: none;
+  }
+  .analysis-table td:first-child > small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+@media (max-width: 950px) {
+  #settings-view[data-page] [data-settings-page]:not(.is-current) {
+    display: none;
+  }
+  #settings-view[data-page] .page-head {
+    display: none;
+  }
+}
+.history-meal-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.history-meal-title time {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.window-chart {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.sport-kind {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.sport-kind:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.sport-kind header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,355 @@
+.dose-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.dose-heading {
+  color: var(--green-dark);
+  font-weight: 750;
+}
+.dose-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+:global(.help-result) .dose-option {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: center;
+  font-weight: 600;
+}
+.dose-option .dose-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+}
+.dose-option strong {
+  color: var(--green-dark);
+  font-size: 21px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.ds-pill small {
+  font-size: 11px;
+  font-weight: 650;
+  margin-left: 3px;
+  opacity: 0.8;
+}
+.ds-zero small {
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.dose-option strong small {
+  font-size: 12px;
+  font-weight: 650;
+}
+.dose-option .dose-expected {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+:global(.help-result) .dose-option[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-light);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+/* Dose slider: dose, where glucose likely ends, recommendation. */
+.ds {
+  margin-top: 8px;
+}
+.ds-read {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 0 12px;
+}
+.ds-dose strong {
+  display: block;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--green-dark);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+.ds-dose strong small {
+  font-size: 16px;
+  margin-left: 3px;
+}
+.ds-split {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.ds-land {
+  text-align: right;
+}
+.ds-land span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 650;
+  margin-bottom: 3px;
+}
+.ds-pill {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-weight: 750;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.ds-land .ds-iqr {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.ds-pill.is-ok {
+  background: light-dark(#dff0e6, #252f29);
+  color: light-dark(#14603f, #85cca5);
+}
+.ds-pill.is-high {
+  background: light-dark(#fbefd5, #2f2819);
+  color: light-dark(#8a5a00, #cc9952);
+}
+.ds-pill.is-low {
+  background: light-dark(#f8dddd, #3c2d2d);
+  color: light-dark(#a12f2f, #fd837b);
+}
+.ds-cor {
+  margin: 0 0 6px;
+}
+.ds-cor-axis {
+  position: relative;
+  height: 28px;
+  border-radius: 7px;
+  background: light-dark(#f0f2f1, #272827);
+  overflow: hidden;
+}
+.ds-cor-low,
+.ds-cor-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.ds-cor-low {
+  left: 0;
+  background: light-dark(#f7e1e1, #382c2c);
+}
+.ds-cor-zone {
+  background: light-dark(#dcefe3, #26312a);
+}
+.ds-cor-w {
+  position: absolute;
+  top: 13px;
+  height: 2px;
+  background: light-dark(#7a8a83, #778780);
+}
+.ds-cor-iqr {
+  position: absolute;
+  top: 7px;
+  height: 14px;
+  border-radius: 7px;
+  background: light-dark(#3c7f5d, #67aa86);
+  opacity: 0.85;
+}
+.ds-cor-med {
+  position: absolute;
+  top: 4px;
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: light-dark(#123d2a, #bcead1);
+  transform: translateX(-50%);
+}
+.ds-cor-scale {
+  position: relative;
+  height: 14px;
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ds-cor-scale span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.ds-rail {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ds-slide {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding-top: 28px;
+}
+:global(.help-result) button.ds-zero {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 44px;
+  min-height: 44px;
+  margin: 0 0 -4px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1;
+}
+:global(.help-result) button.ds-zero[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--green-light);
+  color: var(--green-dark);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.ds-flag {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.ds-flag b {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 750;
+  color: light-dark(#2f6fb0, #60a0e5);
+  background: light-dark(#e6effa, #262b31);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+.ds-stem {
+  position: absolute;
+  top: 20px;
+  width: 2px;
+  height: 10px;
+  background: light-dark(#2f6fb0, #60a0e5);
+  transform: translateX(-50%);
+}
+.ds-rail.is-zero .ds-range,
+.ds-rail.is-zero .ds-flag,
+.ds-rail.is-zero .ds-stem {
+  opacity: 0.35;
+}
+:global(.help-result) input.ds-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 36px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ds-range::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ds-track, light-dark(#e3e7e5, #2e3130));
+}
+.ds-range::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ds-track, light-dark(#e3e7e5, #2e3130));
+}
+.ds-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--green-dark);
+  box-shadow: 0 2px 6px light-dark(rgba(0, 0, 0, 0.22), #00000065);
+}
+.ds-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--green-dark);
+  box-shadow: 0 2px 6px light-dark(rgba(0, 0, 0, 0.22), #00000065);
+}
+.ds-ends {
+  display: flex;
+  padding-left: 52px;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+:global(.help-result) .dose-option.is-suggested:not([aria-pressed="true"]):not(.is-changed) {
+  border-color: light-dark(#2f6fb0, #60a0e5);
+  background: light-dark(#eaf2fb, #24282d);
+  box-shadow: inset 0 0 0 1px light-dark(#2f6fb0, #60a0e5);
+}
+:global(.help-result) .dose-option.is-changed {
+  border-color: light-dark(#c27a00, #ac6c07);
+  background: light-dark(#fff6e0, #292417);
+  box-shadow: inset 0 0 0 1px light-dark(#c27a00, #ac6c07);
+  animation: dose-changed 1.2s ease-out;
+}
+.dose-option .dose-was {
+  color: light-dark(#8a5600, #d29956);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dose-changed {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: light-dark(#fff6e0, #292417);
+  color: light-dark(#6b4300, #e4b57d);
+  font-size: 13px;
+  font-weight: 650;
+}
+.dose-changed :global(.ui-icon) {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(.help-result) .dose-option.is-changed {
+    animation: none;
+  }
+}
+.dose-factor {
+  margin: 9px 0 0;
+  color: var(--ink);
+}
+@keyframes dose-changed {
+  0% {
+    background: light-dark(#ffd98a, #453304);
+  }
+  100% {
+    background: light-dark(#fff6e0, #292417);
+  }
+}

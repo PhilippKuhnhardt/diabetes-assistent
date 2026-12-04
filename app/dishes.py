@@ -6,6 +6,7 @@ its main meals against the usual factor of that meal kind at the time (`ratio`; 
 needed 20 % more insulin than usual, so it behaved like 20 % more carbs).
 
 Names, categories and descriptions are checked here; the outcome rules live in the core."""
+
 from __future__ import annotations
 
 from app import core
@@ -33,7 +34,7 @@ def validate_description(value) -> str:
     return str(value or "").strip()[:DESCRIPTION_MAX]
 
 
-def typical_carbs(carbs: list[float]) -> int | None:
+def typical_carbs(carbs: list[float | None]) -> int | None:
     """Carbs a new entry of the dish starts with: the median of its last entries (oldest first)."""
     return core.call("dishes.typical_carbs", carbs=[float(value) if value is not None else None for value in carbs])
 

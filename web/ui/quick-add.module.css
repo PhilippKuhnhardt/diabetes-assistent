@@ -1,0 +1,83 @@
+.quick-add {
+  padding: 8px 18px 18px;
+}
+.quick-add-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  position: relative;
+  padding-top: 12px;
+  margin-bottom: 14px;
+}
+.quick-add-head h2 {
+  margin: 0;
+}
+.quick-add-head button:global(.quiet) {
+  font-size: 22px;
+  line-height: 1;
+  padding: 3px 10px;
+}
+.grab {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.choices button.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 72px;
+  padding: 13px 14px;
+  border-radius: 13px;
+  text-align: left;
+}
+.choices button.choice b {
+  font-size: 15px;
+}
+.choices button.choice small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.choices button.choice.main {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--on-accent);
+  grid-column: auto;
+  min-height: 96px;
+}
+.choices button.choice.main b {
+  font-size: 18px;
+}
+.choices button.choice.main small {
+  color: light-dark(#e4f1e9, #252d28);
+}
+.choices button.choice:hover {
+  border-color: var(--green);
+}
+.choices button.choice.main:hover {
+  background: var(--green-dark);
+}
+@media (max-width: 650px) {
+  .grab {
+    display: block;
+  }
+}
+
+/* "+" is a 2 × 2 grid of four tiles; Essen keeps its green. */
+.choices button.choice {
+  min-height: 96px;
+}

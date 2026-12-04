@@ -3,18 +3,27 @@
 Each migration runs once, in order; PRAGMA user_version stores how many have run.
 New tables or columns are appended as a new migration, never by editing an old one.
 """
+
 from __future__ import annotations
 
 import json
 import os
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
 DB_PATH = Path(os.environ.get("APP_DB", "data/app.sqlite3"))
+
+
+def inserted_id(cursor: sqlite3.Cursor) -> int:
+    """The row id an INSERT created (sqlite3 types lastrowid as optional; after an INSERT it is set)."""
+    row_id = cursor.lastrowid
+    if row_id is None:
+        raise sqlite3.OperationalError("INSERT created no row")
+    return row_id
 
 
 # Database files this process already switched to WAL. The mode is stored in the file, so later
@@ -23,7 +32,7 @@ _prepared: set[Path] = set()
 
 
 @contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
+def connect() -> Generator[sqlite3.Connection]:
     path = DB_PATH
     if path not in _prepared:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -234,8 +243,10 @@ def _places_without_positions(db: sqlite3.Connection) -> None:
     fallback for positions in no spot, and entries no longer keep their position. A place named
     Auswärts becomes that fallback."""
     db.execute("ALTER TABLE places ADD COLUMN fallback INTEGER NOT NULL DEFAULT 0")
-    db.execute("UPDATE places SET fallback=1 WHERE id=(SELECT id FROM places WHERE name='Auswärts' COLLATE NOCASE "
-               "ORDER BY id LIMIT 1)")
+    db.execute(
+        "UPDATE places SET fallback=1 WHERE id=(SELECT id FROM places WHERE name='Auswärts' COLLATE NOCASE "
+        "ORDER BY id LIMIT 1)"
+    )
     db.execute("UPDATE entry_locations SET lat=NULL,lon=NULL,accuracy_m=NULL")
     db.execute("DELETE FROM entry_locations WHERE place_id IS NULL")
 
@@ -270,9 +281,11 @@ def _prior_insulin_percentile(db: sqlite3.Connection) -> None:
     except ArithmeticError:
         return
     payload["auto_percentile"] = "35"
-    now = datetime.now(timezone.utc).isoformat()
-    db.execute("INSERT INTO settings_versions(created_at,effective_at,payload) VALUES(?,?,?)",
-               (now, now, json.dumps(payload, ensure_ascii=False, separators=(",", ":"))))
+    now = datetime.now(UTC).isoformat()
+    db.execute(
+        "INSERT INTO settings_versions(created_at,effective_at,payload) VALUES(?,?,?)",
+        (now, now, json.dumps(payload, ensure_ascii=False, separators=(",", ":"))),
+    )
 
 
 def _dishes(db: sqlite3.Connection) -> None:
@@ -353,9 +366,11 @@ def _split_min_units(db: sqlite3.Connection) -> None:
     except ArithmeticError:
         return
     payload["split_min_units"] = "6.5"
-    now = datetime.now(timezone.utc).isoformat()
-    db.execute("INSERT INTO settings_versions(created_at,effective_at,payload) VALUES(?,?,?)",
-               (now, now, json.dumps(payload, ensure_ascii=False, separators=(",", ":"))))
+    now = datetime.now(UTC).isoformat()
+    db.execute(
+        "INSERT INTO settings_versions(created_at,effective_at,payload) VALUES(?,?,?)",
+        (now, now, json.dumps(payload, ensure_ascii=False, separators=(",", ":"))),
+    )
 
 
 def _drop_day_effects(db: sqlite3.Connection) -> None:
@@ -364,7 +379,7 @@ def _drop_day_effects(db: sqlite3.Connection) -> None:
 
 
 def _window_checks(db: sqlite3.Connection) -> None:
-    """"Passt" in Verlauf: The user checked a meal's counted window. The window it was
+    """ "Passt" in Verlauf: The user checked a meal's counted window. The window it was
     checked for is kept, so the check lapses by itself once the window changes."""
     db.execute("""CREATE TABLE IF NOT EXISTS window_checks (
         meal_id TEXT PRIMARY KEY,
@@ -388,14 +403,30 @@ def _drop_entry_checks(db: sqlite3.Connection) -> None:
     db.execute("DROP TABLE IF EXISTS entry_checks")
 
 
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_base_schema, _day_results, _summary_results,
-                                                          _notifications, _notification_priority, _places,
-                                                          _inbox_seen, _sport_sessions, _places_without_positions,
-                                                          _place_factor, _timezone_periods, _prior_insulin_percentile,
-                                                          _dishes, _agent, _browser_sessions, _split_min_units,
-                                                          _sport_session_minutes, _notification_pause, _window_checks,
-                                                          _drop_day_effects, _entry_checks,
-                                                          _drop_entry_checks]
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
+    _base_schema,
+    _day_results,
+    _summary_results,
+    _notifications,
+    _notification_priority,
+    _places,
+    _inbox_seen,
+    _sport_sessions,
+    _places_without_positions,
+    _place_factor,
+    _timezone_periods,
+    _prior_insulin_percentile,
+    _dishes,
+    _agent,
+    _browser_sessions,
+    _split_min_units,
+    _sport_session_minutes,
+    _notification_pause,
+    _window_checks,
+    _drop_day_effects,
+    _entry_checks,
+    _drop_entry_checks,
+]
 
 
 def init() -> None:
@@ -405,4 +436,5 @@ def init() -> None:
             migration(db)
             db.execute(f"PRAGMA user_version={number}")
     from app.store import timezones
+
     timezones.forget()

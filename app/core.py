@@ -1,20 +1,23 @@
 """The one bridge to the calculation core in Rust (core/, imported as app.diabetes_core).
 
-Every calculation rule lives in Rust; the Python modules calculation, episodes, on_board, dosing, split,
-correction_scale, fpe, glucose, glucose_alerts, correction_check, forecast and analysis.stats only keep
-their names and signatures and call `call("module.function", **args)` here. Arguments go out as JSON
-(Decimal and datetime as text) and results come back with the Python types the callers expect:
-core_types.json lists per function and JSON path which values are Decimal, datetime, date or tuple
-(recorded once from the former Python reference; add an entry by hand for a new core function).
+Every calculation rule lives in Rust; the Python modules calculation, episodes, fpe, glucose, glucose_alerts,
+forecast and analysis.stats only keep the names and signatures the server uses and call
+`call("module.function", **args)` here (tests/rules does the same for functions only the tests call).
+Arguments go out as JSON (Decimal and datetime as text) and results come back with the Python types the callers
+expect: core_types.json lists per function and JSON path which values are Decimal, datetime, date or tuple; an
+empty entry keeps the result plain JSON, as the page receives it. tests/test_core_types.py fails when a called
+function has no entry or an entry no caller.
 
 Build the extension with `python3 core/build.py` (it copies the library to app/diabetes_core.abi3.so).
 """
+
 from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 
 from app import diabetes_core
@@ -40,8 +43,9 @@ def encode(value):
     if isinstance(value, timedelta):
         return value.total_seconds()
     if isinstance(value, dict):
-        return {"|".join(map(str, key)) if isinstance(key, tuple) else str(key): encode(item)
-                for key, item in value.items()}
+        return {
+            "|".join(map(str, key)) if isinstance(key, tuple) else str(key): encode(item) for key, item in value.items()
+        }
     if isinstance(value, (list, tuple, set, frozenset)):
         return [encode(item) for item in value]
     if callable(value):
@@ -96,10 +100,16 @@ def context() -> str:
     global _context, _context_json
     from app import i18n, insulin
     from app.store import timezones
+
     current = (i18n.LANGUAGE, insulin.ACTIVE.key, timezones.switches())
     if current != _context:
-        _context_json = json.dumps({"language": current[0], "insulin": current[1],
-                                    "switches": [[at.isoformat(), zone] for at, zone in current[2]]})
+        _context_json = json.dumps(
+            {
+                "language": current[0],
+                "insulin": current[1],
+                "switches": [[at.isoformat(), zone] for at, zone in current[2]],
+            }
+        )
         _context = current
     return _context_json
 
@@ -110,13 +120,20 @@ def call(name: str, **args):
     return _decode(result, "$", TYPES.get(name, {}))
 
 
+@cache
+def defaults() -> dict:
+    """The defaults the core falls back on (calculation settings, glucose limits, warning pauses), as JSON
+    values: the one source for the server's settings defaults. Read without a context, so it works at import."""
+    return json.loads(diabetes_core.call("settings.defaults", "{}", "{}"))
+
+
 def now_or(now: datetime | None) -> datetime:
-    return now if now is not None else datetime.now(timezone.utc)
+    return now if now is not None else datetime.now(UTC)
 
 
 def update_in_place(items: list[dict], updated: list[dict]) -> None:
     """Functions that change their input in place: write the core's result back into the same dicts."""
-    for item, new in zip(items, updated):
+    for item, new in zip(items, updated, strict=True):
         item.update(new)
 
 
@@ -131,8 +148,19 @@ def share_value(surcharge_share, carbs):
     return surcharge_share(grams) if grams.is_finite() and grams > 0 else None
 
 
-def sources(*, treatments, now, settings, carb_factor, surcharge_mgdl, keep_all, sport_overrides,
-            fat_surcharge_mgdl, scale, sport_minutes_overrides) -> dict:
+def sources(
+    *,
+    treatments,
+    now,
+    settings,
+    carb_factor,
+    surcharge_mgdl,
+    keep_all,
+    sport_overrides,
+    fat_surcharge_mgdl,
+    scale,
+    sport_minutes_overrides,
+) -> dict:
     """on_board.sources with its callables as data: the IE/KE per carb entry time and the place factor per
     treatment."""
     carbs = []
@@ -143,7 +171,16 @@ def sources(*, treatments, now, settings, carb_factor, surcharge_mgdl, keep_all,
             continue
         if grams > 0:
             carbs.append([item["at"], carb_factor(item["at"])])
-    return call("on_board.sources", treatments=treatments, now=now, settings=settings, carb_factors=carbs,
-                scales=[scale(item) for item in treatments] if scale else None, surcharge_mgdl=surcharge_mgdl,
-                keep_all=keep_all, sport_overrides=sport_overrides, fat_surcharge_mgdl=fat_surcharge_mgdl,
-                sport_minutes_overrides=sport_minutes_overrides)
+    return call(
+        "on_board.sources",
+        treatments=treatments,
+        now=now,
+        settings=settings,
+        carb_factors=carbs,
+        scales=[scale(item) for item in treatments] if scale else None,
+        surcharge_mgdl=surcharge_mgdl,
+        keep_all=keep_all,
+        sport_overrides=sport_overrides,
+        fat_surcharge_mgdl=fat_surcharge_mgdl,
+        sport_minutes_overrides=sport_minutes_overrides,
+    )

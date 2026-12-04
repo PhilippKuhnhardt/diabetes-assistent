@@ -10,12 +10,12 @@ through the phone) can link the same crate to compute offline. Python in `app/` 
 
 ## What lives here
 
-| Rust module | Python wrapper (names and signatures only) |
+| Rust module | What it decides (and the Python wrapper the server calls, if any) |
 | --- | --- |
 | `calculation` | `app/calculation.py`: meal window, pre-bolus, endpoint, meal factor |
 | `episodes` | `app/episodes.py`: normalizing Nightscout records, snack grouping, meals of a day |
-| `on_board` | `app/on_board.py`: "Wirkt noch" (insulin, stomach, surcharge, sport) |
-| `dosing` | `app/dosing.py`: dose options |
+| `on_board` | "Wirkt noch" (insulin, stomach, surcharge, sport); read through `services.dose_help` and the day |
+| `dosing` | dose options; read through `services.dose_help` and `entry` |
 | `split`, `correction_scale`, `fpe` | split bolus, correction scale and dose slider, fat/protein surcharge |
 | `glucose`, `glucose_alerts`, `correction_check` | CGM status and trend, early warnings, "BZ prüfen" |
 | `forecast`, `stats` | Automatik incl. place factor, backtest, tuning, trade-offs |
@@ -34,7 +34,7 @@ The day payload and the analysis page take a whole snapshot each (`day_view.day_
 `summary.summary_snapshot`): Python reads the store, the core computes the page. Coarse calls matter, since a
 call per reading would cost more in JSON than it saves.
 
-Every rule now lives here; Python keeps only adapters that read the store and Nightscout, call the core and
+Every rule now lives here, with the reasons and analyses behind its numbers in the module docs; Python keeps only adapters that read the store and Nightscout, call the core and
 write the result (storage, Nightscout sync, the places catalogue, the meal agent, push sending and texts stay
 outside).
 
@@ -64,6 +64,19 @@ stdin/stdout (a line's `context` holds until another line brings one):
 ```
 python3 core/build.py              # cargo build -p diabetes-core-py, copies it to app/diabetes_core.abi3.so
 ```
+
+The Rust version is pinned in `rust-toolchain.toml` at the repository root (rustup installs it on the
+first build); the Dockerfile's `rust:` image tag names the same version, so change both together.
+
+## Formatting and lints
+
+```
+cargo fmt --manifest-path core/Cargo.toml --all
+cargo clippy --manifest-path core/Cargo.toml --workspace --all-targets -- -D warnings
+```
+
+CI fails on unformatted code and on any clippy warning. The crates share edition, version and lints
+through `[workspace.package]` and `[workspace.lints]` in `core/Cargo.toml`.
 
 The Dockerfile builds it in a Rust stage. `app/core_types.json` tells `app/core.py` which result paths
 are Decimal, datetime, date, int, float or tuple; a new core function gets its entry there by hand.

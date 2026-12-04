@@ -1,8 +1,9 @@
 """Stored analysis results. A result is valid only for the input fingerprint it was computed from."""
+
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.store.db import connect
 
@@ -19,13 +20,20 @@ def save_day_result(day: str, fingerprint: str, payload: dict) -> None:
             "INSERT INTO day_results(day,fingerprint,payload,computed_at) VALUES(?,?,?,?) "
             "ON CONFLICT(day) DO UPDATE SET fingerprint=excluded.fingerprint,payload=excluded.payload,"
             "computed_at=excluded.computed_at",
-            (day, fingerprint, json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-             datetime.now(timezone.utc).isoformat()))
+            (
+                day,
+                fingerprint,
+                json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                datetime.now(UTC).isoformat(),
+            ),
+        )
 
 
 def summary_result(key: str, fingerprint: str) -> dict | None:
     with connect() as db:
-        row = db.execute("SELECT payload FROM summary_results WHERE key=? AND fingerprint=?", (key, fingerprint)).fetchone()
+        row = db.execute(
+            "SELECT payload FROM summary_results WHERE key=? AND fingerprint=?", (key, fingerprint)
+        ).fetchone()
     return json.loads(row["payload"]) if row else None
 
 
@@ -35,8 +43,13 @@ def save_summary_result(key: str, fingerprint: str, payload: dict) -> None:
             "INSERT INTO summary_results(key,fingerprint,payload,computed_at) VALUES(?,?,?,?) "
             "ON CONFLICT(key) DO UPDATE SET fingerprint=excluded.fingerprint,payload=excluded.payload,"
             "computed_at=excluded.computed_at",
-            (key, fingerprint, json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
-             datetime.now(timezone.utc).isoformat()))
+            (
+                key,
+                fingerprint,
+                json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                datetime.now(UTC).isoformat(),
+            ),
+        )
 
 
 def day_inputs(start: datetime, end: datetime, day: str, shared: list | None = None) -> list:
@@ -46,16 +59,31 @@ def day_inputs(start: datetime, end: datetime, day: str, shared: list | None = N
     `shared` is shared_inputs() when the caller already read it for other days."""
     lo, hi = start.isoformat(), end.isoformat()
     with connect() as db:
-        rows = [
-            tuple(db.execute(f"SELECT COUNT(*), MAX(synced_at), SUM(LENGTH(payload)), MAX(id), MIN(id) FROM {table} "
-                             "WHERE at>=? AND at<?", (lo, hi)).fetchone())
-            for table in ("entries", "treatments")]
-        rows += [[tuple(row) for row in db.execute(sql, args).fetchall()] for sql, args in (
-            ("SELECT id,at,units,notes,nightscout_synced FROM basal_doses WHERE at>=? AND at<? ORDER BY id", (lo, hi)),
-            ("SELECT 1 FROM synced_days WHERE day=?", (day,)),
-            ("SELECT event_id,place_id FROM entry_locations WHERE at>=? AND at<? ORDER BY event_id", (lo, hi)),
-            ("SELECT event_id,dish_id,description FROM meal_records WHERE at>=? AND at<? ORDER BY event_id", (lo, hi)),
-        )]
+        rows: list = [
+            tuple(
+                db.execute(
+                    f"SELECT COUNT(*), MAX(synced_at), SUM(LENGTH(payload)), MAX(id), MIN(id) FROM {table} "
+                    "WHERE at>=? AND at<?",
+                    (lo, hi),
+                ).fetchone()
+            )
+            for table in ("entries", "treatments")
+        ]
+        rows += [
+            [tuple(row) for row in db.execute(sql, args).fetchall()]
+            for sql, args in (
+                (
+                    "SELECT id,at,units,notes,nightscout_synced FROM basal_doses WHERE at>=? AND at<? ORDER BY id",
+                    (lo, hi),
+                ),
+                ("SELECT 1 FROM synced_days WHERE day=?", (day,)),
+                ("SELECT event_id,place_id FROM entry_locations WHERE at>=? AND at<? ORDER BY event_id", (lo, hi)),
+                (
+                    "SELECT event_id,dish_id,description FROM meal_records WHERE at>=? AND at<? ORDER BY event_id",
+                    (lo, hi),
+                ),
+            )
+        ]
         if shared is None:
             shared = _shared_inputs(db)
     return rows + shared

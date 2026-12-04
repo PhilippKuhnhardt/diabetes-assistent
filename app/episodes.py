@@ -1,39 +1,18 @@
-"""Normalize Nightscout records and associate app-entered meal episodes."""
+"""Nightscout records, note markers and meal episodes: wrappers of core episodes.rs plus the markers the server
+writes itself."""
+
 from __future__ import annotations
 
-from app import core
 import re
-from datetime import datetime, timezone, timedelta
-from decimal import Decimal
+from datetime import UTC, datetime, timedelta
+
+from app import core
 from app.i18n import tr
 
-
-TAG = re.compile(r"\[DA1:([a-f0-9-]{36}):(breakfast|lunch|dinner):(meal|meal-dose|correction|snack)\]")
-EVENT_TAG = re.compile(r"\[(?:DAE:[a-f0-9-]{36}|DA2:(?:snack|meal|basal)|DASP:\d+(?:\.\d+)?@\d+|DAZ:\d+(?:\.\d+)?@\d+)\]")
-# A split bolus on a main meal: the second part's planned IE and its delay in minutes after the meal.
-SPLIT_TAG = re.compile(r"\[DASP:(\d+(?:\.\d+)?)@(\d+)\]")
-# A main meal dosed with the calculated fat/protein surcharge (app/fpe.py): its mg/dL and how many minutes it acts.
-SURCHARGE_TAG = re.compile(r"\[DAZ:(\d+(?:\.\d+)?)@(\d+)\]")
 BASAL_MARKER = "[DA2:basal]"
-SNACK_GAP = timedelta(minutes=120)
-# A carb entry below this that would start a main meal defaults to a snack of no meal;
-# from this size a snack of no meal carries the main-meal surcharge.
-SMALL_SNACK_GRAMS = Decimal(20)
-SPORT_TAG = re.compile(r"\[DAS1:([a-z][a-z0-9_]{0,31})\]")
-# Data-quality marks on carb entries: how certain the carbs are (weighed, known dish or FDDB
-# estimate, no serious estimate) and the meal factors: fat-/protein-rich, alcohol, fast-acting
-#. Alcohol and fast are recorded only.
-QUALITY_TAG = re.compile(r"\[DAQ:(weighed|known|unsure|fat|alcohol|fast)\]")
-QUALITY_MARKERS = {"fat_protein": "[DAQ:fat]", "alcohol": "[DAQ:alcohol]", "fast": "[DAQ:fast]"}
 # Most to least certain; a meal takes the least certain level of its marked carb entries.
 CERTAINTIES = ("weighed", "known", "unsure")
-CERTAINTY_TAG = re.compile(r"\[DAQ:(weighed|known|unsure)\]")
 DAE_TAG = re.compile(r"\[DAE:([a-f0-9-]{36})\]")
-# Since 2026-10-26 the LibreLinkUp uploader also sends LibreLinkUp's smoothed history: about every 5 min a
-# second reading 1-9 s after a live one, without a trend arrow, uploaded ~17 min later and up to 22 mg/dL off
-#. Such a
-# reading next to a live one is dropped; on its own (live reading missing) it still fills the gap.
-HISTORY_SECONDS = 10
 
 
 def event_id(item: dict) -> str | None:
@@ -62,15 +41,10 @@ def surcharge_tag(mgdl, minutes: int) -> str:
     return f"[DAZ:{mgdl}@{int(minutes)}]"
 
 
-def least_certain(levels) -> str | None:
-    return core.call("episodes.least_certain", levels=list(levels))
-
-
 SPORT_LABELS = {"jogging": "Joggen", "gym": "Gym", "light_cardio": "Leichtes Cardio", "racing": "Rennsport"}
 # The same in the configured language (app/i18n.py): shown and written into new notes. Reading a note strips
 # either spelling, since notes written before a language switch keep theirs.
 SPORT_NAMES = {kind: tr(label) for kind, label in SPORT_LABELS.items()}
-NOTE_LABELS = tuple(dict.fromkeys([*SPORT_LABELS.values(), *SPORT_NAMES.values()]))
 
 
 def sport_names(settings: dict | None) -> dict[str, str]:
@@ -79,23 +53,11 @@ def sport_names(settings: dict | None) -> dict[str, str]:
     return {**SPORT_NAMES, **((settings or {}).get("sport_custom") or {})}
 
 
-def note_labels(settings: dict | None) -> tuple[str, ...]:
-    """The labels a sport note may start with: built-in kinds in either language and the user's own names."""
-    return tuple(dict.fromkeys([*NOTE_LABELS, *((settings or {}).get("sport_custom") or {}).values()]))
-
-
 def parse_at(value: dict) -> datetime:
     if value.get("created_at"):
-        return datetime.fromisoformat(value["created_at"].replace("Z", "+00:00")).astimezone(timezone.utc)
+        return datetime.fromisoformat(value["created_at"].replace("Z", "+00:00")).astimezone(UTC)
     millis = int(value["date"])
-    return datetime.fromtimestamp(millis // 1000, timezone.utc) + timedelta(milliseconds=millis % 1000)
-
-
-def treatment_tag(record: dict) -> dict | None:
-    match = TAG.search(str(record.get("notes") or ""))
-    if not match:
-        return None
-    return {"episode_id": match.group(1), "meal": match.group(2), "role": match.group(3)}
+    return datetime.fromtimestamp(millis // 1000, UTC) + timedelta(milliseconds=millis % 1000)
 
 
 def tag(episode_id: str, meal: str, role: str) -> str:
@@ -127,17 +89,13 @@ def group_diary_followups(treatments: list[dict], settings: dict) -> None:
     A diary snack stored as such ([DA2:snack]) whose meal became a snack of
     no meal this way is classified afresh, so it can become the main meal.
     """
-    core.update_in_place(treatments, core.call("episodes.group_diary_followups", treatments=treatments,
-                                               settings=settings))
+    core.update_in_place(
+        treatments, core.call("episodes.group_diary_followups", treatments=treatments, settings=settings)
+    )
 
 
 def meal_kind_at(at: datetime, settings: dict) -> tuple:
     return core.call("episodes.meal_kind_at", at=at, settings=settings)
-
-
-def preceding_meal(at: datetime, treatments: list[dict], settings: dict) -> dict | None:
-    """Return the main meal a new carb entry at `at` would count as a snack for."""
-    return core.call("episodes.preceding_meal", at=at, treatments=treatments, settings=settings)
 
 
 def taken_meal(at: datetime, treatments: list[dict], settings: dict) -> dict | None:
@@ -145,12 +103,7 @@ def taken_meal(at: datetime, treatments: list[dict], settings: dict) -> dict | N
     return core.call("episodes.taken_meal", at=at, treatments=treatments, settings=settings)
 
 
-def meals_for_day(treatments: list[dict], day: str, timezone_name: str,
-                  settings: dict | None = None) -> list[dict]:
+def meals_for_day(treatments: list[dict], day: str, timezone_name: str, settings: dict | None = None) -> list[dict]:
     return core.call(
-        "episodes.meals_for_day",
-        treatments=treatments, day=day, timezone_name=timezone_name, settings=settings)
-
-
-def serialize_treatment(item: dict) -> dict:
-    return {key: value.isoformat() if isinstance(value, datetime) else value for key, value in item.items()}
+        "episodes.meals_for_day", treatments=treatments, day=day, timezone_name=timezone_name, settings=settings
+    )

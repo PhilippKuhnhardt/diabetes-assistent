@@ -1,0 +1,26 @@
+{
+  // Type-checks every page module (web/**/*.ts, *.tsx) strictly. web/public/theme.js is a plain script served
+  // as it is (it runs before the first paint, also on the login page) and is not part of the program.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    // Types of the CSS Modules: day.module.css is typed by day.module.d.css.ts (scripts/css-module-types.ts).
+    "allowArbitraryExtensions": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["web"],
+  "exclude": ["dist", "node_modules"]
+}

@@ -1,19 +1,20 @@
 import os
 import tempfile
 import unittest
-from pathlib import Path
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import patch
 
-from app import auth, dosing, episodes, server
-from app.store import db
+from app import auth, episodes, server
 from app.ingestion import nightscout
+from app.store import db
+from tests.rules import dosing
 
 
 class DosingTests(unittest.TestCase):
     def setUp(self):
-        self.now = datetime(2026, 9, 24, 10, tzinfo=timezone.utc)
+        self.now = datetime(2026, 9, 24, 10, tzinfo=UTC)
         self.settings = {
             "timezone": "Europe/Berlin",
             "ic_schedule": [{"start_minute": 0, "grams_per_unit": "7.142857142857142857142857143"}],
@@ -82,19 +83,34 @@ class DosingTests(unittest.TestCase):
         self.assertEqual(Decimal(result["glucose_mgdl"]), Decimal(130))
 
     def test_bg_check_treatment_is_read_as_finger_value(self):
-        raw = [{"_id": "a", "eventType": "BG Check", "created_at": "2026-09-24T10:00:00Z",
-                "glucose": 142, "glucoseType": "Finger", "units": "mg/dl"},
-               {"_id": "b", "eventType": "BG Check", "created_at": "2026-09-24T10:05:00Z",
-                "glucose": 7.9, "units": "mmol"},
-               {"_id": "c", "eventType": "Meal Bolus", "created_at": "2026-09-24T10:06:00Z", "carbs": 20}]
+        raw = [
+            {
+                "_id": "a",
+                "eventType": "BG Check",
+                "created_at": "2026-09-24T10:00:00Z",
+                "glucose": 142,
+                "glucoseType": "Finger",
+                "units": "mg/dl",
+            },
+            {
+                "_id": "b",
+                "eventType": "BG Check",
+                "created_at": "2026-09-24T10:05:00Z",
+                "glucose": 7.9,
+                "units": "mmol",
+            },
+            {"_id": "c", "eventType": "Meal Bolus", "created_at": "2026-09-24T10:06:00Z", "carbs": 20},
+        ]
         rows = episodes.normalize_treatments(raw)
         self.assertEqual([row["finger_mgdl"] for row in rows], [Decimal(142), Decimal(142), None])
 
     def test_history_reading_beside_a_live_one_is_dropped_but_fills_a_gap(self):
-        raw = [{"_id": "live1", "dateString": "2026-11-01T10:31:45.000Z", "sgv": 293, "direction": "Flat"},
-               {"_id": "hist1", "dateString": "2026-11-01T10:31:46.000Z", "sgv": 288},
-               {"_id": "live2", "dateString": "2026-11-01T10:32:46.000Z", "sgv": 292, "direction": "Flat"},
-               {"_id": "hist2", "dateString": "2026-11-01T10:50:47.000Z", "sgv": 238}]
+        raw = [
+            {"_id": "live1", "dateString": "2026-11-01T10:31:45.000Z", "sgv": 293, "direction": "Flat"},
+            {"_id": "hist1", "dateString": "2026-11-01T10:31:46.000Z", "sgv": 288},
+            {"_id": "live2", "dateString": "2026-11-01T10:32:46.000Z", "sgv": 292, "direction": "Flat"},
+            {"_id": "hist2", "dateString": "2026-11-01T10:50:47.000Z", "sgv": 238},
+        ]
         rows = episodes.normalize_entries(raw)
         self.assertEqual([row["id"] for row in rows], ["live1", "live2", "hist2"])
 
@@ -111,8 +127,7 @@ class DosingTests(unittest.TestCase):
 
     def test_configured_target_and_zero_floor(self):
         settings = {**self.settings, "dose_target_mgdl": "120"}
-        result = dosing.suggest("0", settings,
-                                [{"at": self.now, "sgv": 100}], [], self.now)
+        result = dosing.suggest("0", settings, [{"at": self.now, "sgv": 100}], [], self.now)
         self.assertEqual(Decimal(result["target_mgdl"]), Decimal(120))
         self.assertEqual(Decimal(result["correction_units"]), Decimal("-0.5"))
         self.assertEqual(Decimal(result["total_units"]), Decimal(0))
@@ -160,8 +175,9 @@ class DosingTests(unittest.TestCase):
         self.assertEqual(Decimal(result["auto_carbs_expected_glucose_mgdl"]), Decimal("154"))
         self.assertEqual(Decimal(result["carbs_entry_units"]), Decimal("3"))
         # Sport still counts in the carbs-only dose: 2.1 − 40 / 40 = 1.1 → 1 IE.
-        sport = dosing.suggest("20", self.settings, entries, [], self.now, activity_change="-40",
-                               auto_units_per_ke=Decimal("1.05"))
+        sport = dosing.suggest(
+            "20", self.settings, entries, [], self.now, activity_change="-40", auto_units_per_ke=Decimal("1.05")
+        )
         self.assertEqual(Decimal(sport["auto_carbs_entry_units"]), Decimal("1"))
         self.assertEqual(Decimal(sport["auto_carbs_expected_glucose_mgdl"]), Decimal("154"))
         # Without a fresh CGM value only the carbs-only dose remains.
@@ -181,8 +197,7 @@ class DosingTests(unittest.TestCase):
 
     def test_missing_nightscout_target_does_not_block_local_target(self):
         settings = {**self.settings, "target_schedule": []}
-        result = dosing.suggest("10", settings,
-                                [{"at": self.now, "sgv": 135}], [], self.now)
+        result = dosing.suggest("10", settings, [{"at": self.now, "sgv": 135}], [], self.now)
         self.assertEqual(result["glucose_mgdl"], "135")
         self.assertIn("total_units", result)
 
@@ -190,15 +205,19 @@ class DosingTests(unittest.TestCase):
 class ProfileTargetTests(unittest.TestCase):
     def test_nightscout_targets_are_normalized_to_mgdl(self):
         profile = {
-            "_id": "p1", "startDate": "2026-09-01T00:00:00Z",
+            "_id": "p1",
+            "startDate": "2026-09-01T00:00:00Z",
             "defaultProfile": "Default",
-            "store": {"Default": {
-                "timezone": "Europe/Berlin", "units": "mmol/L",
-                "sens": [{"time": "00:00", "value": 2.5}],
-                "carbratio": [{"time": "00:00", "value": 10}],
-                "target_low": [{"time": "00:00", "value": 5}],
-                "target_high": [{"time": "00:00", "value": 6}],
-            }},
+            "store": {
+                "Default": {
+                    "timezone": "Europe/Berlin",
+                    "units": "mmol/L",
+                    "sens": [{"time": "00:00", "value": 2.5}],
+                    "carbratio": [{"time": "00:00", "value": 10}],
+                    "target_low": [{"time": "00:00", "value": 5}],
+                    "target_high": [{"time": "00:00", "value": 6}],
+                }
+            },
         }
         with patch.object(nightscout, "fetch_current_profile", return_value=profile):
             target = nightscout.fetch_profiles()[0]["target_schedule"][0]
@@ -208,9 +227,8 @@ class ProfileTargetTests(unittest.TestCase):
 
 class MealClassificationTests(unittest.TestCase):
     def test_configurable_cutoffs_classify_unlinked_nightscout_meals(self):
-        at = datetime(2026, 9, 24, 9, 30, tzinfo=timezone.utc)  # 11:30 in Berlin
-        treatments = [{"id": "meal-1", "at": at, "eventType": "Meal Bolus",
-                       "carbs": 30, "insulin": 0, "notes": ""}]
+        at = datetime(2026, 9, 24, 9, 30, tzinfo=UTC)  # 11:30 in Berlin
+        treatments = [{"id": "meal-1", "at": at, "eventType": "Meal Bolus", "carbs": 30, "insulin": 0, "notes": ""}]
         settings = {"breakfast_end_minute": 720, "lunch_end_minute": 1080}
         meals = episodes.meals_for_day(treatments, "2026-09-24", "Europe/Berlin", settings)
         self.assertEqual(meals[0]["meal"], "breakfast")
@@ -222,11 +240,17 @@ class MealClassificationTests(unittest.TestCase):
         # 13.10.: breakfast 07:20 with a snack, then 10:53 (still breakfast by clock, but 3.5 h later
         # and after the window) and the 12:20 snack saved for it. Times are Berlin summer time.
         def at(hour, minute):
-            return datetime(2026, 10, 13, hour - 2, minute, tzinfo=timezone.utc)
+            return datetime(2026, 10, 13, hour - 2, minute, tzinfo=UTC)
 
         def diary(item_id, moment, event_type, carbs, insulin, extra=""):
-            return {"id": item_id, "at": moment, "eventType": event_type, "carbs": carbs, "insulin": insulin,
-                    "notes": f"{extra} [DAE:{item_id:0>36}]".strip()}
+            return {
+                "id": item_id,
+                "at": moment,
+                "eventType": event_type,
+                "carbs": carbs,
+                "insulin": insulin,
+                "notes": f"{extra} [DAE:{item_id:0>36}]".strip(),
+            }
 
         treatments = [
             diary("1", at(7, 20), "Meal Bolus", 80, 7),
@@ -243,7 +267,9 @@ class MealClassificationTests(unittest.TestCase):
         self.assertEqual([(meal["source_id"], meal["meal"]) for meal in meals], [("1", "breakfast"), ("4", "lunch")])
         free = treatments[2]
         self.assertEqual((free["eventType"], "[DA2:snack]" in free["notes"]), ("Snack Bolus", True))
-        self.assertEqual(episodes.taken_meal(at(10, 53), treatments, settings)["id"], "1")
+        taken = episodes.taken_meal(at(10, 53), treatments, settings)
+        assert taken is not None
+        self.assertEqual(taken["id"], "1")
         self.assertEqual(treatments[1]["notes"].count("[DA2:snack]"), 1)  # breakfast snack stays its snack
         self.assertEqual(treatments[1]["eventType"], "Carb Correction")
         self.assertEqual(treatments[4]["eventType"], "Carb Correction")  # lunch is taken at 15:45
@@ -252,11 +278,10 @@ class MealClassificationTests(unittest.TestCase):
 
 class AuthTests(unittest.TestCase):
     def test_server_refuses_to_start_without_password(self):
-        with patch.dict(os.environ, {"APP_PASSWORD": ""}):
-            with patch.object(server.db, "init") as init:
-                with self.assertRaisesRegex(SystemExit, "APP_PASSWORD"):
-                    server.main()
-                init.assert_not_called()
+        with patch.dict(os.environ, {"APP_PASSWORD": ""}), patch.object(server.db, "init") as init:
+            with self.assertRaisesRegex(SystemExit, "APP_PASSWORD"):
+                server.main()
+            init.assert_not_called()
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -307,23 +332,30 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(auth.client_address({"X-Forwarded-For": "1.2.3.4, 203.0.113.9"}, "10.0.0.2"), "203.0.113.9")
         self.assertEqual(auth.client_address({}, "10.0.0.2"), "10.0.0.2")
 
+
 if __name__ == "__main__":
     unittest.main()
 
 
 class DayReviewTests(unittest.TestCase):
-    """"Tag durchgehen" lists what is still open on a day: blocked meals (sport counts automatically)."""
+    """ "Tag durchgehen" lists what is still open on a day: blocked meals (sport counts automatically)."""
 
     @staticmethod
     def meal(meal_id, factor=None, status="auto", suggested=False, excluded=False):
         from app.services import day_view
-        output = {"id": meal_id, "calculation": {"factor_units_per_ke": factor},
-                  "sport": {"status": status, "suggested": suggested}, "excluded": excluded}
+
+        output = {
+            "id": meal_id,
+            "calculation": {"factor_units_per_ke": factor},
+            "sport": {"status": status, "suggested": suggested},
+            "excluded": excluded,
+        }
         output["review"] = day_view.meal_review(output)
         return output
 
     def test_open_items_and_counts(self):
         from app.services import day_view
+
         meals = [
             self.meal("a", factor="1.2", suggested=True),
             self.meal("b", factor="1.0", status="unaffected", suggested=True, excluded=True),
@@ -332,5 +364,4 @@ class DayReviewTests(unittest.TestCase):
         self.assertEqual(meals[0]["review"], {"open": [], "calculated": True, "excludable": True})
         self.assertEqual(meals[1]["review"]["open"], [])
         self.assertEqual(meals[2]["review"], {"open": ["blocked"], "calculated": False, "excludable": False})
-        self.assertEqual(day_view.day_review(meals), {
-            "blocked": 1, "calculated": 1, "excluded": 1, "first_open": "c"})
+        self.assertEqual(day_view.day_review(meals), {"blocked": 1, "calculated": 1, "excluded": 1, "first_open": "c"})

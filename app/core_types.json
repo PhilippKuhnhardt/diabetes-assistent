@@ -1,38 +1,10 @@
 {
- "calculation.automatic_window": {
-  "$.end": [
-   "datetime"
-  ],
-  "$.extended_end": [
-   "datetime"
-  ],
-  "$.next_main_meal_at": [
-   "datetime"
-  ],
-  "$.nominal_end": [
-   "datetime"
-  ],
-  "$.start": [
-   "datetime"
-  ]
- },
  "calculation.calculate_episode": {
   "$.extra_carb_count": [
    "int"
   ],
   "$.window_minutes": [
    "int"
-  ]
- },
- "calculation.finger_glucose": {
-  "$.after": [
-   "datetime"
-  ],
-  "$.before": [
-   "datetime"
-  ],
-  "$.value": [
-   "Decimal"
   ]
  },
  "calculation.insulin_remaining": {
@@ -56,29 +28,6 @@
    "Decimal"
   ]
  },
- "calculation.minutes_between": {
-  "$": [
-   "Decimal"
-  ]
- },
- "calculation.prebolus_start": {
-  "$": [
-   "datetime"
-  ]
- },
- "calculation.schedule_value_at": {
-  "$": [
-   "Decimal"
-  ]
- },
- "calculation.window_totals": {
-  "$": [
-   "tuple"
-  ],
-  "$[]": [
-   "Decimal"
-  ]
- },
  "correction_check.due": {
   "$.end_mgdl": [
    "Decimal"
@@ -93,6 +42,7 @@
    "Decimal"
   ]
  },
+ "correction_scale.dose_range": {},
  "correction_scale.meal_rise": {
   "$.meal_at": [
    "datetime"
@@ -101,16 +51,23 @@
    "Decimal"
   ]
  },
+ "correction_scale.scale": {},
+ "correction_scale.situation": {},
  "day.compute_day": {
   "$.meals[].calculation.nightscout_profile.start_at": [
    "str"
   ]
  },
+ "day.day_review": {},
+ "day.meal_review": {},
+ "day.with_checks": {},
+ "diary.edit_kind": {},
  "diary.record": {
   "$.record.created_at": [
    "str"
   ]
  },
+ "diary.sport_changes": {},
  "dishes.catalogue": {
   "$[].history[].at": [
    "str"
@@ -137,6 +94,7 @@
    "float"
   ]
  },
+ "dishes.hint": {},
  "dishes.history": {
   "$[].at": [
    "str"
@@ -164,6 +122,7 @@
    "float"
   ]
  },
+ "dishes.typical_carbs": {},
  "dishes.with_ratio": {
   "$.at": [
    "str"
@@ -180,11 +139,16 @@
    "Decimal"
   ]
  },
+ "dosing.suggest": {},
  "entry.carbs": {
   "$": [
    "Decimal"
   ]
  },
+ "entry.dose_variants": {},
+ "entry.preview": {},
+ "entry.save_plan": {},
+ "episodes.carbs_certainty": {},
  "episodes.group_diary_followups": {
   "$[].at": [
    "datetime"
@@ -269,14 +233,6 @@
    "int"
   ]
  },
- "episodes.preceding_meal": {
-  "$.at": [
-   "datetime"
-  ],
-  "$.end": [
-   "datetime"
-  ]
- },
  "episodes.split_plan": {
   "$.delay_minutes": [
    "int"
@@ -337,6 +293,7 @@
    "Decimal"
   ]
  },
+ "factors.place_scales": {},
  "forecast.backtest": {
   "$.rows[].glucose[]": [
    "Decimal"
@@ -497,14 +454,6 @@
    "Decimal"
   ]
  },
- "forecast.predict_method": {
-  "$.count": [
-   "int"
-  ],
-  "$.units_per_ke": [
-   "Decimal"
-  ]
- },
  "forecast.predict_surcharge": {
   "$": [
    "Decimal"
@@ -655,6 +604,7 @@
    "Decimal"
   ]
  },
+ "fpe.chosen": {},
  "fpe.estimate": {
   "$.fpe": [
    "Decimal"
@@ -666,14 +616,10 @@
    "int"
   ]
  },
+ "fpe.level_of": {},
  "fpe.minutes": {
   "$": [
    "int"
-  ]
- },
- "fpe.per_fpe_mgdl": {
-  "$": [
-   "Decimal"
   ]
  },
  "fpe.units": {
@@ -681,6 +627,7 @@
    "Decimal"
   ]
  },
+ "glucose.current_status": {},
  "glucose.limits": {
   "$": [
    "tuple"
@@ -689,19 +636,9 @@
    "Decimal"
   ]
  },
- "glucose.target_at": {
-  "$.start_minute": [
-   "int"
-  ]
- },
- "glucose.target_bands": {
-  "$[].from": [
-   "datetime"
-  ],
-  "$[].to": [
-   "datetime"
-  ]
- },
+ "glucose.shown": {},
+ "glucose.tone": {},
+ "glucose.trend": {},
  "glucose_alerts.forecast": {
   "$.at": [
    "datetime"
@@ -730,6 +667,10 @@
    "Decimal"
   ]
  },
+ "limits.basal_units": {},
+ "limits.finger_mgdl": {},
+ "limits.sport_effect_mgdl": {},
+ "limits.sport_effect_minutes": {},
  "night.night_analysis": {
   "$.breakfast_at": [
    "datetime"
@@ -774,6 +715,10 @@
    "Decimal"
   ]
  },
+ "notifications.correction_reminder": {},
+ "notifications.due": {},
+ "notifications.due_reminders": {},
+ "notifications.warning_reminders": {},
  "on_board.attach_stomach": {
   "$[].absorbed[]": [
    "float"
@@ -871,17 +816,7 @@
    "Decimal"
   ]
  },
- "on_board.sport_effect": {
-  "$": [
-   "Decimal"
-  ]
- },
  "on_board.sport_minutes": {
-  "$": [
-   "Decimal"
-  ]
- },
- "on_board.sport_remaining": {
   "$": [
    "Decimal"
   ]
@@ -1041,11 +976,9 @@
    "Decimal"
   ]
  },
- "split.timing": {
-  "$.latest_at": [
-   "datetime"
-  ]
- },
+ "split.worth_it": {},
+ "sport_analysis.analyze": {},
+ "sport_analysis.suggested_drop": {},
  "stats.median": {
   "$": [
    "Decimal"
@@ -1056,14 +989,19 @@
    "Decimal"
   ]
  },
+ "summary.compute_summary": {},
  "summary.history_days": {
   "$": [
    "int"
   ]
  },
+ "summary.miss_trend": {},
  "summary.suggestion_miss": {
   "$[]": [
    "Decimal"
   ]
- }
+ },
+ "window.editor": {},
+ "window.preview": {},
+ "window.problem": {}
 }

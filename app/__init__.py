@@ -1,2 +1,1 @@
 """Nightscout meal analysis application."""
-

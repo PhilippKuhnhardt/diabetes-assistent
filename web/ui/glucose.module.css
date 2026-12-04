@@ -1,0 +1,40 @@
+/* The current glucose in full-screen views (meal chat, entry sheet): a dose decision needs it in sight. */
+.glucose-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid light-dark(#cddbd2, #363e39);
+  border-radius: 999px;
+  background: light-dark(#edf1ee, #272928);
+  color: light-dark(#44564d, #abc0b5);
+  white-space: nowrap;
+}
+.glucose-badge strong {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.glucose-badge small {
+  font-size: 11px;
+  font-weight: 650;
+}
+.glucose-badge[data-status="in_range"] {
+  background: light-dark(#e0f3e7, #232e27);
+  border-color: light-dark(#acd9ba, #254e35);
+  color: light-dark(#145c38, #8cd0a6);
+}
+.glucose-badge[data-status="outside"] {
+  background: light-dark(#fff3ce, #2d2610);
+  border-color: light-dark(#e9d782, #473c01);
+  color: light-dark(#70510b, #d0ae70);
+}
+.glucose-badge[data-status="low"] {
+  background: light-dark(#fde8e7, #332727);
+  border-color: light-dark(#edb4b1, #6a3b3a);
+  color: light-dark(#9a2925, #fd8f83);
+}
+.glucose-badge[data-status="high"] {
+  background: light-dark(#ffeddb, #30261c);
+  border-color: light-dark(#edc09b, #613c19);
+  color: light-dark(#9b4d11, #e08c57);
+}

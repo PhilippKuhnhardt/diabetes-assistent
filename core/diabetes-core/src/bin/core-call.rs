@@ -4,8 +4,8 @@
 //! holds for the following lines until one brings another.
 
 use diabetes_core::context::Context;
-use diabetes_core::{api, CoreError};
-use serde_json::{json, Value};
+use diabetes_core::{CoreError, api};
+use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 
 fn main() {
@@ -21,7 +21,12 @@ fn main() {
         let request: Value = match serde_json::from_str(&line) {
             Ok(value) => value,
             Err(error) => {
-                writeln!(stdout, "{}", json!({"error": error.to_string(), "kind": "request"})).unwrap();
+                writeln!(
+                    stdout,
+                    "{}",
+                    json!({"error": error.to_string(), "kind": "request"})
+                )
+                .unwrap();
                 continue;
             }
         };
@@ -29,7 +34,12 @@ fn main() {
             match Context::from_value(value) {
                 Ok(given) => context = given,
                 Err(error) => {
-                    writeln!(stdout, "{}", json!({"error": error.to_string(), "kind": "context"})).unwrap();
+                    writeln!(
+                        stdout,
+                        "{}",
+                        json!({"error": error.to_string(), "kind": "context"})
+                    )
+                    .unwrap();
                     continue;
                 }
             }
@@ -39,7 +49,9 @@ fn main() {
         let answer = match std::panic::catch_unwind(|| api::call(&name, &args, &context)) {
             Ok(Ok(value)) => json!({"ok": value}),
             Ok(Err(CoreError::Value(message))) => json!({"error": message, "kind": "value"}),
-            Ok(Err(CoreError::Arithmetic(message))) => json!({"error": message, "kind": "arithmetic"}),
+            Ok(Err(CoreError::Arithmetic(message))) => {
+                json!({"error": message, "kind": "arithmetic"})
+            }
             Err(panic) => json!({"error": panic.downcast_ref::<String>().cloned()
                 .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default(), "kind": "panic"}),
         };
