@@ -159,6 +159,12 @@ export interface Scale {
   slow_expected_glucose_mgdl: string;
 }
 
+/** What sets how far a correction may miss: minutes since the last rapid dose and whether the latest main meal (at most TO_MINUTES ago) has unsure carbs. (correction_scale.rs) */
+export interface Situation {
+  minutes_since_insulin: number | null;
+  unsure: boolean;
+}
+
 /** A basal dose from the local record, as stored. (day.rs) */
 export interface BasalRow {
   id: string;
@@ -1147,6 +1153,7 @@ export interface CarbRest {
 /** The dose help for one entry: the dose suggestion with the factor it used and where that came from, the correction scale (without carbs), the open split plan and "Wirkt noch". (services.rs) */
 export type DoseHelp = DoseSuggestion & {
   correction_scale?: Scale | null;
+  correction_situation?: Situation;
   split_plan: SplitPlanView | null;
   on_board: OnBoardView | null;
   auto_meal: MealKind;

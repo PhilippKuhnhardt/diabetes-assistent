@@ -40,6 +40,10 @@
   "cautious_target_mgdl": "150",
   "cautious_total_units": "0",
   "correction_scale": null,
+  "correction_situation": {
+   "minutes_since_insulin": 35,
+   "unsure": false
+  },
   "correction_units": "-0.6418207423208327908188566737",
   "day_type": "work",
   "day_type_source": "weekday",

@@ -159,16 +159,53 @@ pub const MEAL_LOW_FACTOR: Decimal = dec!(0.75);
 pub const MEAL_HIGH_FACTOR: Decimal = dec!(1.2);
 pub const SLIDER_MIN_SPAN: Decimal = dec!(0.5);
 
+/// A rapid dose at most this long ago keeps the corridor's upper side wide.
+pub const RECENT_INSULIN_MINUTES: i64 = 120;
+
+/// What sets how far a correction may miss: minutes since the last rapid dose and whether the latest main
+/// meal (at most TO_MINUTES ago) has unsure carbs.
+#[derive(Clone, Debug, Default, Serialize, serde::Deserialize)]
+pub struct Situation {
+    #[serde(default)]
+    pub minutes_since_insulin: Option<i64>,
+    #[serde(default)]
+    pub unsure: bool,
+}
+
+/// The situation of a correction at `now`.
+pub fn situation(treatments: &[Treatment], now: Instant) -> Situation {
+    let past = || treatments.iter().filter(|item| item.at <= now);
+    let last = past()
+        .filter(|item| item.has_rapid_dose())
+        .map(|item| item.at)
+        .max();
+    let meal = past()
+        .filter(|item| item.is_main_meal())
+        .max_by_key(|item| item.at)
+        .filter(|item| (now - item.at).num_minutes() <= TO_MINUTES);
+    Situation {
+        minutes_since_insulin: last.map(|at| (now - at).num_minutes()),
+        unsure: meal
+            .is_some_and(|item| item.carbs_certainty == Some(crate::kinds::Certainty::Unsure)),
+    }
+}
+
 /// Where glucose ended about 4 h later relative to the expected value (10/25/50/75/90 %, mg/dL).
-pub fn corridor(tempo: Option<&str>, correction: bool) -> [i64; 5] {
+/// Correction (1,072 decision points after 124 meals, 21.09.-29.11.2026, analysen/korrektur-sicherheit-2026-11-29):
+/// the lower side stays near -105 whatever the time since meal or insulin; only the upper side narrows once
+/// the last rapid dose is 2 h old, and unsure carbs widen it before that.
+pub fn corridor(situation: Option<&Situation>, correction: bool) -> [i64; 5] {
     if !correction {
         return [-89, -44, -8, 33, 79];
     }
-    match tempo {
-        Some("fast") => [-65, -41, -18, 31, 90],
-        Some("normal") => [-72, -31, -11, 31, 64],
-        Some("slow") => [-70, -6, 20, 65, 97],
-        _ => [-73, -36, -4, 50, 80],
+    let situation = situation.cloned().unwrap_or_default();
+    let recent = situation
+        .minutes_since_insulin
+        .is_some_and(|minutes| minutes < RECENT_INSULIN_MINUTES);
+    match (recent, situation.unsure) {
+        (true, true) => [-100, -75, -35, 65, 130],
+        (true, false) => [-105, -70, -30, 15, 60],
+        (false, _) => [-105, -75, -35, -10, 25],
     }
 }
 
@@ -183,7 +220,12 @@ pub struct DoseRange {
 }
 
 /// Slider ends and the recommended dose around the dose help's normal dose (0.5 IE steps).
-pub fn dose_range(normal: Decimal, correction: bool, tempo: Option<&str>) -> DoseRange {
+pub fn dose_range(
+    normal: Decimal,
+    correction: bool,
+    tempo: Option<&str>,
+    situation: Option<&Situation>,
+) -> DoseRange {
     let (low_factor, high_factor) = if correction {
         (FAST_FACTOR, SLOW_FACTOR)
     } else {
@@ -214,6 +256,6 @@ pub fn dose_range(normal: Decimal, correction: bool, tempo: Option<&str>) -> Dos
         } else {
             None
         },
-        corridor_mgdl: corridor(tempo, correction).to_vec(),
+        corridor_mgdl: corridor(situation, correction).to_vec(),
     }
 }
