@@ -79,9 +79,15 @@ export const appUpdateWaiting = () => updateWaiting;
 
 // Whether the server answered the last call. A call that gets no answer (no network, the proxy fails,
 // timeout) marks the page offline until the next answer; app.tsx shows it and nothing old looks current.
+// Only the latest call that settled counts: an answer to a call sent before a failed one must not mark the
+// page online again (flaky click test 2026-12-04: a slow preview answered after the save failed offline).
 let online = true;
+let calls = 0;
+let settled = 0;
 export const isOnline = () => online;
-function setOnline(value: boolean): void {
+function setOnline(value: boolean, call: number): void {
+  if (call < settled) return;
+  settled = call;
   if (value === online) return;
   online = value;
   window.dispatchEvent(new CustomEvent("connection:change", { detail: { online } }));
@@ -117,6 +123,7 @@ export interface ApiOptions extends RequestInit {
 /** Calls the server; the type parameter names the answer's shape. */
 export async function api<T = unknown>(path: string, options: ApiOptions = {}): Promise<T> {
   const { timeout = (options.method || "GET") === "GET" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS, ...init } = options;
+  const call = ++calls;
   const controller = new AbortController();
   const timer = timeout ? setTimeout(() => controller.abort(), timeout) : null;
   let response: Response;
@@ -128,7 +135,7 @@ export async function api<T = unknown>(path: string, options: ApiOptions = {}): 
       ...init,
     });
   } catch {
-    setOnline(false);
+    setOnline(false, call);
     throw controller.signal.aborted
       ? new ApiError(t("common.timeout"), "timeout")
       : new ApiError(t("common.offline"), "offline");
@@ -143,10 +150,10 @@ export async function api<T = unknown>(path: string, options: ApiOptions = {}): 
     data = await response.json();
   } catch {
     // Not our JSON: a proxy or gateway answered (502/504 during a deploy) or the body broke off.
-    setOnline(false);
+    setOnline(false, call);
     throw new ApiError(t("common.badResponse", { status: response.status }), "bad_response");
   }
-  setOnline(true);
+  setOnline(true, call);
   if (!response.ok) {
     throw new ApiError(data.error || t("common.requestFailed"), data.code || null);
   }

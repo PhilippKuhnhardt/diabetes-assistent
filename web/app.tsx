@@ -816,6 +816,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
   renderUnsent();
+  // The banner follows the connection from the first call on: registered after the first loads, a call
+  // that failed while they ran never showed it (flaky click test 2026-12-04).
+  window.addEventListener("connection:change", renderConnection);
   const initialGlucose = loadCurrentGlucose();
   try {
     await loadSettings();
@@ -859,7 +862,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
   document.addEventListener("visibilitychange", resume);
   window.addEventListener("connection:change", event => {
-    renderConnection();
     if ((event as CustomEvent<{ online: boolean }>).detail.online) resume();
   });
   // The browser's own hint: going offline shows it at once, coming back asks the server.

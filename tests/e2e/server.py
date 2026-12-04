@@ -102,7 +102,7 @@ treat.append(
     }
 )
 # "Heute" always has a meal, whatever the hour the suite runs: before the first fixed meal (07:20)
-# today would be empty and the smoke test of today's meals fails (CI run 2026-11-19 02:30 UTC).
+# today would be empty and the click test of today's meals fails (CI run 2026-11-19 02:30 UTC).
 berlin_midnight = berlin_midnight.astimezone(UTC)
 if not any(
     str(t["created_at"]) >= berlin_midnight.strftime("%Y-%m-%dT%H:%M:%S.000Z") and t.get("insulin") for t in treat
@@ -183,7 +183,7 @@ os.environ.update(
     }
 )
 db.init()
-# The default basal is 0 (off); the suite checks that the usual dose rides along, so it sets one.
+# The default basal is 0 (off); with one set, the usual dose rides along before breakfast ends, as in use.
 from app.store import config
 
 config.save_settings({**config.default_settings(), "basal_default_units": "17", "day_types": True})
