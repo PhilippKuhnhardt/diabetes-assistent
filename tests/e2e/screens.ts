@@ -11,7 +11,7 @@
 // out dir as base, candidate and a diff with the changed pixels in red. Exit code 1 when anything differs.
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
-import { type Browser, type BrowserContextOptions, chromium, devices, type Page } from "playwright";
+import { type Browser, type BrowserContextOptions, chromium, devices, type Page } from "@playwright/test";
 
 const BASE = process.env.APP_URL || "http://127.0.0.1:8765";
 const [baseDist, candidateDist = "dist", outDir = "/tmp/screens"] = process.argv.slice(2);

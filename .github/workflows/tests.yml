@@ -58,13 +58,20 @@ jobs:
           cargo llvm-cov --locked --manifest-path core/Cargo.toml -p diabetes-core --summary-only --fail-under-lines 80
       - name: Python unit tests
         run: uv run python -m unittest discover -s tests -v
+      - name: Web unit tests (the page's own logic)
+        run: pnpm test
       - name: Install Playwright's browser
         run: pnpm exec playwright install --with-deps chromium
-      - name: Click test (navigation, "+", cards, settings)
-        run: |
-          uv run python tests/e2e/server.py > e2e-server.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ > /dev/null && break; sleep 1; done
-          node tests/e2e/smoke.ts || (cat e2e-server.log; exit 1)
+      - name: Click tests (the critical journeys, phone and desktop)
+        # playwright.config.ts starts tests/e2e/server.py; no retries, a failing journey stops the deploy.
+        run: pnpm exec playwright test --trace retain-on-failure
+      - name: Keep the traces of a failed click test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: click-test-traces
+          path: test-results/
+          retention-days: 7
 
   image:
     # The server must not compile the Rust core: a build there filled the

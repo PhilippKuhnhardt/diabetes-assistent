@@ -1,10 +1,11 @@
 {
-  // The scripts that run in Node, not in the page: the Vite config, scripts/ and the browser tests (tests/e2e).
+  // The scripts that run in Node, not in the page: the Vite, Vitest and Playwright configs, scripts/, the click
+  // tests (tests/e2e) and the page's unit tests (tests/web).
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "scripts", "tests/e2e"],
+  "include": ["vite.config.ts", "vitest.config.ts", "playwright.config.ts", "scripts", "tests/e2e", "tests/web"],
   "exclude": ["dist", "node_modules"]
 }

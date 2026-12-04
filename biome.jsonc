@@ -10,6 +10,7 @@
     "includes": [
       "web/**",
       "tests/e2e/**",
+      "tests/web/**",
       "scripts/**",
       "*.ts",
       "*.js",
@@ -34,6 +35,8 @@
     }
   },
   "linter": {
+    // The Playwright and test rules only where the tests are: in the page, a function named describe is no test.
+    "domains": { "playwright": "none", "test": "none" },
     "rules": {
       "preset": "recommended",
       // role="group" on a div is the ARIA pattern for the button groups; a fieldset would bring form styling
@@ -43,6 +46,10 @@
       }
     }
   },
+  "overrides": [
+    { "includes": ["tests/e2e/**"], "linter": { "domains": { "playwright": "recommended" } } },
+    { "includes": ["tests/web/**"], "linter": { "domains": { "test": "recommended" } } }
+  ],
   "assist": {
     "actions": {
       "source": {
