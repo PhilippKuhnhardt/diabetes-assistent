@@ -123,6 +123,52 @@ pub struct MealPoint {
     pub place_id: Option<i64>,
     #[serde(default)]
     pub own_place: bool,
+    /// The meal's basal drift (drift.rs): its day's rate, the change over its window and whether the
+    /// factor subtracts it (setting `basal_drift`).
+    #[serde(default, deserialize_with = "opt_amount")]
+    pub drift_rate: Option<Decimal>,
+    #[serde(default, deserialize_with = "opt_amount")]
+    pub drift_mgdl: Option<Decimal>,
+    #[serde(default)]
+    pub drift_applied: bool,
+}
+
+impl MealPoint {
+    /// What the drift adds to the endpoint beyond what a dose counted: the drift over the meal's window
+    /// minus the drift over drift::DOSE_MINUTES the dose help added; 0 while not applied.
+    pub fn drift_rest(&self) -> Decimal {
+        match (self.drift_applied, self.drift_rate, self.drift_mgdl) {
+            (true, Some(rate), Some(mgdl)) => {
+                mgdl - rate * Decimal::from(crate::drift::DOSE_MINUTES) / dec!(60)
+            }
+            _ => Decimal::ZERO,
+        }
+    }
+
+    /// The same meal with the drift applied (`on`) or not: the factor gains or loses 10 × drift / Σ[g × KF].
+    pub fn with_drift(&self, on: bool) -> MealPoint {
+        let (Some(mgdl), Some(carbs_isf)) =
+            (self.drift_mgdl, self.carbs_isf.filter(|c| !c.is_zero()))
+        else {
+            return MealPoint {
+                drift_applied: false,
+                ..self.clone()
+            };
+        };
+        if on == self.drift_applied || self.drift_rate.is_none() {
+            return self.clone();
+        }
+        let shift = dec!(10) * mgdl / carbs_isf;
+        MealPoint {
+            value: if on {
+                self.value - shift
+            } else {
+                self.value + shift
+            },
+            drift_applied: on,
+            ..self.clone()
+        }
+    }
 }
 
 fn age(day: NaiveDate, point: &MealPoint) -> i64 {
@@ -621,7 +667,9 @@ pub fn backtest(
         let glucose = target.carbs_isf.filter(|c| !c.is_zero()).map(|carbs_isf| {
             predictions
                 .iter()
-                .map(|p| target_glucose + (target.value - p) * carbs_isf / dec!(10))
+                .map(|p| {
+                    target_glucose + (target.value - p) * carbs_isf / dec!(10) + target.drift_rest()
+                })
                 .collect()
         });
         rows.push(BacktestRow {
@@ -712,6 +760,7 @@ pub fn tuning(
     configured: Variant,
     target_glucose: Decimal,
     fat_mgdl: Decimal,
+    drift: bool,
 ) -> Vec<TuningRow> {
     let Variant {
         lookback,
@@ -756,7 +805,8 @@ pub fn tuning(
             }),
         ),
     ];
-    rows.into_iter()
+    let mut result: Vec<TuningRow> = rows
+        .into_iter()
         .map(|(key, values, configured, make)| {
             let variants: Vec<Variant> = values.iter().map(|v| make(*v)).collect();
             let stats = backtest(points, since, &variants, target_glucose, fat_mgdl).stats;
@@ -778,7 +828,36 @@ pub fn tuning(
                 verdict,
             }
         })
-        .collect()
+        .collect();
+    // The basal drift off (0) and on (1), each on the meals as that option computes them; only when some
+    // meal has a drift to compare.
+    if points.iter().any(|p| p.drift_rate.is_some()) {
+        let mut options: Vec<TuningOption> = [false, true]
+            .into_iter()
+            .map(|on| {
+                let shifted: Vec<MealPoint> = points.iter().map(|p| p.with_drift(on)).collect();
+                let stats = backtest(&shifted, since, &[configured], target_glucose, fat_mgdl)
+                    .stats
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default();
+                TuningOption {
+                    value: if on { Decimal::ONE } else { Decimal::ZERO },
+                    active: on == drift,
+                    stats,
+                    best: false,
+                }
+            })
+            .collect();
+        let verdict = judge(&mut options);
+        result.push(TuningRow {
+            key: "basal_drift",
+            meal_count: options.first().map(|o| o.stats.glucose_count).unwrap_or(0),
+            options,
+            verdict,
+        });
+    }
+    result
 }
 
 /// Verdict of one tuning row: 'better' beyond chance, 'shift' (trades lows for highs), or 'none'.

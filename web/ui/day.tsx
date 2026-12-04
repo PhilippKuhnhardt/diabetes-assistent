@@ -196,6 +196,9 @@ function Calculation({ result }: { result: MealCalculation | undefined }) {
     Number(result.sport_effect_mgdl)
       ? `${t("sport.sport")} ${signedChange(sportChange(result.sport_effect_mgdl), 0)}`
       : "",
+    result.basal_drift_applied && Math.abs(Number(result.basal_drift_mgdl)) >= 1
+      ? t("history.basalDrift", { mgdl: signedChange(result.basal_drift_mgdl, 0) })
+      : "",
     Number(result.prior_insulin_effect_mgdl) >= 1
       ? t("history.priorInsulin", { mgdl: glNum(result.prior_insulin_effect_mgdl, 0) })
       : "",

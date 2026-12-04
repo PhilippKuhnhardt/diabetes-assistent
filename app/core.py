@@ -121,6 +121,12 @@ def call(name: str, **args):
 
 
 @cache
+def drift_earlier_days() -> int:
+    """How many days before a day's range its basal drift reads (core drift.rs NIGHTS − 1)."""
+    return json.loads(diabetes_core.call("drift.earlier_days", "{}", "{}"))
+
+
+@cache
 def defaults() -> dict:
     """The defaults the core falls back on (calculation settings, glucose limits, warning pauses), as JSON
     values: the one source for the server's settings defaults. Read without a context, so it works at import."""

@@ -787,3 +787,62 @@ span.range-high {
   color: var(--muted);
   font-size: 11px;
 }
+/* Basal drift: one column per night (the trend columns), the nights after a basal change marked green. */
+.drift-nights {
+  display: grid;
+  gap: 3px;
+  height: 72px;
+}
+.drift-nights .trend-week.drift-changed {
+  box-shadow: inset 0 3px 0 var(--green);
+}
+.drift-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: -4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.drift-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.drift-legend i.is-up {
+  background: var(--amber);
+}
+.drift-legend i.is-down {
+  background: var(--blue);
+}
+.drift-legend i.drift-changed-key {
+  background: var(--canvas);
+  box-shadow: inset 0 3px 0 var(--green);
+}
+.drift-adjustment {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+}
+.drift-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--canvas);
+  font-size: 13px;
+}
+.werte .drift-verdict small {
+  color: var(--muted);
+}
+.drift-verdict.verdict-fits {
+  background: var(--green-light);
+}
+.drift-verdict.verdict-off {
+  background: var(--amber-light);
+}

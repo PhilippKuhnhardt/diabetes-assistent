@@ -34,6 +34,7 @@ MESSAGES = {
     "fpe_surcharge_mgdl": tr("Zuschlag je FPE muss zwischen 5 und 60 mg/dL liegen"),
     "auto_vacation": tr("Unbekannte Urlaubs-Einstellung der Automatik"),
     "day_types": tr("Arbeit / Frei muss an oder aus sein"),
+    "basal_drift": tr("Basal-Drift muss an oder aus sein"),
     "glucose_unit": tr("Unbekannte Blutzucker-Einheit"),
     "carb_unit": tr("Unbekannte Einheit für den Insulinfaktor"),
     "low_limit_mgdl": tr("Grenze für tief muss zwischen 54 und 90 mg/dL liegen"),
@@ -79,6 +80,7 @@ class SettingsInput(BaseModel):
     fpe_surcharge_mgdl: Annotated[Decimal, Field(ge=5, le=60)] = Decimal(DEFAULTS["fpe_surcharge_mgdl"])
     auto_vacation: Literal[config.AUTO_VACATION_MODES] = DEFAULTS["auto_vacation"]  # ty: ignore[invalid-type-form]
     day_types: StrictBool = DEFAULTS["day_types"]
+    basal_drift: StrictBool = DEFAULTS["basal_drift"]
     glucose_unit: Literal[config.GLUCOSE_UNITS] = DEFAULTS["glucose_unit"]  # ty: ignore[invalid-type-form]
     carb_unit: Literal[config.CARB_UNITS] = DEFAULTS["carb_unit"]  # ty: ignore[invalid-type-form]
     low_limit_mgdl: Annotated[Decimal, Field(ge=54, le=90)] = Decimal(DEFAULTS["low_limit_mgdl"])
@@ -189,6 +191,7 @@ def validate_settings(value: dict) -> dict:
                     "auto_method",
                     "auto_vacation",
                     "day_types",
+                    "basal_drift",
                     "glucose_unit",
                     "carb_unit",
                     "sport_custom",

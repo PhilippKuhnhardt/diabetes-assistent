@@ -1,5 +1,35 @@
 {
  "basal": [],
+ "basal_drift": {
+  "applied": false,
+  "nights": [
+   {
+    "delta_mgdl": "0",
+    "end": null,
+    "hours": "0",
+    "morning": "2026-10-08",
+    "rate_mgdl_per_hour": null,
+    "start": null
+   },
+   {
+    "delta_mgdl": "43.67294162899282916020081946",
+    "end": "2026-10-07T06:10:00+00:00",
+    "hours": "10.333333333333333333333333333",
+    "morning": "2026-10-07",
+    "rate_mgdl_per_hour": "4.2264137060315641122774986576",
+    "start": "2026-10-06T19:50:00+00:00"
+   },
+   {
+    "delta_mgdl": "11.50930742357312987061825463",
+    "end": "2026-10-06T05:20:00+00:00",
+    "hours": "9.083333333333333333333333333",
+    "morning": "2026-10-06",
+    "rate_mgdl_per_hour": "1.2670797163566748481414592254",
+    "start": "2026-10-05T20:15:00+00:00"
+   }
+  ],
+  "rate_mgdl_per_hour": "2.7467467111941194802094789415"
+ },
  "basal_sync_error": null,
  "connected": true,
  "day": "2026-10-08",
@@ -17,7 +47,6 @@
  "other_events": [],
  "place_options": [],
  "profile_sync_error": null,
- "quiet_periods": [],
  "review": {
   "blocked": 0,
   "calculated": 0,

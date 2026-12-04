@@ -340,6 +340,14 @@ export function DoseHelp({
           {(Number(help.activity_units) > 0 ? "+" : "") + num(help.activity_units, 2)} {UNIT.insulin}
         </p>
       )}
+      {help.basal_drift && Math.abs(Number(help.basal_drift.mgdl)) >= 1 && (
+        <p class={css.doseFactor}>
+          {t("dose.basalDrift", { hours: num(help.basal_drift.minutes / 60, 0) })}{" "}
+          <strong>{signedChange(help.basal_drift.mgdl, 0)}</strong>
+          {help.basal_drift.units != null &&
+            ` · ${(Number(help.basal_drift.units) > 0 ? "+" : "") + num(help.basal_drift.units, 2)} ${UNIT.insulin}`}
+        </p>
+      )}
       {board && (board.lowering_until || board.raising_until) && (
         <p class={css.doseFactor}>
           {tx("dose.onBoard", {

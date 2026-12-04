@@ -80,6 +80,7 @@ export function ActiveCard({ active, id = "day-overview-active" }: { active: OnB
                 " −" +
                 glNum(row.remaining_mgdl, 0),
             ),
+          ...(Number(active.drift_mgdl) <= -1 ? [t("today.driftLine", { mgdl: glNum(active.drift_mgdl, 0) })] : []),
           until(active.lowering_until),
         ]}
       />
@@ -89,6 +90,9 @@ export function ActiveCard({ active, id = "day-overview-active" }: { active: OnB
         lines={[
           t("today.carbsLine", { grams: num(active.carbs_remaining_g, 0), mgdl: glNum(active.carbs_mgdl, 0) }),
           t("today.surchargeLine", { mgdl: glNum(active.surcharge_mgdl, 0) }),
+          ...(Number(active.drift_mgdl) >= 1
+            ? [t("today.driftLine", { mgdl: `+${glNum(active.drift_mgdl, 0)}` })]
+            : []),
           until(active.raising_until),
         ]}
       />

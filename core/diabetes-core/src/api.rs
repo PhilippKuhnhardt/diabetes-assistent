@@ -100,6 +100,7 @@ fn source_options<'a>(
             .into_iter()
             .filter_map(|(k, v)| decimal_of(&v).map(|v| (k, v.trunc().try_into().unwrap_or(0))))
             .collect(),
+        drift_rate: args.dec("drift_rate"),
     })
 }
 
@@ -264,6 +265,8 @@ fn dispatch(name: &str, args: &Value) -> Res<Value> {
             &a.get::<Settings>("settings")?,
             a.dec_or("sport_effect_mgdl", Decimal::ZERO),
             a.opt::<ManualWindow>("manual_window")?.as_ref(),
+            a.dec("basal_drift_rate"),
+            a.bool("basal_drift_applied"),
         )?),
 
         "episodes.normalize_entries" => {
@@ -474,6 +477,8 @@ fn dispatch(name: &str, args: &Value) -> Res<Value> {
             a.get("now")?,
         )),
 
+        // How many days a day's basal drift reads back (the nights before its range), for its snapshot.
+        "drift.earlier_days" => out(crate::drift::NIGHTS - 1),
         // The defaults the core falls back on, for the server's settings defaults (one source).
         "settings.defaults" => out(json!({
             "settings": default_settings(),
@@ -622,6 +627,7 @@ fn dispatch(name: &str, args: &Value) -> Res<Value> {
             configured_variant(&a),
             a.dec_or("target_glucose", Decimal::from(120)),
             a.dec_or("fat_mgdl", Decimal::ZERO),
+            a.bool("basal_drift"),
         )),
         "forecast.tradeoffs" => out(forecast::tradeoffs(
             &a.get::<Vec<forecast::MealPoint>>("points")?,

@@ -5,6 +5,8 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
+  BasalDriftNight,
+  BasalDriftOverview,
   DayTypeRatios,
   Derivation as DerivationData,
   Dish as DishData,
@@ -17,7 +19,6 @@ import type {
   MissCell,
   Misses as MissesData,
   NightOverview,
-  QuietOverview,
   Settings,
   SettingsPatch,
   SettingsView,
@@ -544,51 +545,115 @@ function SportAnalysis({ analysis, apply }: { analysis: SportAnalysisData | unde
   );
 }
 
-// Stretches without bolus and food (user request 2026-11-27): how glucose runs on the basal alone.
-function QuietPeriods({ quiet }: { quiet: QuietOverview }) {
-  const periods = quiet.periods;
+// The basal drift (user decision 2026-12-04, replacing the list of stretches without bolus and food):
+// how glucose runs per hour at night on the basal alone, the median of the last nights that factors,
+// forecast and dose take in, one bar per night with the nights after a basal change marked.
+function BasalDrift({ drift }: { drift: BasalDriftOverview }) {
+  const nights = drift.nights;
+  const rate = drift.rate_mgdl_per_hour == null ? null : Number(drift.rate_mgdl_per_hour);
+  const fit = Number(drift.fit_rate_mgdl_per_hour);
+  const perHour = t("analysis.drift.perHour", { unit: UNIT.glucose });
+  const chart = [...nights].reverse();
+  const scale = Math.max(
+    10,
+    ...chart.flatMap(night => (night.rate_mgdl_per_hour == null ? [] : [Math.abs(Number(night.rate_mgdl_per_hour))])),
+  );
+  const bar = (night: BasalDriftNight) => {
+    const value = night.rate_mgdl_per_hour == null ? null : Number(night.rate_mgdl_per_hour);
+    const height = value == null ? 0 : Math.max(4, Math.min(100, (Math.abs(value) / scale) * 100));
+    return (
+      <span
+        key={night.morning}
+        class={`${css.trendWeek}${night.basal_changed ? ` ${css.driftChanged}` : ""}`}
+        title={`${shortDay(night.morning)} · ${value == null ? "—" : signedNum(value)}`}
+      >
+        <span class={css.trendUp}>
+          {value != null && value > 0 && <i class={css.isUp} style={{ height: `${height}%` }} />}
+        </span>
+        <span class={css.trendDown}>
+          {value != null && value <= 0 && <i class={css.isDown} style={{ height: `${height}%` }} />}
+        </span>
+      </span>
+    );
+  };
   return (
-    <Card id="quiet" title={t("analysis.quiet.title")} hint={t("analysis.quiet.note")}>
+    <Card
+      id="basal-drift"
+      title={t("analysis.drift.title")}
+      hint={t(drift.applied ? "analysis.drift.note" : "analysis.drift.noteOff", { nights: drift.nights_per_day })}
+    >
       <Pair
         items={[
           [
-            t("analysis.quiet.rate"),
-            <Change key="rate" value={quiet.median_rate_mgdl_per_hour} />,
-            t("analysis.quiet.perHour"),
+            t("analysis.drift.rate", { nights: drift.nights_per_day }),
+            <Change key="rate" value={rate} />,
+            rate != null && Math.abs(rate) <= fit ? `${perHour} · ${t("analysis.drift.fits")}` : perHour,
           ],
-          [t("analysis.quiet.found"), String(quiet.count), t("analysis.quiet.hours", { hours: num(quiet.hours, 0) })],
+          [
+            t("analysis.drift.dose", { hours: num(drift.dose_minutes / 60, 0) }),
+            <Change key="dose" value={drift.dose_mgdl} />,
+            `${UNIT.glucose} · ${t(drift.applied ? "analysis.drift.on" : "analysis.drift.off")}`,
+          ],
         ]}
       />
-      {periods.length ? (
+      {nights.length ? (
         <>
+          <div
+            class={css.driftNights}
+            style={{ gridTemplateColumns: `repeat(${chart.length}, minmax(0, 1fr))` }}
+            role="img"
+            aria-label={`${t("analysis.drift.chart")}: ${chart
+              .map(night => `${shortDay(night.morning)} ${signedNum(night.rate_mgdl_per_hour)}`)
+              .join(", ")}`}
+          >
+            {chart.map(bar)}
+          </div>
+          <div class={css.driftLegend}>
+            <span>
+              <i class={css.isDown} />
+              {t("analysis.drift.falls")}
+            </span>
+            <span>
+              <i class={css.isUp} />
+              {t("analysis.drift.rises")}
+            </span>
+            <span>
+              <i class={css.driftChangedKey} />
+              {t("analysis.drift.changed")}
+            </span>
+          </div>
           <div class={css.werteCols}>
             <span>{UNIT.glucose}</span>
-            <span>{t("analysis.quiet.change")}</span>
-            <span>{t("analysis.quiet.rateShort")}</span>
+            <span>{t("analysis.drift.nightsCol")}</span>
+            <span>{t("analysis.drift.rateShort")}</span>
           </div>
-          <ul class={css.werteList} id="quiet-periods">
+          <ul class={css.werteList} id="drift-nights">
             <ShowMore
-              items={periods}
-              render={item => (
-                <li class={css.valueRow} key={item.start}>
+              items={nights}
+              render={night => (
+                <li class={css.valueRow} key={night.morning}>
                   <span class={css.valueText}>
                     <b>
-                      {shortDay(item.day)} · {timeOnly(item.start)}–{timeOnly(item.end)}
+                      {shortDay(night.morning)}
+                      {night.basal_changed ? ` · ${t("analysis.drift.changed")}` : ""}
                     </b>
                     <small>
-                      {t("analysis.quiet.span", {
-                        start: glNum(item.start_glucose, 0),
-                        end: glNum(item.end_glucose, 0),
-                        hours: num(item.hours, 1),
-                        min: glNum(item.minimum_glucose, 0),
-                      })}
+                      {[
+                        night.rate_mgdl_per_hour == null
+                          ? t("analysis.drift.noStretch")
+                          : t("analysis.drift.hours", { hours: num(night.hours, 1) }),
+                        t("analysis.drift.row", {
+                          units: night.basal_units == null ? "—" : `${num(night.basal_units, 1)} ${UNIT.insulin}`,
+                          rate: signedNum(night.day_rate_mgdl_per_hour),
+                        }),
+                      ].join(" · ")}
                     </small>
                   </span>
                   <strong>
-                    <Change value={item.delta_mgdl} />
+                    <Change value={night.rate_mgdl_per_hour == null ? null : night.delta_mgdl} />
                   </strong>
                   <strong>
-                    <Change value={item.rate_mgdl_per_hour} />
+                    <Change value={night.rate_mgdl_per_hour} />
                   </strong>
                 </li>
               )}
@@ -596,7 +661,58 @@ function QuietPeriods({ quiet }: { quiet: QuietOverview }) {
           </ul>
         </>
       ) : (
-        <Empty>{t("analysis.quiet.none")}</Empty>
+        <Empty>{t("analysis.drift.none")}</Empty>
+      )}
+    </Card>
+  );
+}
+
+// Each change of the basal dose against the drift before and after it (user request 2026-12-04): did the
+// change stop the drift, was it too little or too much? Only what was measured, never a dose advice.
+const VERDICT_TONE: Record<string, string> = {
+  fits: css.verdictFits,
+  too_little: css.verdictOff,
+  too_much: css.verdictOff,
+};
+function BasalAdjustments({ drift }: { drift: BasalDriftOverview }) {
+  const fit = glNum(drift.fit_rate_mgdl_per_hour, 0);
+  return (
+    <Card
+      id="basal-adjustments"
+      title={t("analysis.drift.adjustTitle")}
+      hint={t("analysis.drift.adjustNote", { needed: drift.nights_per_day })}
+    >
+      {drift.adjustments.length ? (
+        <ul class={css.werteList} id="basal-changes">
+          {drift.adjustments.map(item => (
+            <li class={css.driftAdjustment} key={item.day}>
+              <span class={css.valueText}>
+                <b>
+                  {shortDay(item.day)} · {num(item.from_units, 1)} → {num(item.to_units, 1)} {UNIT.insulin}
+                </b>
+                <small>
+                  {t("analysis.drift.before")} <Change value={item.before_rate_mgdl_per_hour} /> ·{" "}
+                  {item.after_count < item.needed ? (
+                    t("analysis.drift.afterCount", { count: item.after_count, needed: item.needed })
+                  ) : (
+                    <>
+                      {t("analysis.drift.after")} <Change value={item.after_rate_mgdl_per_hour} />
+                    </>
+                  )}{" "}
+                  · {t("analysis.drift.perHour", { unit: UNIT.glucose })}
+                </small>
+              </span>
+              <span class={`${css.driftVerdict} ${VERDICT_TONE[item.verdict] ?? ""}`}>
+                <b>{t(`analysis.drift.verdict.${item.verdict}`)}</b>
+                <small>
+                  {t(`analysis.drift.verdict.${item.verdict}Hint`, { needed: item.needed, fit, unit: UNIT.glucose })}
+                </small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>{t("analysis.drift.adjustNone")}</Empty>
       )}
     </Card>
   );
@@ -755,7 +871,8 @@ function Werte({
       <SportAnalysis analysis={data.sport_analysis} apply={apply} />
     ) : section === "basal" ? (
       <>
-        <QuietPeriods quiet={data.quiet} />
+        <BasalDrift drift={data.basal_drift} />
+        <BasalAdjustments drift={data.basal_drift} />
         <NightSummary night={data.night} />
       </>
     ) : (
@@ -810,20 +927,25 @@ function Werte({
 
 // ---- Automatik ----
 const tuningLabel = (key: string, value: Num) =>
-  key === "percentile"
-    ? `${num(value, 1)} %`
-    : key === "surcharge"
-      ? Number(value)
-        ? gl(value, 0)
-        : t("analysis.off")
-      : key === "half_life"
-        ? t("common.daysN", { count: Number(value), n: num(value, 1) })
-        : t("common.daysN", { count: Number(value), n: num(value, 0) });
+  key === "basal_drift"
+    ? t(Number(value) ? "analysis.tuning.on" : "analysis.off")
+    : key === "percentile"
+      ? `${num(value, 1)} %`
+      : key === "surcharge"
+        ? Number(value)
+          ? gl(value, 0)
+          : t("analysis.off")
+        : key === "half_life"
+          ? t("common.daysN", { count: Number(value), n: num(value, 1) })
+          : t("common.daysN", { count: Number(value), n: num(value, 0) });
 const tuningNames: Record<string, string> = Object.fromEntries(
-  ["percentile", "surcharge", "half_life", "lookback"].map(key => [key, t(`analysis.tuning.${key}`)]),
+  ["percentile", "surcharge", "half_life", "lookback", "basal_drift"].map(key => [key, t(`analysis.tuning.${key}`)]),
 );
 const tuningHints: Record<string, string> = Object.fromEntries(
-  ["percentile", "surcharge", "half_life", "lookback"].map(key => [key, t(`analysis.tuningHints.${key}`)]),
+  ["percentile", "surcharge", "half_life", "lookback", "basal_drift"].map(key => [
+    key,
+    t(`analysis.tuningHints.${key}`),
+  ]),
 );
 const strategyText = (o: TradeoffOption) =>
   num(o.percentile, 1) +

@@ -1113,6 +1113,7 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
         fpe_surcharge_mgdl: glucoseValue(input("fpe_surcharge_mgdl")),
         auto_vacation: value("auto_vacation"),
         day_types: input("day_types").checked,
+        basal_drift: input("basal_drift").checked,
         basal_default_units: value("basal_default_units"),
         split_min_grams: Number(value("split_min_grams")),
         split_min_units: Number(value("split_min_units")),
@@ -1325,6 +1326,11 @@ function ModelForm({ page, data, onReload }: { page: Page; data: SettingsData; o
             {t("settings.model.dayTypes")}
           </label>
           <p class="hint">{t("settings.model.dayTypesHint")}</p>
+          <label class={css.checkLabel}>
+            <input type="checkbox" name="basal_drift" defaultChecked={s.basal_drift === true} />{" "}
+            {t("settings.model.basalDrift")}
+          </label>
+          <p class="hint">{t("settings.model.basalDriftHint")}</p>
         </Panel>
         <Panel id="sport" page={page} title={t("settings.pages.sport")} unit={t("settings.model.sportUnit")}>
           {allKinds.map(kind => (

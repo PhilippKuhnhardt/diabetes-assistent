@@ -75,6 +75,16 @@ pub struct Snapshot {
     pub sport_minutes_overrides: HashMap<String, Value>,
     #[serde(default)]
     pub auto_vacation: Option<String>,
+    /// Today's basal drift (drift.rs, mg/dL per hour) from today's day payload, None without a night.
+    #[serde(default, deserialize_with = "crate::model::opt_amount")]
+    pub basal_drift_rate: Option<Decimal>,
+}
+
+impl Snapshot {
+    /// The drift "now" counts: today's, while the setting `basal_drift` is on.
+    pub fn drift_rate(&self) -> Option<Decimal> {
+        self.basal_drift_rate.filter(|_| self.settings.basal_drift)
+    }
 }
 
 pub fn in_vacation(day: NaiveDate, periods: &[VacationPeriod]) -> bool {
@@ -372,6 +382,7 @@ impl<'a> Factors<'a> {
             } else {
                 None
             },
+            drift_rate: snapshot.drift_rate(),
         };
         on_board::sources(&snapshot.treatments, snapshot.now, settings, &options)
     }
@@ -452,6 +463,15 @@ pub struct SportRest {
     pub remaining_mgdl: Decimal,
 }
 
+/// The basal drift in the dose help: its rate, the glucose change over `minutes` and that in IE at the KF of now.
+#[derive(Clone, Debug, Serialize)]
+pub struct BasalDriftHelp {
+    pub rate_mgdl_per_hour: Decimal,
+    pub minutes: i64,
+    pub mgdl: Decimal,
+    pub units: Option<Decimal>,
+}
+
 /// The diary's "Wirkt noch" card.
 #[derive(Clone, Debug, Serialize)]
 pub struct OnBoardView {
@@ -467,6 +487,10 @@ pub struct OnBoardView {
     pub surcharge_mgdl: Decimal,
     pub sport_mgdl: Decimal,
     pub sports: Vec<SportRest>,
+    /// The basal drift still to come (signed, positive raises) and its rate, while the setting applies it.
+    pub drift_mgdl: Decimal,
+    pub drift_rate_mgdl_per_hour: Option<Decimal>,
+    pub drift_until: Option<Instant>,
     pub carbs_remaining_g: Decimal,
     pub expected_mgdl: Option<Decimal>,
     pub expected_low_mgdl: Option<Decimal>,
@@ -484,6 +508,8 @@ pub struct OnBoardView {
 pub struct DoseHelp {
     #[serde(flatten)]
     pub suggestion: dosing::DoseSuggestion,
+    /// The basal drift the dose counts (setting `basal_drift`), None while off or without a night.
+    pub basal_drift: Option<BasalDriftHelp>,
     /// Only without carbs (absent with carbs): the ends of what was right after recent meals, null without them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub correction_scale: Option<Option<correction_scale::Scale>>,
@@ -602,10 +628,9 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
         .and_then(|id| factors.scales.get(&id));
     let place_scale = place.and_then(|(_, s)| s.scale).unwrap_or(Decimal::ONE);
     let treatments = &snapshot.treatments;
-    let active: Option<OnBoard> = factors
-        .sources()
-        .ok()
-        .map(|found| on_board::summary(&found, now));
+    let found = factors.sources().ok();
+    let active: Option<OnBoard> = found.as_ref().map(|found| on_board::summary(found, now));
+    let drift_row = found.as_ref().and_then(|found| found.drift.as_ref());
 
     // The surcharge follows the stomach: this entry gets the share its carbs add to what is in it.
     let surcharge = settings.surcharge_method() && auto_value.is_some();
@@ -673,7 +698,20 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
     });
     let on_board = active
         .as_ref()
-        .map(|a| on_board_view(a, &suggestion, split_plan.clone()));
+        .map(|a| on_board_view(a, drift_row, &suggestion, split_plan.clone()));
+    // What the drift adds to the dose: its glucose change over drift::DOSE_MINUTES at the KF of now.
+    let basal_drift = drift_row.map(|row| {
+        let mgdl = row.left(now);
+        BasalDriftHelp {
+            rate_mgdl_per_hour: row.rate,
+            minutes: row.minutes,
+            mgdl,
+            units: suggestion
+                .isf_mgdl_per_unit
+                .filter(|isf| !isf.is_zero())
+                .map(|isf| mgdl / isf),
+        }
+    });
     let q1 = (meal_values.len() >= forecast::MIN_MEALS)
         .then(|| stats::quartile(&meal_values, dec!(0.25)));
     let surcharge_choice = calculated.as_ref().map(|c| match c.level {
@@ -693,6 +731,7 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
         })),
     });
     Ok(DoseHelp {
+        basal_drift,
         suggestion,
         correction_scale,
         correction_situation,
@@ -734,6 +773,7 @@ pub fn dose_help(snapshot: &Snapshot) -> Res<DoseHelp> {
 
 fn on_board_view(
     active: &OnBoard,
+    drift: Option<&on_board::DriftRow>,
     result: &dosing::DoseSuggestion,
     split_plan: Option<SplitPlanView>,
 ) -> OnBoardView {
@@ -742,7 +782,11 @@ fn on_board_view(
         .glucose_mgdl
         .filter(|_| result.glucose_fresh)
         .map(|g| g - e.lowering_mgdl + e.raising_mgdl);
-    let (below, above) = on_board::forecast_band(e.lowering_mgdl, e.raising_mgdl);
+    // The band was estimated without the drift: it widens only with what acts besides it.
+    let (below, above) = on_board::forecast_band(
+        e.lowering_mgdl - (-e.drift_mgdl).max(Decimal::ZERO),
+        e.raising_mgdl - e.drift_mgdl.max(Decimal::ZERO),
+    );
     OnBoardView {
         glucose_mgdl: result.glucose_mgdl,
         glucose_fresh: result.glucose_fresh,
@@ -755,6 +799,9 @@ fn on_board_view(
         carbs_mgdl: e.carbs_mgdl,
         surcharge_mgdl: e.surcharge_mgdl,
         sport_mgdl: e.sport_mgdl,
+        drift_mgdl: e.drift_mgdl,
+        drift_rate_mgdl_per_hour: drift.map(|row| row.rate),
+        drift_until: drift.map(|row| row.from + Duration::minutes(row.minutes)),
         sports: active
             .sports
             .iter()

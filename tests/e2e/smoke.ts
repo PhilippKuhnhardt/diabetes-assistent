@@ -667,7 +667,11 @@ async function analysis(page: Page, name: string) {
   for (const section of ["sport", "basal", "meals"]) {
     await page.click(`#werte-sections [data-section=${section}]`);
     await page.waitForSelector(
-      section === "meals" ? "#calculations" : section === "sport" ? "#analysis-werte .analysis_werte-card" : "#quiet",
+      section === "meals"
+        ? "#calculations"
+        : section === "sport"
+          ? "#analysis-werte .analysis_werte-card"
+          : "#basal-drift",
     );
   }
   check(true, `${name}: Werte switches between meals, sport and basal`);
