@@ -850,6 +850,7 @@ export default {
     sharesHint: "Eine Änderung gilt für alle diese Mahlzeiten, „Wirkt noch“ und die Warnungen.",
     sharesNone: "Zählt in keiner Mahlzeit und nicht in „Wirkt noch“.",
     sharesTitle: "So verteilt sich die Wirkung",
+    flipSign: "Vorzeichen umkehren",
     signHint: "− senkt, + hebt",
     sport: "Sport",
     standard: "Standard",

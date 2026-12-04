@@ -855,6 +855,7 @@ export default {
     sharesHint: "A change applies to all these meals, “On board” and the warnings.",
     sharesNone: "Counts in no meal and not in “On board”.",
     sharesTitle: "How the effect is spread",
+    flipSign: "Flip sign",
     signHint: "− lowers, + raises",
     sport: "Exercise",
     standard: "Default",

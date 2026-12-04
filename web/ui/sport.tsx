@@ -4,6 +4,7 @@
 // the server spreads it over the meal windows it reaches and sends that split with the session
 // (`sport_shares`, `sport_rest_mgdl`, `sport_effect_until`). These components only draw it.
 
+import { useRef } from "preact/hooks";
 import type { SportShare } from "../api.ts";
 import type { Num } from "../types.ts";
 import { t } from "./i18n.ts";
@@ -53,6 +54,12 @@ export const signedMgdl = (value: number): string =>
 // The server stores a session's effect as a glucose drop; the page shows the signed change (−40 lowers).
 const change = (drop: Num | null | undefined): number => -Number(drop || 0);
 
+// The typed effect with the other sign; an empty field starts a negative number.
+export const flipSign = (text: string): string => {
+  const value = text.trim();
+  return value.startsWith("-") ? value.slice(1) : `-${value.replace(/^\+/, "")}`;
+};
+
 // The fields' starting values for a saved session (null: a new one that follows its kind).
 export function sportFields(item: SportItem | null | undefined): SportFields {
   const effect = item ? change(item.sport_effect_mgdl) : 0;
@@ -101,6 +108,17 @@ export function SportEffectFields({
   id?: string;
 }) {
   const set = (patch: Partial<SportFields>) => onChange({ ...fields, ...patch });
+  const effectInput = useRef<HTMLInputElement>(null);
+  // Flips the sign and leaves the caret at the end of the field, so the digits typed next follow it.
+  const flip = () => {
+    set({ effect: flipSign(fields.effect) });
+    requestAnimationFrame(() => {
+      const input = effectInput.current;
+      if (!input) return;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+  };
   const standard = change(defaults?.effect);
   const minutes = Number(defaults?.minutes || 300);
   return (
@@ -128,7 +146,20 @@ export function SportEffectFields({
       />
       {fields.effectMode === "own" && (
         <span class={`card-number ${css.wide}`}>
+          {/* The iPhone's number pads have no minus key, so the sign has its own button (user request
+              2026-12-04). It keeps the focus in the field so the keypad stays open. */}
+          <button
+            type="button"
+            class={css.sign}
+            data-sport-sign=""
+            aria-label={t("sport.flipSign")}
+            onPointerDown={event => event.preventDefault()}
+            onClick={flip}
+          >
+            +/−
+          </button>
           <input
+            ref={effectInput}
             name="sport_effect_mgdl"
             inputmode={mmol ? "decimal" : "numeric"}
             required
