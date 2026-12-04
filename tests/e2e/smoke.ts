@@ -388,10 +388,10 @@ async function reviewDay(page: Page, name: string) {
   check(true, `${name}: a red dot on Verlauf marks unchecked days`);
   await page.click("[data-nav=history]");
   await page.waitForSelector("#check-day");
-  const day = await page.$eval(
-    ".day_week-panel.is-current .day_week-day[aria-current=date]",
-    el => (el as HTMLElement).dataset.day,
-  );
+  // The week strip loads apart from the day, so wait for it instead of reading it at once.
+  const day = await (
+    await page.waitForSelector(".day_week-panel.is-current .day_week-day[aria-current=date]")
+  ).getAttribute("data-day");
   check(
     (day ?? "") < (await page.evaluate(() => new Date().toLocaleDateString("sv-SE"))),
     `${name}: Verlauf opens an unchecked earlier day`,
