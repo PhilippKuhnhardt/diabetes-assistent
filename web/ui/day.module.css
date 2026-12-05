@@ -558,6 +558,28 @@
   border-color: light-dark(#b9d8c5, #34473c);
   color: var(--green-dark);
 }
+.history .history-actions button.window-check.is-excluded {
+  background: light-dark(#f3f4f1, #262625);
+  border-color: var(--line);
+  color: var(--muted);
+}
+/* "Ausgeklammert" is the longest label: its column takes what it needs. */
+.history-actions.is-excluded {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+}
+/* Before a meal is answered "Passt" and "Ausklammern" sit side by side: four buttons in one row,
+   on phones the answer pair above the window and entries buttons. */
+.history-actions.has-choice {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.history .history-actions.has-choice button.history-more-entries {
+  grid-column: auto;
+}
+@media (max-width: 480px) {
+  .history-actions.has-choice {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .history-meal-details {
   border-top: 1px solid var(--line);
   padding-top: 6px;

@@ -4,6 +4,7 @@ declare const styles: {
   readonly dayList: string;
   readonly dayMealWindow: string;
   readonly dayTypeOption: string;
+  readonly hasChoice: string;
   readonly history: string;
   readonly historyActions: string;
   readonly historyCalc: string;

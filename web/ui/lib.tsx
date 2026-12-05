@@ -377,46 +377,6 @@ export const PlaceBadge = ({ place }: { place: { name: string } | null | undefin
 export const CertaintyBadge = ({ level }: { level: Certainty | null | undefined }) =>
   level ? <span class={`outlier-badge certainty-${level}`}>{CERTAINTY_LABELS[level]}</span> : null;
 
-// Ausklammern: the server decides which meals can be excluded; the button only flips the mark.
-export function ExcludeButton({
-  mealId,
-  day,
-  excluded,
-  onDone,
-}: {
-  mealId: string;
-  day: string;
-  excluded: boolean;
-  onDone?: () => unknown;
-}) {
-  const label = excluded ? t("exclude.include") : t("exclude.exclude");
-  async function flip(event: JSX.TargetedMouseEvent<HTMLButtonElement>) {
-    const button = event.currentTarget;
-    button.disabled = true;
-    try {
-      await post("/api/analysis/exclusion", { meal_id: mealId, day, excluded: !excluded });
-      await onDone?.();
-    } catch (error) {
-      toast(errorText(error), true);
-    } finally {
-      button.disabled = false;
-    }
-  }
-  return (
-    <button
-      type="button"
-      class={`${css.excludeMeal}${excluded ? ` ${css.isExcluded}` : ""}`}
-      aria-pressed={excluded}
-      aria-label={label}
-      title={label}
-      onClick={flip}
-    >
-      <Icon name={excluded ? "exclude" : "check"} />
-      <span>{excluded ? t("exclude.excluded") : t("exclude.included")}</span>
-    </button>
-  );
-}
-
 // Disables a button while its async action runs; errors become a toast.
 export async function busy<T>(
   event: { currentTarget: EventTarget | null } | null | undefined,
