@@ -562,7 +562,6 @@ export default {
     exclude: "Mahlzeit ausklammern",
     excluded: "Ausgeklammert",
     include: "Mahlzeit wieder berücksichtigen",
-    included: "Berücksichtigt",
   },
   factor: {
     alcohol: "Alkohol",
@@ -589,6 +588,7 @@ export default {
     dayChecked: "Tag geprüft",
     deleteFinger: "Blutige Messung um {time} löschen",
     entriesCount: "Einträge ({count})",
+    exclude: "Ausklammern",
     excluded: "ausgeklammert",
     fits: "Passt",
     loadFailed: "Daten konnten nicht geladen werden.",

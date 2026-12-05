@@ -568,7 +568,6 @@ export default {
     exclude: "Exclude meal",
     excluded: "Excluded",
     include: "Include meal again",
-    included: "Included",
   },
   factor: {
     alcohol: "Alcohol",
@@ -595,6 +594,7 @@ export default {
     dayChecked: "Day checked",
     deleteFinger: "Delete fingerstick reading at {time}",
     entriesCount: "Entries ({count})",
+    exclude: "Exclude",
     excluded: "excluded",
     fits: "Looks right",
     loadFailed: "Data could not be loaded.",

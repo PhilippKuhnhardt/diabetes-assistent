@@ -35,7 +35,6 @@ import { t } from "./i18n.ts";
 import {
   api,
   dayDate,
-  ExcludeButton,
   errorText,
   FactorIcons,
   factorNum,
@@ -261,10 +260,13 @@ function MealCard({
     const t = new Date(point.at).getTime();
     return t >= range.start - 30 * MINUTE && t <= range.end + 30 * MINUTE;
   });
-  async function check() {
+  // "Passt" and "Ausklammern" are the two answers to a finished meal; once one is given, its state button
+  // takes both places and a tap takes the answer back.
+  const choosing = review.checkable && !review.checked && !meal.excluded && review.excludable;
+  async function send(path: string, body: Record<string, unknown>) {
     setSaving(true);
     try {
-      await post("/api/analysis/window-check", { meal_id: meal.id, day: ctx.day, checked: !review.checked });
+      await post(path, { meal_id: meal.id, day: ctx.day, ...body });
       await ctx.reload();
     } catch (error) {
       toast(errorText(error), true);
@@ -272,6 +274,8 @@ function MealCard({
       setSaving(false);
     }
   }
+  const check = () => send("/api/analysis/window-check", { checked: !review.checked });
+  const exclude = () => send("/api/analysis/exclusion", { excluded: !meal.excluded });
   const listId = `meal-entries-${meal.id}`;
   return (
     <article
@@ -325,7 +329,6 @@ function MealCard({
             {t("history.vacation")}
           </span>
         )}
-        {meal.excluded && <span class={css.historyMealFlag}>{t("history.excluded")}</span>}
       </div>
       {task && <p class={css.historyTask}>{t("history.task", { reason: calc.reason || t("history.noFactor") })}</p>}
       {hasCurve ? (
@@ -335,22 +338,42 @@ function MealCard({
       ) : (
         <p class="hint">{t("history.noCurve")}</p>
       )}
-      <div class={css.historyActions}>
-        {review.checkable && (
+      <div
+        class={`${css.historyActions}${choosing ? ` ${css.hasChoice}` : ""}${meal.excluded ? ` ${css.isExcluded}` : ""}`}
+      >
+        {meal.excluded ? (
           <button
             type="button"
-            class={`${css.windowCheck}${review.checked ? ` ${css.isChecked}` : " primary"}`}
-            aria-pressed={Boolean(review.checked)}
+            class={`${css.windowCheck} ${css.isExcluded}`}
+            aria-pressed="true"
+            title={t("exclude.include")}
             disabled={saving}
-            onClick={check}
+            onClick={exclude}
           >
-            {review.checked ? (
-              <>
-                <Icon name="check" /> {t("history.checked")}
-              </>
-            ) : (
-              t("history.fits")
-            )}
+            {t("exclude.excluded")}
+          </button>
+        ) : (
+          review.checkable && (
+            <button
+              type="button"
+              class={`${css.windowCheck}${review.checked ? ` ${css.isChecked}` : " primary"}`}
+              aria-pressed={Boolean(review.checked)}
+              disabled={saving}
+              onClick={check}
+            >
+              {review.checked ? (
+                <>
+                  <Icon name="check" /> {t("history.checked")}
+                </>
+              ) : (
+                t("history.fits")
+              )}
+            </button>
+          )
+        )}
+        {choosing && (
+          <button type="button" aria-pressed="false" title={t("exclude.exclude")} disabled={saving} onClick={exclude}>
+            {t("history.exclude")}
           </button>
         )}
         {hasCurve && (
@@ -382,11 +405,6 @@ function MealCard({
         </ul>
         <Calculation result={calc} />
         {meal.notes && <p class={css.mealNote}>{meal.notes}</p>}
-        {review.excludable && (
-          <div class="history-exclude">
-            <ExcludeButton mealId={meal.id} day={ctx.day} excluded={meal.excluded} onDone={ctx.reload} />
-          </div>
-        )}
       </div>
     </article>
   );

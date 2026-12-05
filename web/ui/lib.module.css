@@ -17,23 +17,6 @@
   color: light-dark(#4f625b, #9db2aa);
   background: light-dark(#eaf0ec, #282b29);
 }
-:global(.analysis-table) .exclude-meal {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 8px;
-  border-color: light-dark(#bdd8c5, #35463a);
-  background: var(--green-light);
-  color: var(--green-dark);
-  font-size: 11px;
-  white-space: nowrap;
-}
-:global(.analysis-table) .exclude-meal.is-excluded {
-  background: light-dark(#f3f4f1, #262625);
-  border-color: var(--line);
-  color: var(--muted);
-}
 .factor-icons {
   display: inline-flex;
   gap: 3px;
@@ -49,18 +32,6 @@
 .factor-icons :global(.factor-fast) {
   color: light-dark(#1f5f9e, #72b1f6);
 }
-:global(.analysis-table) .exclude-meal {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 8px;
-  border-color: light-dark(#bdd8c5, #35463a);
-  background: var(--green-light);
-  color: var(--green-dark);
-  font-size: 11px;
-  white-space: nowrap;
-}
 .dish-badge::before {
   content: "◍ ";
 }
@@ -74,20 +45,4 @@
 :global(.history-meal-title) .factor-icons {
   align-self: center;
   margin: 0;
-}
-:global(.history-exclude) .exclude-meal {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 10px;
-  border-color: light-dark(#bdd8c5, #35463a);
-  background: var(--green-light);
-  color: var(--green-dark);
-  font-size: 12px;
-}
-:global(.history-exclude) .exclude-meal.is-excluded {
-  background: light-dark(#f3f4f1, #262625);
-  border-color: var(--line);
-  color: var(--muted);
 }
